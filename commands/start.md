@@ -1,6 +1,6 @@
 ---
 description: "[Gateflow] Conduz uma tarefa (issue do GitHub ou tarefa local de MVP) da checagem do projeto até a evidência e a PR, com o estado no título da sessão"
-argument-hint: "<issue | arquivo de tarefa | MVP: descrição | revisar PR>"
+argument-hint: "<issue | arquivo de tarefa | pedido em texto | MVP: descrição | revisar PR>"
 ---
 
 Argumento: `$ARGUMENTS`
@@ -19,6 +19,10 @@ Havendo parecidos e **sem escolha registrada** na saída do preflight, pergunte 
 Veja `${CLAUDE_PLUGIN_ROOT}/references/modes.md`.
 - Número de issue: `gh issue view <n>`.
 - Sem remoto, ou pedido de MVP: modo Local.
+- Pedido em texto, sem issue nem arquivo de tarefa (revisão de PR e evidência vão pelo §4):
+  - **Claro** (dá para escrever objetivo e critérios de aceite sem decidir nada pelo dev): sem perguntas nem parada nova. O rascunho da tarefa vai com o plano, e a pergunta vira "crio a tarefa e implemento?".
+  - **Vago:** até três perguntas, de uma vez, só do que muda os critérios e o repositório não responde. Com a resposta, mostre o rascunho, pergunte "crio?" e **pare**.
+  - O rascunho segue o template de issue do projeto; sem ele, ou no modo Local, o esqueleto Tarefa de `${CLAUDE_PLUGIN_ROOT}/references/doc-templates.md`. Issue ou arquivo de tarefa só se cria com o sim; criada, siga com ela como tarefa pronta.
 - Vazio: pergunte.
 
 Com issue, rode `python "${CLAUDE_PLUGIN_ROOT}/tools/checks.py" task <issue>` antes de assumir a tarefa.
@@ -26,7 +30,7 @@ Com issue, rode `python "${CLAUDE_PLUGIN_ROOT}/tools/checks.py" task <issue>` an
 ## 3. Título da sessão (sempre)
 `<estado> · #<issue> · <título curto>`
 
-Exemplo: `🔵 Coding · #12 · layout da página inicial`
+Exemplo: `🔵 Coding · #12 · layout da página inicial`. Antes de a tarefa existir, o título vai sem o `#<issue>`.
 
 Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança de fase**.
 
