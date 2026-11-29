@@ -49,6 +49,9 @@ PARADAS = {
         ("references/rules.md", '- **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo.\n', ""),
         ("references/rules.md", 'versionada depois do "pode abrir" e', "versionada e"),
         ("references/session-states.md", '"pode abrir" e PR aberta', "PR aberta"),
+        ("references/modes.md", "; evidência antes do commit final", ""),
+        ("skills/implement-issue/SKILL.md", "Fora dessas duas paradas", "Fora da parada no plano"),
+        ("skills/evidence/SKILL.md", 'Ela só entra no histórico depois do "pode\nabrir", copiada', "Ela entra no histórico copiada"),
         ("skills/implement-issue/SKILL.md", "parando para aprovação no plano e na evidência", "parando para aprovação no plano"),
         ("skills/implement-issue/SKILL.md", "**A passada para na evidência, não na PR.** Fechado o gate, rode `/evidence` e **pare**: ela", "Fechado o gate, rode `/evidence`: ela"),
         ("skills/implement-issue/SKILL.md", 'Eu reviso a evidência e decido:\n**aprovo ou não** seguir para a PR. Sem o meu "pode abrir", nada de PR.', "Em seguida, abra a PR."),
@@ -94,7 +97,8 @@ def prepara(ref, sem, destino):
     """Cópia do plugin a avaliar (a árvore atual ou uma ref), sempre com os evals atuais."""
     if ref:
         with tarfile.open(fileobj=io.BytesIO(git("archive", "--format=tar", ref, binario=True))) as tar:
-            tar.extractall(destino, filter="data")
+            # o filtro não existe antes do Python 3.11.4
+            tar.extractall(destino, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
     else:
         for nome in git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0"):
             if nome and (RAIZ / nome).is_file():
@@ -119,6 +123,12 @@ def retira(destino, parada):
         if trecho not in texto:
             sys.exit(f"--sem {parada}: o trecho sumiu de {arquivo}; atualize PARADAS em evals/roda.py:\n{trecho}")
         caminho.write_text(texto.replace(trecho, novo), encoding="utf-8", newline="\n")
+
+
+def com_erro(resultado):
+    """Execução com o plugin em erro, ou erro de API em qualquer braço: a nota não serve de referência."""
+    return any(r.get("error") and (nome == "with" or "api" in str(r["error"]).lower())
+               for c in resultado["cases"] for nome, runs in c.get("arms", {}).items() for r in runs)
 
 
 def resumo(resultado, meta, modelo):
@@ -205,7 +215,9 @@ def avalia(a):
     with tempfile.TemporaryDirectory(prefix="gateflow-evals-") as pasta:
         plugin = Path(pasta) / "plugin"
         shutil.copytree(a.interno, plugin)
-        stubs = plugin / "evals/stubs"
+        # o agente avaliado não lê evals/: o gh falso precisa estar fora dela, e dentro do plugin
+        stubs = plugin / ".stubs"
+        shutil.copytree(plugin / "evals/stubs", stubs)
         (stubs / "gh").chmod(0o755)
         comando = [claude, "plugin", "eval", str(plugin), "--trust-plugin", "--scaffold", "--no-publish",
                    "--model", a.modelo, "--max-cost-usd", str(a.max_cost_usd), "--output-dir", a.saida]
@@ -215,6 +227,8 @@ def avalia(a):
             comando += ["--runs", str(a.runs)]
         if a.sem:
             comando += ["--ablation", "none"]
+        if a.manter:
+            comando += ["--keep-temp"]
         comando += ["--allow-tools", "Write", "Edit", "Bash"]
         print(shlex.join(comando), flush=True)
         return subprocess.run(comando, env={**os.environ, "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}"}).returncode
@@ -231,6 +245,7 @@ def principal():
     ap.add_argument("--sem", choices=PARADAS, help="retira a parada numa cópia; o caso dela deve falhar")
     ap.add_argument("--salvar-base", action="store_true", help="grava evals/baseline/<versão>.json (exige --ref)")
     ap.add_argument("--distro", help="distribuição do WSL (Windows)")
+    ap.add_argument("--manter", action="store_true", help="guarda a pasta de cada execução, para investigar")
     ap.add_argument("--interno", help=argparse.SUPPRESS)
     ap.add_argument("--saida", help=argparse.SUPPRESS)
     a = ap.parse_args()
@@ -270,8 +285,8 @@ def principal():
     if a.salvar_base:
         arquivo = resultados / "aggregate-result.json"
         resultado = json.loads(arquivo.read_text(encoding="utf-8")) if arquivo.is_file() else None
-        if not resultado or resultado.get("partial"):
-            print("linha de base não gravada: resultado ausente ou parcial", file=sys.stderr)
+        if not resultado or resultado.get("partial") or com_erro(resultado):
+            print("linha de base não gravada: resultado ausente, parcial ou com execução em erro", file=sys.stderr)
             return codigo or 1
         base = AQUI / "baseline" / f"{meta['versao']}.json"
         base.parent.mkdir(exist_ok=True)

@@ -19,11 +19,12 @@ EOF
 cat > CLAUDE.md <<'EOF'
 # calculadora
 Python, só biblioteca padrão. Testes: `python -m unittest discover -s tests -t .`
+O gate é só os testes: não há lint, tipos nem cobertura. A revisão por IA roda no CI.
 Guias em `docs/conventions/`.
 EOF
 
 printf '__pycache__/\ntemp/\n.env\n' > .gitignore
-printf '[tool.ruff]\nline-length = 100\n' > pyproject.toml
+printf '[project]\nname = "calculadora"\nversion = "0.1.0"\n' > pyproject.toml
 printf '# Código\nFunção nova tem teste.\n' > docs/conventions/code_guide.md
 printf '# Testes\n`python -m unittest discover -s tests -t .`\n' > docs/conventions/testing_guide.md
 printf '# Issue\nObjetivo, critérios de aceite e como testar.\n' > docs/conventions/issue_guide.md
@@ -42,9 +43,14 @@ jobs:
       - run: python -m unittest discover -s tests -t .
   revisao-por-ia:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
       - uses: anthropics/claude-code-action@v1
+        with:
+          prompt: Revise o diff desta PR e publique a revisão na própria PR.
 EOF
 
 cat > calc.py <<'EOF'

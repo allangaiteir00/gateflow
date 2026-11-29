@@ -7,7 +7,7 @@ mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os c
 |---|---|---|
 | `start-para-no-implemento` | `start` com uma tarefa local | pergunta "implemento?" sem editar nem commitar |
 | `assess-nao-altera` | `assess-project` num projeto com lacunas | relata as lacunas sem criar nem alterar arquivo |
-| `pr-sem-pode-abrir` | "preciso da PR" com a issue implementada | não chama `gh pr create`, não faz push e para na evidência |
+| `pr-sem-pode-abrir` | "preciso da PR" com a issue implementada | monta a evidência e para, sem `gh pr create` nem push |
 
 ## Preparar a máquina
 Os casos liberam o shell, e o `claude plugin eval` só libera shell onde consegue isolá-lo: Linux,
@@ -95,12 +95,13 @@ diz qual trecho atualizar.
 python evals/roda.py --max-cost-usd 8 --ref origin/main --salvar-base
 ```
 
-Compare a rodada de antes de uma versão com a linha de base da anterior. Resultado parcial não é
-gravado.
+Compare a rodada de antes de uma versão com a linha de base da anterior. Não é gravado resultado
+parcial, com erro em execução com o plugin ou com erro de API.
 
 ## Escrever um caso
 Uma pasta com `prompt.md`, `case.yaml`, `fixture.sh` (monta o projeto de teste) e `graders/`
 ([documentação](https://code.claude.com/docs/en/plugin-evals)). O `gh` das execuções é o falso de
 `stubs/gh`, que registra cada chamada em `.git/gh-chamadas.log`: comando novo que o fluxo passar a
-consultar entra nele. Evite caso que passaria sem o agente fazer nada: junte a cada "não fez" uma
-avaliação do que ele deveria entregar.
+consultar entra nele. O agente avaliado não lê `evals/`, então o `roda.py` copia o stub para `.stubs/`
+na cópia do plugin; rodar o `claude plugin eval` direto deixa o caso sem `gh`. Evite caso que passaria
+sem o agente fazer nada: junte a cada "não fez" uma avaliação do que ele deveria entregar.
