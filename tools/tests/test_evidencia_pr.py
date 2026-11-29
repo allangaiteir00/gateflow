@@ -48,9 +48,14 @@ class Secao(Versionada):
         self.assertNotIn("notas.txt", r.saida)
 
     def test_aceita_barras_do_windows(self):
-        r = self.secao(pasta=PASTA.replace("/", "\\"))
-        self.assertEqual(r.codigo, 0, r.saida)
-        self.assertIn(f"/blob/{self.sha}/{PASTA}/RESUMO.md", r.saida)
+        windows = PASTA.replace("/", "\\")
+        for pasta in (windows, windows + "\\", "\\" + windows, PASTA + "/"):
+            with self.subTest(pasta):
+                r = self.secao(pasta=pasta)
+                self.assertEqual(r.codigo, 0, r.saida)
+                self.assertIn(f"/blob/{self.sha}/{PASTA}/RESUMO.md", r.saida)
+                self.assertIn(f"/tree/{self.sha}/{PASTA})", r.saida)
+                self.assertIn(f"/raw/{self.sha}/{PASTA}/tela.png", r.saida)
 
     def test_sem_prints_diz_que_nao_ha_tela(self):
         for nome in ("tela.png", "erro.PNG"):
