@@ -20,9 +20,9 @@ Veja `${CLAUDE_PLUGIN_ROOT}/references/modes.md`.
 - Número de issue: `gh issue view <n>`.
 - Sem remoto, ou pedido de MVP: modo Local.
 - Pedido em texto, sem issue nem arquivo de tarefa (revisão de PR e evidência vão pelo §4):
-  - **Claro** (dá para escrever objetivo e critérios de aceite sem decidir nada pelo dev): sem perguntas nem parada nova. O rascunho da tarefa vai com o plano, e a pergunta vira "crio a tarefa e implemento?".
+  - **Claro** (dá para escrever objetivo e critérios de aceite sem decidir nada pelo dev): sem perguntas nem parada nova. O rascunho da tarefa vai com o plano, e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?", sem novo plano nem nova pergunta.
   - **Vago:** até três perguntas, de uma vez, só do que muda os critérios e o repositório não responde. Com a resposta, mostre o rascunho, pergunte "crio?" e **pare**.
-  - O rascunho segue o template de issue do projeto; sem ele, ou no modo Local, o esqueleto Tarefa de `${CLAUDE_PLUGIN_ROOT}/references/doc-templates.md`. Issue ou arquivo de tarefa só se cria com o sim; criada, siga com ela como tarefa pronta.
+  - O rascunho segue o template de issue do projeto; sem ele, ou no modo Local, o esqueleto Tarefa de `${CLAUDE_PLUGIN_ROOT}/references/doc-templates.md`. Issue (`gh issue create`) ou arquivo de tarefa só se cria com o sim. Issue criada: atribua-a ao dev (`gh issue edit <n> --add-assignee @me`) e siga como tarefa pronta.
 - Vazio: pergunte.
 
 Com issue, rode `python "${CLAUDE_PLUGIN_ROOT}/tools/checks.py" task <issue>` antes de assumir a tarefa.
