@@ -538,6 +538,48 @@ class OrigemDoGasto(Avaliacao):
             self.assertIn(trecho, r.stdout)
 
 
+def decidido(ident, minuto, chamada, conteudo, decisao, origem):
+    """Resultado com erro e a decisão que o Claude Code grava no evento dele."""
+    evento = resultado(ident, minuto, chamada, conteudo)
+    evento["message"]["content"][0]["is_error"] = True
+    evento["permissionDecision"] = {"decision": decisao, "source": origem}
+    return evento
+
+
+def barrado(ident, minuto, chamada):
+    """Bloqueio por um hook PreToolUse."""
+    return decidido(ident, minuto, chamada, "PreToolUse:Bash hook error: não", "reject", "hook")
+
+
+class BloqueioDeHook(Avaliacao):
+    def barrados(self, *eventos, subagente=()):
+        self.conversa("aaaa1111", pedido("m1", 1, saida=1), *eventos, subagente=subagente)
+        r = self.roda("--branch", BRANCH, "--projeto", "loja", "--salva")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        total = self.registros()[-1]["barrados"]
+        self.assertIn(f"comandos barrados por hook: {total}", r.stdout)
+        return total
+
+    def test_comando_que_falha_e_cita_hook_nao_conta(self):
+        falhou = decidido("r1", 2, "t1", "Exit code 1\nok     Lint e hooks: biome.json", "accept", "config")
+        self.assertEqual(self.barrados(falhou), 0)
+
+    def test_recusa_de_outra_origem_nao_conta(self):
+        recusado = decidido("r1", 2, "t1", "Permission denied: git push --no-verify pula o hook", "reject", "config")
+        self.assertEqual(self.barrados(recusado), 0)
+
+    def test_liberado_por_hook_que_depois_falha_nao_conta(self):
+        falhou = decidido("r1", 2, "t1", "Exit code 1\nhook", "accept", "hook")
+        self.assertEqual(self.barrados(falhou), 0)
+
+    def test_bloqueio_conta_na_conversa_e_no_subagente(self):
+        self.assertEqual(self.barrados(barrado("r1", 2, "t1"), subagente=[barrado("s1", 3, "t2")]), 2)
+
+    def test_resultado_repetido_conta_uma_vez(self):
+        bloqueio = barrado("r1", 2, "t1")
+        self.assertEqual(self.barrados(bloqueio, {**bloqueio, "uuid": "copia"}), 1)
+
+
 class BranchDoWorktree(Avaliacao):
     PASTA = LOJA + "/.claude/worktrees/ideia-1"
 

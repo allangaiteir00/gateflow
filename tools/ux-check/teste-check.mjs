@@ -29,6 +29,23 @@ ${depois('trava', `${el('trava')}.disabled = true`)}
 ${depois('libera', `${el('libera')}.disabled = false`)}
 ${depois('url', `history.pushState({}, '', '/atrasado/feito')`)}`),
   '/largo/': pagina('<div style="width:800px">largo</div>'),
+  '/transbordo/': pagina(`<div id="alto" style="height:24px;width:200px">um resumo comprido que quebra em várias linhas e vaza para baixo</div>
+<div id="corte" style="width:80px;overflow:hidden;white-space:nowrap">Exportar relatório completo</div>
+<div id="sem-corte" style="width:80px;white-space:nowrap;text-overflow:ellipsis">reticências sem esconder o resto</div>
+<div id="avo" style="width:100px;overflow:hidden"><div style="width:300px">um texto que o bloco de fora corta</div></div>
+<table style="table-layout:fixed;width:240px">${'<tr><td style="white-space:nowrap">Maria Fernandes Albuquerque</td><td>Pago</td></tr>'.repeat(2)}</table>`),
+  // cortes e saídas de propósito: nada aqui é transbordo
+  '/justo/': pagina(`<div style="width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"><b style="display:inline-block">nome comprido que termina em reticências</b></div>
+<p style="width:150px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">um texto longo que ocupa bem mais do que duas linhas nesta caixa</p>
+<div tabindex="0" style="overflow-x:auto;width:200px;white-space:nowrap">uma linha comprida que se alcança rolando para o lado</div>
+<span style="position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap">só para leitor de tela</span>
+<a href="#x" style="position:absolute;left:-9999px">Pular para o conteúdo</a><span id="x" tabindex="-1">alvo</span>
+<a href="#x" style="display:block;width:40px;height:40px;overflow:hidden;text-indent:-9999px;white-space:nowrap">Logotipo</a>
+<div style="height:0;overflow:hidden"><p>seção fechada</p></div>
+<div style="width:200px;overflow:hidden"><div style="display:flex;width:400px"><p style="width:200px">um</p><p style="width:200px">dois</p></div></div>
+<h2 style="line-height:1;font-size:40px">Pedidos gjpqy</h2>
+<button style="position:relative">Avisos<span style="position:absolute;top:-10px;right:-10px">3</span></button>
+<div style="width:40px;visibility:hidden;white-space:nowrap">texto invisível bem comprido</div>`),
   '/erro/': pagina('<script>console.error("falha proposital")</script>'),
   '/excecao/': pagina('<script>throw new Error("excecao proposital")</script>'),
   '/celular/': pagina(
@@ -144,6 +161,10 @@ const casos = [
   ['rolagem horizontal derruba em 360', fluxo({ path: '/largo/', viewport: estreita, steps: [semRolagem] }),
     semLogin, 1, ['rolagem horizontal: conteúdo com']],
   ['mesma página passa na largura padrão', fluxo({ path: '/largo/', steps: [semRolagem] }), semLogin, 0, []],
+  ['texto fora da caixa ou cortado é avisado sem derrubar', ['/transbordo/'], semLogin, 0,
+    ['transbordo: 5 ponto(s)', 'fora da caixa em div#alto', 'cortado em div#corte', 'cortado em div#avo',
+      'fora da caixa em div#sem-corte', 'fora da caixa em td', '(2x)', 'Resultado: OK']],
+  ['corte de propósito não é transbordo', ['/justo/'], semLogin, 0, ['transbordo: nenhum']],
   ['erro de console derruba com o passo', fluxo({ path: '/erro/', steps: [semErro] }),
     semLogin, 1, ['falha proposital']],
   ['erro de console sem o passo só é relatado', fluxo({ path: '/erro/', steps: [] }),

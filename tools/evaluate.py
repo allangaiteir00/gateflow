@@ -19,6 +19,8 @@ Rendimento da revisão: os achados saem das linhas ACHADO e REVISÃO do relatór
 descartado, das linhas "DECISÃO <número>: aceito|descartado" da conversa principal, ligadas ao relatório mais recente
 já entregue com aquele número na mesma conversa. Rodada é um lote: abre outra a chamada que começa depois de outra do
 lote terminar.
+Comando barrado por hook é o resultado cujo evento traz permissionDecision de recusa com origem hook; o texto do
+resultado não conta, e transcrição sem esse campo não soma.
 --salva grava o texto em ~/.gateflow/evaluations.md e uma linha JSON em ~/.gateflow/evaluations.jsonl;
 reavaliar o mesmo recorte do mesmo projeto substitui a linha.
 """
@@ -501,14 +503,14 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             if acompanha and x.get("type") == "tool_use" and x.get("name") in ("Agent", "Task"):
                 agentes[str((x.get("input") or {}).get("subagent_type") or "geral")] += 1
             elif x.get("type") == "tool_result":
-                conteudo = x.get("content")
-                if x.get("is_error") and "hook" in json.dumps(conteudo).lower():
-                    s["barrados"] += 1
                 ident = x.get("tool_use_id")
                 if ident in devolvidos:
                     continue
                 devolvidos.add(ident)
-                partes = partes_de(conteudo)
+                d = ev.get("permissionDecision")
+                if isinstance(d, dict) and (d.get("decision"), d.get("source")) == ("reject", "hook"):
+                    s["barrados"] += 1
+                partes = partes_de(x.get("content"))
                 ferramentas[chamadas.get(ident, "desconhecida")].update(
                     resultados=1, imagens=sum(y.get("type") == "image" for y in partes),
                     caracteres=sum(len(str(y.get("text") or "")) for y in partes if y.get("type") == "text"))

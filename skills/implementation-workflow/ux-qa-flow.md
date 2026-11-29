@@ -33,7 +33,8 @@ flowchart TD
     L -->|Sim| M[Verifica no código antes de<br/>reportar — não é seletor errado?]
     M --> N[Corrige e roda o ui-tester de novo]
     N --> L
-    L -->|Não| O[Front pronto —<br/>segue pro gate de PR/CI]
+    L -->|Não| V[Conferência visual<br/>prints em 1280x720 e 375x812]
+    V --> O[Front pronto —<br/>achado visual vai pendente na evidência]
 ```
 
 A seta pontilhada (`A -.-> D`) é a **exceção**, não o caminho padrão: o `ux-designer` só entra
@@ -48,8 +49,8 @@ backend ainda vai decidir (raro — a maioria das telas depende do contrato que 
   que lendo).
 - **`ui-tester`** (`<RAIZ>/agents/ui-tester.md`) — testa o **resultado**, depois do front pronto. Descreve o
   fluxo em JSON e roda pela ferramenta fixa (`check.js --flow`), **sem janela** (só abre com o
-  pedido do dev) — nunca escreve Playwright. Roda sempre que houver front tocado, independente do
-  `ux-designer` ter rodado ou não.
+  pedido do dev) — nunca escreve Playwright. Com o fluxo passando, confere o visual da tela em
+  print. Roda sempre que houver front tocado, independente do `ux-designer` ter rodado ou não.
 
 ## Por que os dois, e não um só
 

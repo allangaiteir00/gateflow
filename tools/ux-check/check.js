@@ -63,6 +63,10 @@
  * Erros de console aparecem sempre no relatório; só derrubam o resultado pelo passo
  * `expectNoConsoleErrors`.
  *
+ * `transbordo` no relatório: texto que, no estado final da tela, sai da própria caixa ou é cortado
+ * por uma caixa acima. É aviso e não muda o resultado. Não pega sobreposição sem transbordo nem
+ * imagem fora da caixa.
+ *
  * Cada passo tem timeout próprio (5s); um passo que falha para o fluxo ali (os passos
  * seguintes não rodam), mas a checagem de acessibilidade e o screenshot ainda rodam em
  * cima do estado em que a página ficou — o objetivo é sempre devolver sinal, mesmo numa
@@ -344,6 +348,75 @@ async function runStep(page, step, index) {
   }
 }
 
+const OVERFLOW_LIMIT = 10;
+
+/**
+ * Roda dentro da página: compara a posição de cada trecho de texto visível com a própria caixa e
+ * com as caixas acima que cortam. Rolagem, reticências, limite de linhas, texto só para leitor de
+ * tela e seção fechada são de propósito e ficam de fora.
+ */
+function findTextOverflow() {
+  const found = new Map();
+  const label = (el) => {
+    if (el.id) return `${el.localName}#${el.id}`;
+    return el.localName + [...el.classList].slice(0, 3).map((c) => `.${c}`).join('');
+  };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent.trim();
+    const parent = node.parentElement;
+    if (!text || !parent || parent.closest('script,style,noscript,select,textarea,svg')) continue;
+    if (!parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    range.selectNodeContents(node);
+    const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+    let own = true;
+    for (let el = parent; el && el !== document.body; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (style.display === 'inline' || style.display === 'contents') continue;
+      if (el.clientWidth <= 1 || el.clientHeight <= 1) break;
+      // Reticências só valem em caixa que corta; sem isso o texto vaza do mesmo jeito.
+      const ellipsis = style.textOverflow === 'ellipsis' && style.overflowX !== 'visible';
+      if (ellipsis || style.webkitLineClamp !== 'none') break;
+      const scrollsX = /auto|scroll/.test(style.overflowX);
+      const scrollsY = /auto|scroll/.test(style.overflowY);
+      const clipsX = /hidden|clip/.test(style.overflowX);
+      const clipsY = /hidden|clip/.test(style.overflowY);
+      if (own || clipsX || clipsY) {
+        const box = el.getBoundingClientRect();
+        for (const r of rects) {
+          const x = Math.max(box.left - r.left, r.right - box.right);
+          const y = Math.max(box.top - r.top, r.bottom - box.bottom);
+          // A área da fonte passa um pouco da altura de linha: na vertical, só vale acima de um terço.
+          const outX = x > 2 && !scrollsX;
+          const outY = y > Math.max(4, r.height / 3) && !scrollsY;
+          if (!outX && !outY) continue;
+          // Inteiro fora de uma caixa que corta é conteúdo guardado (carrossel, seção fechada).
+          const inside =
+            r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom;
+          if ((clipsX || clipsY) && !inside) continue;
+          // Antes do começo da página é texto escondido de propósito.
+          if (r.right + window.scrollX < 0 || r.bottom + window.scrollY < 0) continue;
+          const kind = (outX && clipsX) || (outY && clipsY) ? 'cortado' : 'fora da caixa';
+          const key = `${kind} em ${label(el)}`;
+          const entry = found.get(key) ?? {
+            message: `${key}: "${text.slice(0, 40)}" (${Math.round(outX ? x : y)}px ${outX ? 'na largura' : 'na altura'})`,
+            elements: new Set(),
+          };
+          entry.elements.add(el);
+          found.set(key, entry);
+        }
+      }
+      own = false;
+      // Daqui para cima o elemento está fora do fluxo, ou o trecho se alcança rolando.
+      if (style.position === 'absolute' || style.position === 'fixed' || scrollsX || scrollsY) break;
+    }
+  }
+  return [...found.values()].map(
+    ({ message, elements }) => (elements.size > 1 ? `${message} (${elements.size}x)` : message),
+  );
+}
+
 /** Abre um contexto novo do navegador e passa a anotar os erros da página. */
 async function openPage(browser) {
   const context = await browser.newContext();
@@ -377,6 +450,12 @@ async function checkPage(page, urlPath, steps = [], { name, viewport } = {}) {
       break;
     }
   }
+
+  // Só aviso: se a conferência falhar, o resto do relatório continua valendo.
+  const overflow = await page
+    .evaluate(findTextOverflow)
+    .then((list) => ({ list }))
+    .catch((err) => ({ error: err.message }));
 
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'best-practice'])
@@ -416,6 +495,7 @@ async function checkPage(page, urlPath, steps = [], { name, viewport } = {}) {
     stepError,
     stepCount: steps.length,
     consoleErrors: [...consoleErrors],
+    overflow,
   };
 }
 
@@ -508,6 +588,16 @@ async function main() {
           : `  FLUXO: ${r.stepCount} passo(s) concluído(s) sem erro.`,
       );
       if (r.stepError) hasBlocking = true;
+    }
+    const { list, error } = r.overflow;
+    if (error) {
+      console.log(`  transbordo: não conferido (${error})`);
+    } else if (list.length === 0) {
+      console.log('  transbordo: nenhum texto fora da caixa ou cortado.');
+    } else {
+      console.log(`  transbordo: ${list.length} ponto(s) a conferir (aviso, não muda o resultado)`);
+      for (const message of list.slice(0, OVERFLOW_LIMIT)) console.log(`    ${message}`);
+      if (list.length > OVERFLOW_LIMIT) console.log(`    e mais ${list.length - OVERFLOW_LIMIT}`);
     }
     if (r.violations.length === 0) {
       console.log('  Nenhuma violação de acessibilidade/UX (axe-core) encontrada.');

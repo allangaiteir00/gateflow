@@ -48,10 +48,13 @@ Só com o pedido do dev abra a janela (`GATEFLOW_UX_CHECK_HEADLESS=false`, com p
 **Continua proibido:** instalar outro Playwright, banco descartável, script ad hoc, qualquer usuário
 além do fixo. Se a tela exigir permissão que o usuário fixo não tem, **pare e pergunte**.
 
-**Não abra screenshot com `Read`** — nem o gerado por você, nem o do agente `ui-tester`. O achado vem
-do passo do fluxo, do axe-core ou do código; o PNG custa por rodada e raramente decide algo. Exceção:
-dúvida genuinamente visual (alinhamento, sobreposição, geometria) que nenhuma asserção responde —
-aí abra **um** print, o do estado em questão.
+O relatório avisa, em `transbordo:`, o texto que sai da caixa ou é cortado: é pista a conferir e não
+muda o resultado.
+
+**Quem olha print é o `ui-tester`, na conferência visual** (abaixo). Fora dela, não abra screenshot
+com `Read` — nem o gerado por você, nem o do agente: o achado vem do passo do fluxo, do axe-core ou
+do código, e o PNG custa por rodada. Exceção: dúvida genuinamente visual que nenhuma asserção
+responde — aí abra **um** print, o do estado em questão.
 
 ## O agente `ui-tester` — o gate do front
 
@@ -61,6 +64,10 @@ aí abra **um** print, o do estado em questão.
   `ux-designer` ou não: um audita o desenho antes de codar, o outro testa o resultado depois. Ele
   monta o fluxo em JSON a partir dos critérios de aceite, procura em `docs/decisions/` um ADR do
   domínio da tela e testa o que o ADR decidiu, não só o que a issue pede.
+- **Fluxo sem falha → conferência visual** (regra 6 do agente): prints da tela alterada em 1280x720
+  e 375x812, no máximo 2 telas e 6 prints por rodada. Cada achado, e o que não foi conferido, vai
+  para a evidência em "O que falta você decidir", antes do "pode abrir"; correção visual, com o sim do
+  dev.
 - **A PR não abre no fim do gate mecânico — abre com o aval visual explícito do dev.** Gate verde e
   `ui-tester` limpo provam que a tela funciona, não que é a tela que o time quer. Entregue a evidência
   com os prints, diga o que falta decidir e **pare** até o "pode abrir". Issue sem front não tem esse
@@ -129,6 +136,7 @@ rodadas envelhece na rodada seguinte.
 - [ ] Fluxo de tabela cobriu o piso mínimo, incluindo o dado ausente por coluna.
 - [ ] Um arquivo de fluxo por estado; um fluxo por invocação (ou todos os filtros na URL); o que grava, por último.
 - [ ] CSS compartilhado: geometria anotada antes, validada depois no estado vazio e no menor viewport.
-- [ ] Nenhum screenshot aberto com `Read` sem dúvida visual que só o print resolve.
+- [ ] Conferência visual das telas alteradas feita, ou dito por que não, com cada achado como pendência na evidência.
+- [ ] Fora dela, nenhum screenshot aberto com `Read` sem dúvida visual que só o print resolve.
 - [ ] `/evidence` rodada depois de fechar a iteração visual, só com os prints que explicam a entrega.
 - [ ] PR aberta só depois do "pode abrir" do dev.
