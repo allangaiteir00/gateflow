@@ -43,7 +43,7 @@ flowchart TD
 - **Pedido em texto** (`start.md` §2): o vago ganha perguntas, o rascunho da tarefa e uma parada a mais, antes de criá-la; no claro, o rascunho vai com o plano e o "implemento?" pede também o sim para criar. O rascunho segue o template do projeto ou o esqueleto de [doc-templates](../references/doc-templates.md).
 - **Modo Local (MVP):** a tarefa é um arquivo, não há PR e a entrega é um commit ([modos](../references/modes.md)).
 - **Revisão local:** quando o projeto não tem revisão por IA no CI, quando a PR ainda não pode ser aberta ou a pedido do dev.
-- **Sob demanda:** dentro de `implementation-workflow`, `references/front.md` entra se a issue tocar front, `references/django.md` se houver `manage.py`, `references/gate-detalhado.md` quando o sintoma aparecer e `ux-qa-flow.md` quando se quiser o diagrama.
+- **Sob demanda:** `references/bug-fix.md` só quando a tarefa é correção de bug (`start.md` §4): reproduzir e achar a causa antes do plano, teste que falha antes da correção. Dentro de `implementation-workflow`, `references/front.md` entra se a issue tocar front, `references/django.md` se houver `manage.py`, `references/gate-detalhado.md` quando o sintoma aparecer e `ux-qa-flow.md` quando se quiser o diagrama.
 - **Fora do caminho:** `assess-project` só lê e encaminha para `setup-project`, que cria o que o dev aprovar a partir de `references/doc-templates.md`. Os dois rodam `preflight.py`; `assess-project` roda também `context.py` e, se o dev quiser reduzir o contexto inicial, lê o roteiro em `skills/assess-project/references/`. `evaluate` roda `evaluate.py` e, a pedido, audita o processo.
 
 ## Contratos entre peças
