@@ -1,0 +1,53 @@
+---
+user-invocable: false
+name: implement-issue
+description: "[Gateflow] Implementa uma issue do GitHub seguindo o fluxo local (${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md) do zero até a PR, sem pausar para confirmação em cada etapa."
+argument-hint: <número da issue>
+---
+
+> **Antes de começar** leia `${CLAUDE_PLUGIN_ROOT}/references/rules.md`; onde divergir deste texto, valem as regras.
+
+> **Plugin gateflow.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `gateflow:` (ex.: `/gateflow:evidence`, agente `gateflow:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
+
+
+Implemente a issue #$ARGUMENTS deste repositório seguindo
+`${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md` — leia o **core** inteiro antes de começar. Ele
+já contém as convenções de auditoria, planejamento, branch, migrations, gate de CI e
+auto-revisão; não repita aqui o que já está lá.
+
+Os arquivos de `implementation-workflow/references/` carregam **sob demanda**, nunca por rotina:
+`front.md` só se a issue tocar front, `gate-detalhado.md` só quando o sintoma do gate aparecer.
+Compacte o contexto nas fronteiras que a seção 0 do core marca (depois da auditoria, com o plano
+no scratchpad; depois do gate verde, antes da PR; depois da PR aberta, antes do ciclo de revisão).
+
+**Ao iniciar, antes da auditoria:**
+1. Atribua a issue a mim: `gh issue edit $ARGUMENTS --add-assignee @me`.
+
+Rode numa passada só, sem parar para confirmar commit/push/PR a cada etapa: auditoria contra o
+código real, plano no scratchpad, branch a partir da `develop`, implementação, migrations, testes,
+gate local (escopo derivado por `bash ${CLAUDE_PLUGIN_ROOT}/tools/test-scope.sh`, não escolhido no olho) e
+auto-revisão calibrada ao tamanho do diff.
+
+**A passada para na evidência, não na PR.** Fechado o gate, rode `/evidence` e **pare**: ela
+monta `temp/evidencia/evidencia-<issue>/RESUMO.md` (blocos prontos para o corpo da PR, para o comentário,
+mais os prints por estado e o que o gate provou). Eu reviso a evidência e decido:
+**aprovo ou não** seguir para a PR. Sem o meu "pode abrir", nada de PR.
+
+**Depois do "pode abrir":**
+1. Abra a PR contra a `develop` com o corpo da evidência.
+2. Rode a revisão com a skill `/review-pr <n>` — o ciclo do `ai-review` até não haver achado
+   pendente e o CI estar verde. A skill prefere sessão limpa; se o contexto desta já estiver grande,
+   me diga e eu abro a sessão nova.
+3. **Revisão aprovada** (CI verde, sem achado pendente): pare. O merge não é seu.
+Antes de encerrar, deixe no plano do scratchpad um **registro das decisões** — o que divergiu da
+issue e por quê, o que foi mantido de propósito, o que ficou fora de escopo. Esse registro alimenta o
+corpo da PR (seção 8) e é o que torna o descarte deste contexto seguro; sem ele, a fase seguinte
+reconstrói tudo de memória.
+
+Só me interrompa se achar algo que realmente precise de uma decisão minha: dependência de outra
+issue não implementada, convenção do projeto conflitando com o texto da issue sem uma leitura
+óbvia de qual lado seguir, qualquer ação destrutiva/irreversível fora do fluxo normal (reset,
+force-push, apagar branch), ou **uma etapa do fluxo que não pode rodar** — agente previsto ausente
+(`ui-tester`, `ux-designer`, `issue-auditor`), ferramenta fixa quebrada, gate que não executa. Pular ou
+substituir uma etapa do processo é decisão minha: pergunte antes, nunca registre o pulo só na
+evidência.

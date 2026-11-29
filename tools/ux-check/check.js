@@ -1,0 +1,456 @@
+/**
+ * Ferramenta global do Claude Code (~/.claude/tools/ux-check) — não faz parte de nenhum
+ * projeto. Usuário, senha e URL vêm do "env" do .claude/settings.local.json do projeto.
+ * Loga com o usuário fixo de teste (env GATEFLOW_TEST_USER_EMAIL/GATEFLOW_TEST_USER_PASSWORD)
+ * no servidor de dev real e roda uma checagem visual + de UX (axe-core) em cada
+ * tela passada como argumento, e opcionalmente um fluxo de interação declarativo
+ * (preencher, clicar, esperar) antes da checagem. Site sem login (ex.: estático):
+ * GATEFLOW_UX_CHECK_NO_LOGIN=true dispensa usuário, senha e a tela de login, e cada fluxo
+ * começa num contexto de navegador novo (sem cache nem armazenamento do anterior).
+ *
+ * Uso (páginas estáticas, sem interação):
+ *   node check.js /rota-1/ /rota-2/
+ *
+ * Uso (fluxo de interação, sem escrever Playwright novo por issue — descreva os
+ * passos em JSON e a ferramenta executa; ver PASSOS SUPORTADOS abaixo):
+ *   node check.js --flow caminho/para/fluxo.json
+ *
+ *   fluxo.json aceita um objeto único ou uma lista de objetos:
+ *   {
+ *     "path": "/configuracoes/",
+ *     "steps": [
+ *       { "action": "fill", "selector": "#campo-horario", "value": "18:00" },
+ *       { "action": "click", "selector": "[data-acao=\"salvar\"]" },
+ *       { "action": "waitForText", "text": "Parâmetros salvos." },
+ *       { "action": "expectDisabled", "selector": "[data-acao=\"salvar\"]" }
+ *     ]
+ *   }
+ *
+ *   Campos opcionais de cada fluxo:
+ *     "viewport": { "width": 360, "height": 800 }  — tamanho da janela (default 1280x720)
+ *     "name": "inicio-360"  — nome no relatório e no screenshot final; use quando dois
+ *                            fluxos têm o mesmo "path"
+ *
+ * PASSOS SUPORTADOS (action):
+ *   fill            { selector, value }        — preenche um campo de texto/número/hora
+ *   upload          { selector, path }         — escolhe o arquivo de um <input type="file"> (path absoluto)
+ *   selectOption    { selector, value }        — escolhe uma opção de <select>
+ *   check / uncheck { selector }               — marca/desmarca checkbox
+ *   click           { selector }               — clica (também serve pra abas, segmentados)
+ *   press           { selector, key }          — uma tecla (ex.: "Enter", "Escape")
+ *   waitForSelector { selector, state? }       — espera aparecer/sumir (state: visible|hidden|attached|detached, default visible)
+ *   waitForText     { text }                   — espera um texto aparecer em qualquer lugar da página
+ *   expectVisible   { selector }               — falha se não estiver visível no fim do passo
+ *   expectHidden    { selector }               — falha se estiver visível no fim do passo
+ *   expectText      { selector, text }         — falha se o texto do elemento não contiver `text`
+ *   expectDisabled  { selector }                — falha se o elemento não estiver desabilitado
+ *   expectEnabled   { selector }                — falha se o elemento estiver desabilitado
+ *   expectURL       { pattern }                — falha se a URL atual não contiver `pattern`
+ *   hover           { selector }               — move o mouse para o centro do elemento
+ *   capture         { name }                   — print da janela nesse ponto do fluxo (<name>.png)
+ *   scrollIntoTop   { selector }             — rola até o elemento ficar no topo da janela
+ *   expectClearOfPointer { selector }          — falha se o elemento cruzar a área da seta do
+ *                                                mouse (20x32px a partir do último `hover`)
+ *   expectNoHorizontalScroll {}                 — falha se a página for mais larga que a janela
+ *   expectNoConsoleErrors    {}                 — falha se houve erro no console ou exceção na
+ *                                                página desde que ela foi aberta
+ *
+ * Erros de console aparecem sempre no relatório; só derrubam o resultado pelo passo
+ * `expectNoConsoleErrors`.
+ *
+ * Cada passo tem timeout próprio (5s); um passo que falha para o fluxo ali (os passos
+ * seguintes não rodam), mas a checagem de acessibilidade e o screenshot ainda rodam em
+ * cima do estado em que a página ficou — o objetivo é sempre devolver sinal, mesmo numa
+ * falha no meio do fluxo.
+ *
+ * Env:
+ *   GATEFLOW_UX_CHECK_BASE_URL      default http://127.0.0.1:8000
+ *   GATEFLOW_TEST_USER_EMAIL        obrigatório, salvo com GATEFLOW_UX_CHECK_NO_LOGIN=true
+ *   GATEFLOW_TEST_USER_PASSWORD     obrigatório, salvo com GATEFLOW_UX_CHECK_NO_LOGIN=true
+ *   GATEFLOW_UX_CHECK_NO_LOGIN      default false — "true" abre as telas direto, sem login
+ *   GATEFLOW_UX_CHECK_SCREENSHOT_DIR  default screenshots/<pasta do projeto> (relativo a este
+ *                              arquivo) — um diretório por projeto, fora do repositório
+ *   GATEFLOW_UX_CHECK_LOGIN_PATH    default /login/
+ *   GATEFLOW_UX_CHECK_LOGIN_EMAIL   default #login-email — seletor do campo de e-mail
+ *   GATEFLOW_UX_CHECK_LOGIN_PASSWORD  default #login-password — seletor do campo de senha
+ *   GATEFLOW_UX_CHECK_LOGIN_SUBMIT  default [data-login-action="submit"] — seletor do botão
+ *   GATEFLOW_UX_CHECK_HEADLESS      default false — o navegador abre visível, pro arquiteto
+ *                              acompanhar o teste ao vivo; "true" derruba pra headless
+ *                              (só numa máquina sem display).
+ *   GATEFLOW_UX_CHECK_STEP_TIMEOUT  default 5000 (ms) — teto por passo do fluxo; suba numa
+ *                              tela cuja consulta demora mais que isso.
+ *   GATEFLOW_UX_CHECK_SLOWMO        default 250 (ms) — pausa entre cada ação do Playwright,
+ *                              só em modo visível, pra dar tempo de acompanhar o clique/
+ *                              preenchimento; "0" desliga a pausa.
+ *   GATEFLOW_UX_CHECK_KEEP_OPEN     default false — "true" deixa a janela aberta no fim do
+ *                              fluxo, na tela em que ele parou, pro arquiteto navegar;
+ *                              o relatório sai quando a janela é fechada. Ignorado em
+ *                              headless.
+ */
+import { chromium } from 'playwright';
+import AxeBuilder from '@axe-core/playwright';
+import { mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const BASE_URL = process.env.GATEFLOW_UX_CHECK_BASE_URL || 'http://127.0.0.1:8000';
+const EMAIL = process.env.GATEFLOW_TEST_USER_EMAIL;
+const PASSWORD = process.env.GATEFLOW_TEST_USER_PASSWORD;
+const SCREENSHOT_DIR =
+  process.env.GATEFLOW_UX_CHECK_SCREENSHOT_DIR ||
+  path.join(__dirname, 'screenshots', path.basename(process.cwd()));
+const LOGIN_PATH = process.env.GATEFLOW_UX_CHECK_LOGIN_PATH || '/login/';
+const LOGIN_EMAIL = process.env.GATEFLOW_UX_CHECK_LOGIN_EMAIL || '#login-email';
+const LOGIN_PASSWORD = process.env.GATEFLOW_UX_CHECK_LOGIN_PASSWORD || '#login-password';
+const LOGIN_SUBMIT =
+  process.env.GATEFLOW_UX_CHECK_LOGIN_SUBMIT || '[data-login-action="submit"]';
+const STEP_TIMEOUT_MS = Number(process.env.GATEFLOW_UX_CHECK_STEP_TIMEOUT ?? 5000);
+const HEADLESS = process.env.GATEFLOW_UX_CHECK_HEADLESS === 'true';
+const SLOW_MO_MS = HEADLESS ? 0 : Number(process.env.GATEFLOW_UX_CHECK_SLOWMO ?? 250);
+const KEEP_OPEN = !HEADLESS && process.env.GATEFLOW_UX_CHECK_KEEP_OPEN === 'true';
+const NO_LOGIN = process.env.GATEFLOW_UX_CHECK_NO_LOGIN === 'true';
+const DEFAULT_VIEWPORT = { width: 1280, height: 720 };
+
+const args = process.argv.slice(2);
+const flowIndex = args.indexOf('--flow');
+const flowFile = flowIndex >= 0 ? args[flowIndex + 1] : null;
+const paths = flowIndex >= 0 ? [] : args;
+
+if (!NO_LOGIN && (!EMAIL || !PASSWORD)) {
+  console.error(
+    'Faltam GATEFLOW_TEST_USER_EMAIL / GATEFLOW_TEST_USER_PASSWORD no ambiente ' +
+      '(configure em .claude/settings.local.json → "env"). ' +
+      'Site sem login: GATEFLOW_UX_CHECK_NO_LOGIN=true.',
+  );
+  process.exit(2);
+}
+
+if (paths.length === 0 && !flowFile) {
+  console.error(
+    'Uso: node check.js <path1> [path2] ...  (ex.: /inicio/)\n' +
+      '  ou: node check.js --flow caminho/para/fluxo.json',
+  );
+  process.exit(2);
+}
+
+const IMPACT_ORDER = { critical: 0, serious: 1, moderate: 2, minor: 3 };
+
+async function login(page) {
+  const t0 = Date.now();
+  await page.goto(`${BASE_URL}${LOGIN_PATH}`, { waitUntil: 'domcontentloaded' });
+  await page.fill(LOGIN_EMAIL, EMAIL);
+  await page.fill(LOGIN_PASSWORD, PASSWORD);
+  await page.click(LOGIN_SUBMIT);
+
+  try {
+    await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 8000 });
+  } catch {
+    const toast = await page.locator('.toast, [role="alert"]').first().textContent().catch(() => null);
+    throw new Error(`Login falhou (continuou em /login/). Toast: ${toast || '(nenhum)'}`);
+  }
+  return Date.now() - t0;
+}
+
+// Área ocupada pela seta padrão do mouse a partir do ponto apontado (px).
+const POINTER_W = 20;
+const POINTER_H = 32;
+let lastPointer = null;
+// Erros de console e exceções da página aberta; zerado a cada navegação.
+const consoleErrors = [];
+
+/** Executa um passo declarativo do fluxo; lança erro com o índice/ação em caso de falha. */
+async function runStep(page, step, index) {
+  const opts = { timeout: STEP_TIMEOUT_MS };
+  switch (step.action) {
+    case 'fill':
+      await page.fill(step.selector, step.value, opts);
+      return;
+    case 'upload':
+      await page.setInputFiles(step.selector, step.path, opts);
+      return;
+    case 'selectOption':
+      await page.selectOption(step.selector, step.value, opts);
+      return;
+    case 'check':
+      await page.check(step.selector, opts);
+      return;
+    case 'uncheck':
+      await page.uncheck(step.selector, opts);
+      return;
+    case 'click':
+      await page.click(step.selector, opts);
+      return;
+    case 'press':
+      await page.press(step.selector, step.key, opts);
+      return;
+    case 'waitForSelector':
+      await page.waitForSelector(step.selector, { state: step.state || 'visible', ...opts });
+      return;
+    case 'waitForText':
+      await page.getByText(step.text).first().waitFor({ state: 'visible', ...opts });
+      return;
+    case 'expectVisible':
+      if (!(await page.locator(step.selector).first().isVisible())) {
+        throw new Error(`esperava "${step.selector}" visível`);
+      }
+      return;
+    case 'expectHidden':
+      if (await page.locator(step.selector).first().isVisible()) {
+        throw new Error(`esperava "${step.selector}" escondido`);
+      }
+      return;
+    case 'expectText': {
+      const text = (await page.locator(step.selector).first().textContent()) || '';
+      if (!text.includes(step.text)) {
+        throw new Error(`esperava "${step.text}" em "${step.selector}", achou "${text.trim()}"`);
+      }
+      return;
+    }
+    case 'expectDisabled':
+      if (!(await page.locator(step.selector).first().isDisabled())) {
+        throw new Error(`esperava "${step.selector}" desabilitado`);
+      }
+      return;
+    case 'expectEnabled':
+      if (await page.locator(step.selector).first().isDisabled()) {
+        throw new Error(`esperava "${step.selector}" habilitado`);
+      }
+      return;
+    case 'expectURL':
+      if (!page.url().includes(step.pattern)) {
+        throw new Error(`esperava URL contendo "${step.pattern}", achou "${page.url()}"`);
+      }
+      return;
+    case 'hover': {
+      const target = page.locator(step.selector).first();
+      await target.hover(opts);
+      const box = await target.boundingBox(opts);
+      if (!box) throw new Error(`"${step.selector}" sem caixa (invisível?)`);
+      lastPointer = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      return;
+    }
+    case 'capture': {
+      mkdirSync(SCREENSHOT_DIR, { recursive: true });
+      const file = path.join(SCREENSHOT_DIR, `${step.name}.png`);
+      await page.screenshot({ path: file });
+      console.log(`  capture: ${file}`);
+      return;
+    }
+    case 'scrollIntoTop':
+      await page.locator(step.selector).first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      return;
+    case 'expectClearOfPointer': {
+      if (!lastPointer) throw new Error('expectClearOfPointer sem hover anterior');
+      const box = await page.locator(step.selector).first().boundingBox({ timeout: STEP_TIMEOUT_MS });
+      if (!box) throw new Error(`"${step.selector}" sem caixa (invisível?)`);
+      const p = { x1: lastPointer.x, y1: lastPointer.y, x2: lastPointer.x + POINTER_W, y2: lastPointer.y + POINTER_H };
+      const hit = box.x < p.x2 && box.x + box.width > p.x1 && box.y < p.y2 && box.y + box.height > p.y1;
+      const where = `balão ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)}; ponteiro em ${Math.round(p.x1)},${Math.round(p.y1)}`;
+      if (hit) throw new Error(`o ponteiro cobre o balão (${where})`);
+      console.log(`  ok: ponteiro fora do balão (${where})`);
+      return;
+    }
+    case 'expectNoHorizontalScroll': {
+      const { content, viewport } = await page.evaluate(() => ({
+        content: document.documentElement.scrollWidth,
+        viewport: document.documentElement.clientWidth,
+      }));
+      if (content > viewport) {
+        throw new Error(`rolagem horizontal: conteúdo com ${content}px numa área de ${viewport}px`);
+      }
+      return;
+    }
+    case 'expectNoConsoleErrors':
+      if (consoleErrors.length > 0) {
+        throw new Error(`${consoleErrors.length} erro(s) no console: ${consoleErrors.join(' | ')}`);
+      }
+      return;
+    default:
+      throw new Error(`ação de passo desconhecida: "${step.action}" (passo ${index})`);
+  }
+}
+
+/** Abre um contexto novo do navegador e passa a anotar os erros da página. */
+async function openPage(browser) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error') return;
+    const { url } = msg.location();
+    consoleErrors.push(url ? `${msg.text()} (${url})` : msg.text());
+  });
+  page.on('pageerror', (err) => consoleErrors.push(err.message));
+  return page;
+}
+
+async function checkPage(page, urlPath, steps = [], { name, viewport } = {}) {
+  const target = `${BASE_URL}${urlPath}`;
+  const size = viewport || DEFAULT_VIEWPORT;
+  await page.setViewportSize(size);
+  lastPointer = null;
+  consoleErrors.length = 0;
+  const t0 = Date.now();
+  const response = await page.goto(target, { waitUntil: 'networkidle', timeout: 15000 });
+  const loadMs = Date.now() - t0;
+  const status = response ? response.status() : null;
+
+  let stepError = null;
+  for (let i = 0; i < steps.length; i++) {
+    try {
+      await runStep(page, steps[i], i);
+    } catch (err) {
+      stepError = `passo ${i} (${steps[i].action} ${steps[i].selector || ''}): ${err.message}`;
+      break;
+    }
+  }
+
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'best-practice'])
+    .analyze();
+
+  const violations = results.violations
+    .slice()
+    .sort((a, b) => IMPACT_ORDER[a.impact ?? 'minor'] - IMPACT_ORDER[b.impact ?? 'minor'])
+    .map((v) => ({
+      id: v.id,
+      impact: v.impact,
+      help: v.help,
+      helpUrl: v.helpUrl,
+      nodes: v.nodes.slice(0, 5).map((n) => n.target.join(' ')),
+      nodeCount: v.nodes.length,
+    }));
+
+  mkdirSync(SCREENSHOT_DIR, { recursive: true });
+  const screenshotName =
+    (name || urlPath).replace(/[^a-z0-9-]+/gi, '_').replace(/^_|_$/g, '') || 'root';
+  const screenshotPath = path.join(SCREENSHOT_DIR, `${screenshotName}.png`);
+  await page.screenshot({ path: screenshotPath, fullPage: true });
+
+  const focusStillDefault = await page.evaluate(
+    () => document.activeElement === document.body,
+  );
+
+  return {
+    urlPath,
+    name,
+    viewport: size,
+    status,
+    loadMs,
+    violations,
+    screenshotPath,
+    focusStillDefault,
+    stepError,
+    stepCount: steps.length,
+    consoleErrors: [...consoleErrors],
+  };
+}
+
+function loadFlows(file) {
+  const raw = JSON.parse(readFileSync(file, 'utf-8'));
+  const list = Array.isArray(raw) ? raw : [raw];
+  for (const flow of list) {
+    if (!flow.path || !Array.isArray(flow.steps)) {
+      throw new Error('cada fluxo precisa de "path" (string) e "steps" (lista)');
+    }
+    const { viewport } = flow;
+    if (viewport !== undefined && !(viewport?.width > 0 && viewport?.height > 0)) {
+      throw new Error('"viewport" precisa de "width" e "height" maiores que zero');
+    }
+  }
+  return list;
+}
+
+async function main() {
+  let flows = [];
+  if (flowFile) {
+    try {
+      flows = loadFlows(flowFile);
+    } catch (err) {
+      console.error(`ERRO NO ARQUIVO DE FLUXO: ${err.message}`);
+      process.exit(2);
+    }
+  }
+
+  const browser = await chromium.launch({ headless: HEADLESS, slowMo: SLOW_MO_MS });
+  let page = await openPage(browser);
+
+  if (NO_LOGIN) {
+    console.log('Sem login (GATEFLOW_UX_CHECK_NO_LOGIN=true)\n');
+  } else {
+    let loginMs;
+    try {
+      loginMs = await login(page);
+    } catch (err) {
+      console.error(`ERRO NO LOGIN: ${err.message}`);
+      await browser.close();
+      process.exit(1);
+    }
+    console.log(`Login OK em ${loginMs}ms como ${EMAIL}\n`);
+  }
+
+  const targets = flowFile
+    ? flows.map((f) => ({ urlPath: f.path, steps: f.steps, name: f.name, viewport: f.viewport }))
+    : paths.map((p) => ({ urlPath: p, steps: [] }));
+
+  const reports = [];
+  for (const [index, { urlPath, steps, name, viewport }] of targets.entries()) {
+    // Sem login não há sessão a preservar entre um fluxo e outro.
+    if (NO_LOGIN && index > 0) {
+      await page.context().close();
+      page = await openPage(browser);
+    }
+    try {
+      reports.push(await checkPage(page, urlPath, steps, { name, viewport }));
+    } catch (err) {
+      reports.push({ urlPath, name, error: err.message });
+    }
+  }
+
+  if (KEEP_OPEN) {
+    console.log('Janela aberta para navegação manual — feche-a para encerrar.');
+    await new Promise((resolve) => browser.on('disconnected', resolve));
+  } else {
+    await browser.close();
+  }
+
+  let hasBlocking = false;
+  for (const r of reports) {
+    console.log(`\n=== ${r.urlPath}${r.name ? ` (${r.name})` : ''} ===`);
+    if (r.error) {
+      console.log(`  ERRO: ${r.error}`);
+      hasBlocking = true;
+      continue;
+    }
+    console.log(`  status: ${r.status}  |  carregou em ${r.loadMs}ms  |  screenshot: ${r.screenshotPath}`);
+    if (r.status && r.status >= 400) hasBlocking = true;
+    console.log(`  janela: ${r.viewport.width}x${r.viewport.height}`);
+    console.log(`  console: ${r.consoleErrors.length} erro(s)`);
+    for (const message of r.consoleErrors) console.log(`    ${message}`);
+    if (r.stepCount > 0) {
+      console.log(
+        r.stepError
+          ? `  FLUXO: falhou — ${r.stepError}`
+          : `  FLUXO: ${r.stepCount} passo(s) concluído(s) sem erro.`,
+      );
+      if (r.stepError) hasBlocking = true;
+    }
+    if (r.violations.length === 0) {
+      console.log('  Nenhuma violação de acessibilidade/UX (axe-core) encontrada.');
+    } else {
+      console.log(`  ${r.violations.length} violação(ões) encontrada(s):`);
+      for (const v of r.violations) {
+        console.log(`    [${v.impact}] ${v.id} — ${v.help} (${v.nodeCount}x)`);
+        console.log(`      ${v.helpUrl}`);
+        for (const sel of v.nodes) console.log(`      seletor: ${sel}`);
+        if (v.impact === 'critical' || v.impact === 'serious') hasBlocking = true;
+      }
+    }
+  }
+
+  console.log(hasBlocking ? '\nResultado: ATENÇÃO — há pontos a revisar acima.' : '\nResultado: OK.');
+  process.exit(hasBlocking ? 1 : 0);
+}
+
+main();

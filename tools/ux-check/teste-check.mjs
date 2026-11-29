@@ -1,0 +1,128 @@
+// Prova o check.js contra páginas locais. Uso: node teste-check.mjs
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const check = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check.js');
+const temp = mkdtempSync(path.join(tmpdir(), 'ux-check-'));
+
+const pagina = (corpo) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Teste</title></head>
+<body><main><h1>Teste</h1>${corpo}</main></body></html>`;
+
+const PAGINAS = {
+  '/ok/': pagina('<p>ok</p>'),
+  '/largo/': pagina('<div style="width:800px">largo</div>'),
+  '/erro/': pagina('<script>console.error("falha proposital")</script>'),
+  '/excecao/': pagina('<script>throw new Error("excecao proposital")</script>'),
+  '/celular/': pagina(
+    '<style>#so-celular{display:none}@media(max-width:400px){#so-celular{display:block}}</style><p id="so-celular">celular</p>',
+  ),
+  '/login/': pagina(`<form action="/painel/">
+<label>E-mail <input id="login-email" type="email"></label>
+<label>Senha <input id="login-password" type="password"></label>
+<button data-login-action="submit">Entrar</button></form>`),
+  '/painel/': pagina('<p>painel</p>'),
+  '/grava/': pagina('<script>localStorage.setItem("visto", "1")</script>'),
+  '/le/': pagina(
+    '<p id="herdado" hidden>herdado</p><script>if (localStorage.getItem("visto")) document.getElementById("herdado").hidden = false</script>',
+  ),
+};
+
+const servidor = createServer((req, res) => {
+  const { pathname } = new URL(req.url, 'http://127.0.0.1');
+  if (pathname === '/favicon.ico') return res.writeHead(204).end();
+  const html = PAGINAS[pathname];
+  res.writeHead(html ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' });
+  res.end(html ?? pagina('nada'));
+});
+await new Promise((resolve) => servidor.listen(0, '127.0.0.1', resolve));
+
+function rodar(args, env) {
+  const base = Object.fromEntries(
+    Object.entries(process.env).filter(([chave]) => !chave.startsWith('GATEFLOW_')),
+  );
+  return new Promise((resolve) => {
+    const filho = spawn(process.execPath, [check, ...args], {
+      env: {
+        ...base,
+        GATEFLOW_UX_CHECK_BASE_URL: `http://127.0.0.1:${servidor.address().port}`,
+        GATEFLOW_UX_CHECK_HEADLESS: 'true',
+        GATEFLOW_UX_CHECK_SCREENSHOT_DIR: temp,
+        ...env,
+      },
+    });
+    let saida = '';
+    filho.stdout.on('data', (d) => (saida += d));
+    filho.stderr.on('data', (d) => (saida += d));
+    filho.on('close', (codigo) => resolve({ codigo, saida }));
+  });
+}
+
+let numero = 0;
+function fluxo(conteudo) {
+  const arquivo = path.join(temp, `fluxo-${++numero}.json`);
+  writeFileSync(arquivo, JSON.stringify(conteudo));
+  return ['--flow', arquivo];
+}
+
+const semRolagem = { action: 'expectNoHorizontalScroll' };
+const semErro = { action: 'expectNoConsoleErrors' };
+const semLogin = { GATEFLOW_UX_CHECK_NO_LOGIN: 'true' };
+const estreita = { width: 360, height: 800 };
+
+const casos = [
+  ['sem credenciais e sem a opção, continua exigindo', ['/ok/'], {}, 2, ['Faltam GATEFLOW_TEST_USER_EMAIL']],
+  ['com credenciais, continua fazendo login', ['/painel/'],
+    { GATEFLOW_TEST_USER_EMAIL: 'teste@exemplo.test', GATEFLOW_TEST_USER_PASSWORD: 'valor-de-teste' }, 0, ['Login OK']],
+  ['sem login, por caminhos', ['/ok/'], semLogin, 0, ['Sem login', 'janela: 1280x720', 'console: 0 erro(s)']],
+  ['sem login, duas larguras com nomes', fluxo([
+    { path: '/ok/', name: 'ok-360', viewport: estreita, steps: [semRolagem, semErro] },
+    { path: '/ok/', name: 'ok-1440', viewport: { width: 1440, height: 900 }, steps: [semRolagem, semErro] },
+  ]), semLogin, 0, ['janela: 360x800', 'janela: 1440x900', '(ok-360)']],
+  ['rolagem horizontal derruba em 360', fluxo({ path: '/largo/', viewport: estreita, steps: [semRolagem] }),
+    semLogin, 1, ['rolagem horizontal: conteúdo com']],
+  ['mesma página passa na largura padrão', fluxo({ path: '/largo/', steps: [semRolagem] }), semLogin, 0, []],
+  ['erro de console derruba com o passo', fluxo({ path: '/erro/', steps: [semErro] }),
+    semLogin, 1, ['falha proposital']],
+  ['erro de console sem o passo só é relatado', fluxo({ path: '/erro/', steps: [] }),
+    semLogin, 0, ['console: 1 erro(s)', 'falha proposital']],
+  ['exceção da página derruba com o passo', fluxo({ path: '/excecao/', steps: [semErro] }),
+    semLogin, 1, ['excecao proposital']],
+  ['erro de uma página não passa para a seguinte', fluxo([
+    { path: '/erro/', steps: [] }, { path: '/ok/', steps: [semErro] },
+  ]), semLogin, 0, []],
+  ['janela volta ao padrão no fluxo seguinte', fluxo([
+    { path: '/celular/', viewport: estreita, steps: [{ action: 'expectVisible', selector: '#so-celular' }] },
+    { path: '/celular/', steps: [{ action: 'expectHidden', selector: '#so-celular' }] },
+  ]), semLogin, 0, []],
+  ['sem login, cada fluxo começa limpo', fluxo([
+    { path: '/grava/', steps: [] }, { path: '/le/', steps: [{ action: 'expectHidden', selector: '#herdado' }] },
+  ]), semLogin, 0, []],
+  ['com login, o contexto segue o mesmo entre fluxos', fluxo([
+    { path: '/grava/', steps: [] }, { path: '/le/', steps: [{ action: 'expectVisible', selector: '#herdado' }] },
+  ]), { GATEFLOW_TEST_USER_EMAIL: 'teste@exemplo.test', GATEFLOW_TEST_USER_PASSWORD: 'valor-de-teste' }, 0, ['Login OK']],
+  ['viewport inválido é erro de arquivo', fluxo({ path: '/ok/', viewport: { width: 360 }, steps: [] }),
+    semLogin, 2, ['"viewport" precisa']],
+];
+
+let falhas = 0;
+for (const [nome, args, env, esperado, trechos] of casos) {
+  const { codigo, saida } = await rodar(args, env);
+  const faltando = trechos.filter((t) => !saida.includes(t));
+  const passou = codigo === esperado && faltando.length === 0;
+  if (!passou) falhas++;
+  console.log(`${passou ? 'ok   ' : 'FALHA'} ${nome} (exit ${codigo}, esperado ${esperado})`);
+  if (!passou) console.log(`${saida}\nfaltando: ${faltando.join(' | ')}`);
+}
+const prints = ['ok-360.png', 'ok-1440.png'].every((f) => existsSync(path.join(temp, f)));
+console.log(`${prints ? 'ok   ' : 'FALHA'} um screenshot por nome`);
+if (!prints) falhas++;
+
+servidor.close();
+rmSync(temp, { recursive: true, force: true });
+console.log(falhas ? `\n${falhas} falha(s)` : `\n${casos.length + 1} casos passaram`);
+process.exit(falhas ? 1 : 0);

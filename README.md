@@ -1,0 +1,39 @@
+# gateflow
+
+Fluxo de uma tarefa até a entrega, com paradas de aprovação, validações e avaliação de consumo.
+
+## Comandos
+| Comando | Para quê |
+|---|---|
+| `/gateflow:start <tarefa>` | conduz a tarefa: checa o projeto, planeja, implementa, evidencia e abre a PR |
+| `/gateflow:setup-project` | cria a documentação, em projeto novo ou existente |
+| `/gateflow:assess-project [mvp\|produto]` | avalia guias, ADRs, skills e CI; não cria arquivos |
+| `/gateflow:evaluate` | tokens, custo e tempo; a pedido, audita o processo |
+
+### Como iniciar
+| Caso | Digite |
+|---|---|
+| Issue | `/gateflow:start 647` |
+| MVP | `/gateflow:start MVP: o que construir` |
+| Projeto novo | `/gateflow:setup-project o que é o projeto` |
+
+Skills internas, chamadas pelo fluxo: `implement-issue`, `implementation-workflow`, `evidence`, `review-pr`.
+Agentes: `issue-auditor`, `ux-designer`, `ui-tester`, `multi-angle-reviewer`.
+
+## Modos
+GitHub (padrão) e Local para MVP. Ver `references/modes.md`.
+
+## Validações
+- `tools/preflight.py`: guias que faltam e componentes parecidos no repositório ou na máquina.
+- `tools/checks.py task|pr`: dono da issue, PR já existente, evidência, `Closes #N`, base e número repetido.
+
+São passos que o fluxo manda rodar, não um hook: nada é barrado automaticamente.
+
+## Preparar a máquina (não vai no plugin)
+Python 3.11+, `gh` autenticado, Node para telas (`npm install` em `tools/ux-check`, usuário de teste no `env` do `.claude/settings.local.json`).
+
+## Limites
+- `implement-issue` e `implementation-workflow` foram escritos para um projeto Django; em outro projeto servem de roteiro.
+- `evidence`, `review-pr` e os agentes partiram de uma versão de 30/10/2026.
+- Se houver outro hook de PR na máquina que procure evidência em outra pasta, ele continua valendo.
+- Histórico das avaliações: `~/.gateflow/evaluations.md`.

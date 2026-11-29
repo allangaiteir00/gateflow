@@ -1,0 +1,20 @@
+---
+name: evaluate
+description: "[Gateflow] Avalia uma entrega pelo consumo: tokens, custo estimado e tempo por tarefa, por conversa e por estado do título, e, a pedido, audita o processo; guarda o histórico"
+argument-hint: "[branch da tarefa | --dia AAAA-MM-DD | --sessao <id>]"
+---
+
+Argumento: `$ARGUMENTS` (vazio: a branch atual).
+
+1. Rode `python "${CLAUDE_PLUGIN_ROOT}/tools/evaluate.py" <argumento> --salva`. Branch vai como `--branch <nome>`; sem argumento, rode só com `--salva`.
+2. Mostre **os tokens primeiro**: entrada, saída, cache escrito e cache lido, total e por estado; depois custo estimado, tempo ativo, agentes e comandos barrados.
+3. Compare com avaliações anteriores em `~/.gateflow/evaluations.md`, quando houver.
+4. Aponte até três causas de gasto com evidência e uma mudança para cada. Não altere o fluxo sem pedido. Não proponha trocar ou abrir sessão (o dev não quer esse alerta) e não cite comando que não seja do gateflow.
+
+## Auditar o processo (só se o dev pedir)
+1. Monte a linha do tempo com horários reais (`git reflog --date=iso-strict`, `git log`, `gh pr view --json createdAt,mergedAt,statusCheckRollup`, `gh run view`). Sem âncora, diga que é lacuna; não estime como se fosse medida.
+2. Procure repetição: mesma verificação rodada sem mudança no código, arquivo relido por vários agentes, agente sem propósito, referência carregada e não usada.
+3. Classifique os gargalos por tempo real e depois por token.
+4. Proponha a correção como texto, dizendo o arquivo e a seção, e **pare**. Aplique só com o sim, na pasta fonte do plugin, nunca na cópia instalada. Regra nova entra curta, de preferência fundida a uma que já exista, e sem agente novo.
+
+Diga sempre: o custo é estimativa por tabela de preço de API; a revisão do CI e sessões na nuvem ficam de fora; o número não mede a qualidade do código.

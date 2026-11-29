@@ -1,0 +1,50 @@
+# Regras do fluxo
+
+Valem para toda skill e todo agente do gateflow. Onde o repositório tiver regra escrita diferente, vale a do repositório; avise o dev da diferença.
+
+## Modo da tarefa
+Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) ou **Local (MVP)**.
+
+## Antes de sugerir ou começar uma tarefa
+- Consulte **na hora**; não reaproveite lista de antes.
+- Rode `python <plugin>/tools/checks.py task <issue>`: responsável, estado, PR e branch já existentes.
+- Com outra pessoa, ou com PR aberta de outra pessoa: pare e avise. PR sua já aberta: é retomada; confirme com o dev.
+
+## Antes de planejar e antes de abrir PR
+- Rode `python <plugin>/tools/checks.py pr --issue <n> [--body-file <arquivo>]`.
+- Número repetido (migration, ADR) em PR aberta: avise antes de escrever código.
+- Branch sai da base do projeto atualizada (`develop` quando existir).
+
+## Paradas
+- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.
+- **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo.
+
+## Depois de abrir a PR
+- Ligue o Auto-fix da sessão sem perguntar, quando a ferramenta existir. Nunca ligue auto-merge nem faça merge.
+
+## Publicar
+- Só publique onde o dev pediu. Mensagem para uma pessoa só com pedido explícito.
+- Comentário curto, que diga o que foi feito. Um aviso não pode parecer bloqueio quando não é.
+- SQL em produção: antes de comentar, confirme que o deploy não resolve sozinho; se precisar mesmo, registre a necessidade e o arquivo.
+
+## Testes longos
+- Antes de rodada longa, diga o que vai rodar e quanto deve levar.
+- Dados de teste: banco reduzido. Nunca remova o limite de tempo de consulta para "fazer passar".
+
+## Agentes
+| Agente | Quando |
+|---|---|
+| `gateflow:issue-auditor` | antes do plano, se a issue citar dependências ou mais de 6 arquivos de referência |
+| `gateflow:ux-designer` | tela, componente, PDF, e-mail ou planilha nova, antes do front |
+| `gateflow:ui-tester` | qualquer front alterado, antes da evidência |
+| `gateflow:multi-angle-reviewer` | revisão do diff quando não houver revisão por IA no CI (inclui o modo Local) |
+
+Se um agente obrigatório não rodar, diga qual e por quê na evidência.
+
+## Fechamento (confira item por item)
+1. Evidência em `temp/evidencia/evidencia-<n>/RESUMO.md`.
+2. Comentário na PR com o que foi testado e o que não foi.
+3. Entregue os links da PR e do comentário.
+4. Ofereça `/gateflow:evaluate`.
+
+Não há aviso de contexto nem de troca de sessão neste fluxo.

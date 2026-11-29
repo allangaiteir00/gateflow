@@ -1,0 +1,111 @@
+---
+user-invocable: false
+name: evidence
+description: "[Gateflow] Monta a evidência de uma issue implementada — um RESUMO.md em temp/ que conta o que foi feito, mostra as telas que ajudam a entender e explica os desvios — para o arquiteto ler e decidir se a PR abre. Não abre PR, não posta nada."
+argument-hint: "[número da issue — vazio usa a issue da branch atual]"
+---
+
+> **Antes de começar** leia `${CLAUDE_PLUGIN_ROOT}/references/rules.md`; onde divergir deste texto, valem as regras.
+
+> **Plugin gateflow.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `gateflow:` (ex.: `/gateflow:evidence`, agente `gateflow:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
+
+
+Monte a evidência do trabalho implementado nesta branch para a issue $ARGUMENTS (sem número:
+descubra pelo nome da branch ou pelo `Closes #NNN` dos commits) e **pare**.
+
+## O que é evidência (e o que não é)
+
+Evidência é **um resumo do que foi feito**, para alguém que não acompanhou a implementação entender
+a entrega lendo um documento só. São três coisas, nessa ordem de importância:
+
+1. **o que foi feito** — em prosa, do ponto de vista de quem vai usar e de quem vai revisar;
+2. **os desvios** — onde a entrega diverge do que a issue dizia, e por quê;
+3. **as telas** — só as que fazem alguém entender algo que o texto não entrega sozinho.
+
+**Evidência não é responder a issue.** Não transcreva as seções da issue, não faça tabela de
+critério de aceite item a item, não repita o contrato de assinaturas. Quem lê já tem a issue; o que
+falta a ele é saber o que existe agora no código e no que isso difere do que foi pedido.
+
+O que você produz é **material para o arquiteto decidir**, não uma entrega. Ele decide se a PR abre,
+e o que do texto vai para a PR. Você **não abre PR, não roda `gh pr create`, não
+posta comentário e não commita nada.**
+
+## Saída
+
+Uma pasta por issue, dentro de `temp/` (gitignorado — nunca entra no histórico):
+
+```
+temp/evidencia/evidencia-<issue>/RESUMO.md
+temp/evidencia/evidencia-<issue>/01-<estado-da-tela>.png
+```
+
+## Prints: linkados no texto, e só os que ajudam
+
+**O print entra no `RESUMO.md` como imagem markdown, no meio do parágrafo que ele ilustra:**
+
+```markdown
+![Listagem com o filtro de cadastro incompleto](01-listagem-filtro-incompleto.png)
+```
+
+O arquivo fica na mesma pasta, então o caminho é só o nome — assim a imagem **aparece** quando o
+arquiteto abre o `RESUMO.md` no editor. Marcador em itálico com o nome do arquivo (`*01-x.png*`)
+não serve: não renderiza nada, e foi por isso que a primeira versão desta skill falhou.
+
+**Quantidade: o mínimo que explica a entrega.** Não é um print por estado da tela. Escolha as telas
+em que **ver** decide algo que ler não decide — um componente novo, uma coluna que mudou a largura
+útil, um estado vazio com mensagem nova. Estado que o texto descreve bem em uma frase não precisa de
+print. Uma issue sem front não tem print nenhum.
+
+Os prints saem dos fluxos que o agente `ui-tester` já rodou: copie do diretório de screenshots do
+`ux-check`, com prefixo numérico na ordem em que aparecem no texto. Se faltar um estado que a
+explicação precisa mostrar, rode o fluxo daquele estado — não improvise navegação nova.
+
+## Estrutura do RESUMO.md
+
+### Cabeçalho
+
+Issue, branch, commits desta branch e o estado: **PR NÃO ABERTA**.
+
+### O que falta você decidir
+
+Lista curta, primeiro item do documento depois do cabeçalho: só o que você **não** resolveu sozinho
+e precisa da palavra dele — um desvio a confirmar, um achado real que ficou de fora, uma escolha
+visual. **Achado em aberto aparece aqui**, nunca escondido no meio do texto.
+
+### O que foi feito
+
+Prosa, em seções por frente (banco, regra de domínio, tela). O que existe agora que não existia
+antes, e o que mudou de comportamento no que já existia — inclusive fora do recorte da issue, quando
+a mudança obrigou. É aqui que os prints entram, junto do parágrafo que eles ilustram.
+
+### Desvios
+
+Um item por desvio, cada um com o que a issue pedia, o que foi entregue e o motivo — quando o motivo
+é uma regra do projeto, cite a regra (guia > snippet, seção 4 do `implementation-workflow`).
+Entram aqui também o que a revisão encontrou e você decidiu **manter como está**, e o que ficou
+conscientemente fora de escopo.
+
+### O que sustenta isso
+
+O gate, com os números reais — nunca "os testes passaram":
+
+- o escopo que o `bash ${CLAUDE_PLUGIN_ROOT}/tools/test-scope.sh` indicou e a rodada que saiu dele, com contagem e
+  tempo (`317 passed em 96.78s`);
+- `ruff`/`mypy`, `makemigrations --check`, `diff-cover` (percentual);
+- o agente `ui-tester`: fluxos rodados e achados, com o que foi verificado antes de classificar cada um;
+- **o que não foi rodado e por quê**. Omitir isso é o que faz um gate parcial parecer completo.
+
+### Para colar (apêndice)
+
+No fim, e só isso: o corpo da PR no formato do `.github/PULL_REQUEST_TEMPLATE.md` (com `Closes
+#NNN`, o que a PR faz e como testar).
+São conveniência para ele não reescrever; o documento não se organiza em volta deles.
+
+## Regras
+
+1. **Não invente evidência.** Se um número não foi medido nesta conversa, diga que não foi medido —
+   não estime tempo de teste nem percentual de cobertura de memória.
+2. **Não abra a PR, não poste, não commite.** Nem "para adiantar". O `temp/` existe justamente para
+   o material esperar pela decisão.
+3. **Termine dizendo o caminho do `RESUMO.md`**, e nada mais. Sem "quer que eu abra a PR?" — ele
+   responde quando decidir.

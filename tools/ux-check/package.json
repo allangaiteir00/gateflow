@@ -1,0 +1,13 @@
+{
+  "name": "gateflow-ux-check",
+  "private": true,
+  "description": "Ferramenta local do Claude Code (fora do projeto) para checagem visual/UX de telas alteradas, via Playwright + axe-core.",
+  "type": "module",
+  "scripts": {
+    "check": "node check.js"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "^4.10.1",
+    "playwright": "^1.48.0"
+  }
+}

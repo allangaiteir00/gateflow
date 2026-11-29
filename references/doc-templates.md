@@ -1,0 +1,66 @@
+# Esqueletos de documentação
+
+Preencha com fatos do projeto. Apague a seção que não se aplica.
+
+## CLAUDE.md
+```markdown
+# <projeto>
+<uma frase: o que faz e para quem>
+
+## Comandos
+instalar · rodar · testar · lint
+
+## Regras que não se deduzem do código
+- <regra e o motivo>
+
+## Onde ler mais
+- docs/<arquivo> — <quando ler>
+```
+
+## Guia de código (docs/conventions/<assunto>_guide.md)
+```markdown
+# <assunto>
+## <regra>
+Por quê: <motivo>
+Bom: <trecho real do projeto>
+Evite: <contraexemplo>
+Verificado por: <ferramenta ou revisão>
+```
+
+## ADR (docs/decisions/NNNN-titulo.md)
+```markdown
+# NNNN. <decisão>
+Status: proposta | aceita | substituída · Data
+## Contexto
+## Decisão
+## Alternativas descartadas
+## Consequências
+```
+
+## Tarefa local (docs/tasks/NNN-nome.md)
+```markdown
+# NNN. <objetivo>
+## Fora do escopo
+## Critérios de aceite
+- [ ] <observável>
+## Como testar
+```
+
+## Template de PR (.github/PULL_REQUEST_TEMPLATE.md)
+```markdown
+Closes #
+
+## O que muda
+## Como foi testado
+## O que ficou de fora
+```
+
+## Skill do projeto (.claude/skills/<nome>/SKILL.md)
+```markdown
+---
+name: <nome>
+description: <o que faz e quando usar>
+---
+1. <passo com comando real>
+Pronto quando: <critério>
+```

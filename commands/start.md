@@ -1,0 +1,57 @@
+---
+description: "[Gateflow] Conduz uma tarefa (issue do GitHub ou tarefa local de MVP) da checagem do projeto até a evidência e a PR, com o estado no título da sessão"
+argument-hint: "<issue | arquivo de tarefa | MVP: descrição | revisar PR>"
+---
+
+Argumento: `$ARGUMENTS`
+
+Pasta do plugin: `${CLAUDE_PLUGIN_ROOT}`. Leia `${CLAUDE_PLUGIN_ROOT}/references/rules.md` antes de tudo. Nos arquivos de apoio, `<plugin>` e `<RAIZ>` são essa pasta.
+
+## 1. Checar o projeto
+Rode `python "${CLAUDE_PLUGIN_ROOT}/tools/preflight.py"` na raiz do projeto e mostre ao dev, em poucas linhas:
+- o modo sugerido;
+- os guias que faltam;
+- **skills, agentes e comandos parecidos** no repositório ou na máquina.
+
+Havendo parecidos e **sem escolha registrada** na saída do preflight, pergunte qual vale e grave a resposta com `python "${CLAUDE_PLUGIN_ROOT}/tools/preflight.py" --escolha gateflow` (ou `projeto`, ou `maquina`). Com escolha registrada, siga-a sem perguntar. Faltando guia essencial, ofereça `/gateflow:setup-project` e pergunte se segue assim mesmo; se seguir, registre a falta no plano e na evidência. Não invente padrão do projeto: onde não há guia, siga o código vizinho e diga isso.
+
+## 2. Resolver o argumento
+Veja `${CLAUDE_PLUGIN_ROOT}/references/modes.md`.
+- Número de issue: `gh issue view <n>`.
+- Sem remoto, ou pedido de MVP: modo Local.
+- Vazio: pergunte.
+
+Com issue, rode `python "${CLAUDE_PLUGIN_ROOT}/tools/checks.py" task <issue>` antes de assumir a tarefa.
+
+## 3. Título da sessão (sempre)
+`<estado> · #<issue> · <título curto>`
+
+Exemplo: `🔵 Coding · #12 · layout da página inicial`
+
+Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança de fase**.
+
+| Estado no título | Quando |
+|---|---|
+| ⚪ Planning | auditoria, plano e branch |
+| 🔵 Coding | código, testes e evidência |
+| 🟣 AI Review | PR aberta, revisão da IA rodando ou pedindo mudança |
+| 🟡 Human Review | IA sem pendência; falta revisão humana |
+| 🟠 Changes Requested | pessoa não aprovou ou pediu mudança |
+| 🟢 Approved | pessoa aprovou |
+| ✅ Merged | PR mergeada |
+| 🔴 Blocked | dependência, infraestrutura ou decisão de outra pessoa |
+
+- Em 🟣 AI Review, confira `gh pr view <n> --json reviews,reviewDecision` ao retomar e a cada sinal de CI. Última revisão de `github-actions` aprovada e sem revisão humana: 🟡 Human Review.
+- `github-actions` é a IA; outro login é pessoa. Só pessoa leva a 🟠 ou 🟢. De 🟠, um novo push volta para 🟣.
+- Modo Local usa os estados de `references/modes.md`.
+
+Diagrama: `${CLAUDE_PLUGIN_ROOT}/references/session-states.md`.
+
+## 4. Fluxo
+O dev só usa `start`, `assess-project`, `setup-project` e `evaluate`; as demais skills são internas e você as chama. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `gateflow:evidence` ou `gateflow:review-pr`.
+
+Siga `gateflow:implement-issue` e `gateflow:implementation-workflow`. Use o workflow como roteiro: onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é o `gateflow:multi-angle-reviewer`.
+
+**Pare e pergunte "implemento?"** depois do plano. **Pare na evidência**; só abra a PR com "pode abrir". Antes de abrir, rode `checks.py pr`.
+
+Para revisão e evidência use os componentes deste plugin, salvo o dev ter escolhido outro no passo 1.
