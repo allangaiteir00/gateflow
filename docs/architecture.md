@@ -55,6 +55,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 |---|---|---|
 | Título `<estado> · #<issue> · <título curto>` (no modo Local, `T<nnn>`; sem número antes de a tarefa existir) | `start.md` §3, via `set_session_title` | `evaluate.py`: o tempo e os tokens por estado saem das trocas de título; precisa de um dos emojis conhecidos, do nome do estado e do `·` |
 | Cabeçalho do plano `temp/plano-<issue>.md`: `Branch`, `Estado`, `Parada pendente`, `Próximo passo` | `implementation-workflow` §2 | `retomada.py` lê esses campos; estado ✅ tira a tarefa do aviso; o teste dele lê o modelo da skill |
+| Linhas `ACHADO`, `REVISÃO` e `DECISÃO <número>: aceito\|descartado` | `multi-angle-reviewer` escreve as duas primeiras e pede a terceira a quem o chamou | `evaluate.py`: o rendimento da revisão sai delas; sem o fecho, ou com a contagem que não bate, os achados não entram |
 | `temp/evidencia/evidencia-<n>/RESUMO.md` | `evidence` | `checks.py pr` bloqueia sem o arquivo |
 | Corpo da PR com `Closes #<n>` e link do `RESUMO.md` num commit | `evidencia_pr.py` gera a seção `## Evidência`; o link exige pasta commitada e enviada | `checks.py pr --body-file` confere os dois |
 | Número de migration ou ADR (`migrations/`, `decisions/`, `adr/`) | a tarefa | `checks.py pr` bloqueia número já usado por PR aberta |
