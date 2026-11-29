@@ -26,7 +26,8 @@ ${depois('aparece', `${el('aparece')}.hidden = false`)}
 ${depois('some', `${el('some')}.remove()`)}
 ${depois('texto', `document.querySelector('main').insertAdjacentHTML('beforeend', '<p id=novo>depois</p>')`)}
 ${depois('trava', `${el('trava')}.disabled = true`)}
-${depois('libera', `${el('libera')}.disabled = false`)}`),
+${depois('libera', `${el('libera')}.disabled = false`)}
+${depois('url', `history.pushState({}, '', '/atrasado/feito')`)}`),
   '/largo/': pagina('<div style="width:800px">largo</div>'),
   '/erro/': pagina('<script>console.error("falha proposital")</script>'),
   '/excecao/': pagina('<script>throw new Error("excecao proposital")</script>'),
@@ -64,6 +65,7 @@ function rodar(args, env) {
   );
   return new Promise((resolve) => {
     const filho = spawn(process.execPath, [check, ...args], {
+      timeout: 60000, // um caso preso falha em vez de travar o teste
       env: {
         ...base,
         GATEFLOW_UX_CHECK_BASE_URL: `http://127.0.0.1:${servidor.address().port}`,
@@ -99,11 +101,15 @@ const nuncaMuda = [
   [{ action: 'expectText', selector: '#fixo', text: 'depois' }, 'achou "antes"'],
   [{ action: 'expectText', selector: '#novo', text: 'depois' }, 'o elemento não apareceu'],
   [{ action: 'expectDisabled', selector: '#trava' }, 'esperava "#trava" desabilitado'],
-  [{ action: 'expectDisabled', selector: '#nao-existe' }, 'esperava "#nao-existe" desabilitado'],
+  [{ action: 'expectDisabled', selector: '#nao-existe' }, 'desabilitado, o elemento não apareceu'],
   [{ action: 'expectEnabled', selector: '#libera' }, 'esperava "#libera" habilitado'],
+  [{ action: 'expectEnabled', selector: '#nao-existe' }, 'habilitado, o elemento não apareceu'],
   [{ action: 'expectHidden', selector: 'p[' }, 'passo 0 (expectHidden p[)'],
-].map(([passo, trecho]) => [`${passo.action} em ${passo.selector} falha`,
+  [{ action: 'expectURL', pattern: 'feito' }, 'esperava URL contendo "feito"'],
+].map(([passo, trecho]) => [`${passo.action} em ${passo.selector ?? passo.pattern} falha`,
   fluxo({ path: '/atrasado/', steps: [passo] }), limiteCurto, 1, [trecho]]);
+
+const jaVale = { action: 'expectText', selector: '#fixo', text: 'antes' };
 
 const casos = [
   ...nuncaMuda,
@@ -113,7 +119,13 @@ const casos = [
     clicar('texto'), { action: 'expectText', selector: '#novo', text: 'depois' },
     clicar('trava'), { action: 'expectDisabled', selector: '#trava' },
     clicar('libera'), { action: 'expectEnabled', selector: '#libera' },
-  ] }), semLogin, 0, ['10 passo(s) concluído(s)']],
+    clicar('url'), { action: 'expectURL', pattern: '/atrasado/feito' },
+  ] }), semLogin, 0, ['12 passo(s) concluído(s)']],
+  ['limite zero vira o padrão, e o estado que já vale passa', fluxo({ path: '/atrasado/', steps: [jaVale] }),
+    { ...semLogin, GATEFLOW_UX_CHECK_STEP_TIMEOUT: '0' }, 0, []],
+  ['limite inválido vira o padrão, e a espera termina',
+    fluxo({ path: '/atrasado/', steps: [{ action: 'expectVisible', selector: '#aparece' }] }),
+    { ...semLogin, GATEFLOW_UX_CHECK_STEP_TIMEOUT: '5s' }, 1, ['esperava "#aparece" visível']],
   ['pedir a janela aberta sem janela não prende o teste', ['/ok/'],
     { ...semLogin, GATEFLOW_UX_CHECK_HEADLESS: 'true', GATEFLOW_UX_CHECK_KEEP_OPEN: 'true' }, 0,
     ['navegador: sem janela']],

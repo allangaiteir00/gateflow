@@ -45,7 +45,7 @@
  *   expectText      { selector, text }         — falha se o texto do elemento não vier a conter `text`
  *   expectDisabled  { selector }                — falha se o elemento não ficar desabilitado
  *   expectEnabled   { selector }                — falha se o elemento não ficar habilitado
- *   expectURL       { pattern }                — falha se a URL atual não contiver `pattern`
+ *   expectURL       { pattern }                — falha se a URL não vier a conter `pattern`
  *   hover           { selector }               — move o mouse para o centro do elemento
  *   capture         { name }                   — print da janela nesse ponto do fluxo (<name>.png)
  *   scrollIntoTop   { selector }             — rola até o elemento ficar no topo da janela
@@ -55,9 +55,10 @@
  *   expectNoConsoleErrors    {}                 — falha se houve erro no console ou exceção na
  *                                                página desde que ela foi aberta
  *
- * As cinco asserções de estado (expectVisible a expectEnabled) esperam até o limite do passo e
- * passam no primeiro instante em que o estado vale. Para conferir que algo não surge depois de
- * uma ação, espere antes o sinal de que ela terminou (waitForText ou waitForSelector).
+ * expectVisible, expectHidden, expectText, expectDisabled, expectEnabled e expectURL esperam
+ * até o limite do passo e passam no primeiro instante em que o estado vale. expectNoConsoleErrors,
+ * expectNoHorizontalScroll e capture olham a tela na hora. Antes deles, e para conferir que algo
+ * não surge depois de uma ação, espere o sinal de que ela terminou (waitForText ou waitForSelector).
  *
  * Erros de console aparecem sempre no relatório; só derrubam o resultado pelo passo
  * `expectNoConsoleErrors`.
@@ -85,7 +86,8 @@
  *                              tela, e os prints saem igual; "false" abre a janela, quando o
  *                              dev quiser acompanhar o teste ao vivo.
  *   GATEFLOW_UX_CHECK_STEP_TIMEOUT  default 5000 (ms) — teto por passo do fluxo; suba numa
- *                              tela cuja consulta demora mais que isso.
+ *                              tela cuja consulta demora mais que isso. Zero ou valor
+ *                              inválido vira o default.
  *   GATEFLOW_UX_CHECK_SLOWMO        default 250 (ms) — pausa entre cada ação do Playwright,
  *                              só em modo visível, pra dar tempo de acompanhar o clique/
  *                              preenchimento; "0" desliga a pausa.
@@ -117,7 +119,10 @@ const LOGIN_PASSWORD =
 const LOGIN_SUBMIT =
   process.env.GATEFLOW_UX_CHECK_LOGIN_SUBMIT ||
   'form:has(input[type="password"]) :is(button:not([type]), [type="submit"]):visible';
-const STEP_TIMEOUT_MS = Number(process.env.GATEFLOW_UX_CHECK_STEP_TIMEOUT ?? 5000);
+const REQUESTED_TIMEOUT = Number(process.env.GATEFLOW_UX_CHECK_STEP_TIMEOUT);
+// Ausente, zero ou inválido vira o padrão: sem um limite finito, a espera não termina.
+const STEP_TIMEOUT_MS =
+  REQUESTED_TIMEOUT > 0 && Number.isFinite(REQUESTED_TIMEOUT) ? REQUESTED_TIMEOUT : 5000;
 const WANTS_KEEP_OPEN = process.env.GATEFLOW_UX_CHECK_KEEP_OPEN === 'true';
 // A janela só aparece quando pedida: HEADLESS=false, ou KEEP_OPEN=true sem HEADLESS definido.
 const HEADLESS = process.env.GATEFLOW_UX_CHECK_HEADLESS
@@ -190,16 +195,20 @@ const consoleErrors = [];
 /**
  * Repete a conferência até ela valer ou o limite do passo acabar. `check` recebe o tempo que
  * resta, para a leitura do elemento não esperar além dele; outro erro (seletor inválido) sobe na hora.
+ * `failure` recebe `false` quando nenhuma leitura respondeu (o elemento não apareceu).
  */
 async function waitUntil(page, check, failure) {
   const deadline = Date.now() + STEP_TIMEOUT_MS;
+  let answered = false;
   for (;;) {
     try {
-      if (await check({ timeout: Math.max(deadline - Date.now(), 1) })) return;
+      const ok = await check({ timeout: Math.max(deadline - Date.now(), 1) });
+      answered = true;
+      if (ok) return;
     } catch (err) {
       if (!(err instanceof errors.TimeoutError)) throw err;
     }
-    if (Date.now() >= deadline) throw new Error(failure());
+    if (Date.now() >= deadline) throw new Error(failure(answered));
     await page.waitForTimeout(100);
   }
 }
@@ -250,16 +259,16 @@ async function runStep(page, step, index) {
       );
       return;
     case 'expectText': {
-      let text = null;
+      let text = '';
       await waitUntil(
         page,
         async (left) => {
           text = (await page.locator(step.selector).first().textContent(left)) || '';
           return text.includes(step.text);
         },
-        () =>
+        (found) =>
           `esperava "${step.text}" em "${step.selector}", ` +
-          (text === null ? 'o elemento não apareceu' : `achou "${text.trim()}"`),
+          (found ? `achou "${text.trim()}"` : 'o elemento não apareceu'),
       );
       return;
     }
@@ -267,20 +276,24 @@ async function runStep(page, step, index) {
       await waitUntil(
         page,
         (left) => page.locator(step.selector).first().isDisabled(left),
-        () => `esperava "${step.selector}" desabilitado`,
+        (found) =>
+          `esperava "${step.selector}" desabilitado${found ? '' : ', o elemento não apareceu'}`,
       );
       return;
     case 'expectEnabled':
       await waitUntil(
         page,
         async (left) => !(await page.locator(step.selector).first().isDisabled(left)),
-        () => `esperava "${step.selector}" habilitado`,
+        (found) =>
+          `esperava "${step.selector}" habilitado${found ? '' : ', o elemento não apareceu'}`,
       );
       return;
     case 'expectURL':
-      if (!page.url().includes(step.pattern)) {
-        throw new Error(`esperava URL contendo "${step.pattern}", achou "${page.url()}"`);
-      }
+      await waitUntil(
+        page,
+        () => page.url().includes(step.pattern),
+        () => `esperava URL contendo "${step.pattern}", achou "${page.url()}"`,
+      );
       return;
     case 'hover': {
       const target = page.locator(step.selector).first();
