@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+node_modules/
+tools/ux-check/screenshots/
+temp/
+.tmp/
+.env
+.claude/settings.local.json
+*.zip
+*.bundle

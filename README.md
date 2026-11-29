@@ -2,6 +2,24 @@
 
 Fluxo de uma tarefa até a entrega, com paradas de aprovação, validações e avaliação de consumo.
 
+## Instalar
+Precisa de acesso git a este repositório (`gh auth login` e `gh auth setup-git`, ou chave SSH).
+
+```
+claude plugin marketplace add allangaiteir00/gateflow
+claude plugin install gateflow@gateflow
+```
+
+Se houver uma cópia enviada por zip, remova-a depois de conferir a nova, para não ficar duplicada.
+
+## Atualizar
+```
+claude plugin marketplace update gateflow
+claude plugin update gateflow@gateflow
+```
+
+Depois, abra uma sessão nova. Para atualizar sozinho: `/plugin` > Marketplaces > gateflow > ligar a atualização automática.
+
 ## Comandos
 | Comando | Para quê |
 |---|---|
@@ -32,6 +50,18 @@ São passos que o fluxo manda rodar, não um hook: nada é barrado automaticamen
 
 ## Preparar a máquina (não vai no plugin)
 Python 3.11+, `gh` autenticado, Node para telas (`npm install` em `tools/ux-check`, usuário de teste no `env` do `.claude/settings.local.json`).
+
+A cada versão instalada, o `npm install` do `ux-check` precisa ser refeito na pasta nova.
+
+## Desenvolver o plugin
+Branch, PR e versão: `docs/conventions/pr_guide.md`. Antes da PR:
+
+```
+python tools/verifica.py --base origin/main
+claude plugin validate .
+```
+
+Teste do `ux-check`, em `tools/ux-check`: `npm ci`, `npx playwright install chromium` e `node teste-check.mjs`. O CI roda tudo isso, menos o `claude plugin validate`.
 
 ## Limites
 - `implement-issue` e `implementation-workflow` foram escritos para um projeto Django; em outro projeto servem de roteiro.

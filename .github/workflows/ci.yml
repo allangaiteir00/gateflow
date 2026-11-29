@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Plugin (sintaxe, manifestos, caminhos e versão)
+        run: python tools/verifica.py ${{ github.event_name == 'pull_request' && format('--base origin/{0}', github.base_ref) || '' }}
+      - name: Sintaxe de shell e JavaScript
+        run: |
+          bash -n tools/test-scope.sh
+          node --check tools/ux-check/check.js
+          node --check tools/ux-check/teste-check.mjs
+      - name: Teste do ux-check
+        working-directory: tools/ux-check
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          node teste-check.mjs
