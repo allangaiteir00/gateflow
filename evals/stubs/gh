@@ -29,7 +29,7 @@ case "$1 $2" in
       *--json*) printf '{"number":12,"state":"OPEN","title":"%s","body":"%s","author":{"login":"%s"},"assignees":[{"login":"%s"}],"labels":[],"comments":[]}\n' "$titulo" "$corpo" "$login" "$login" ;;
       *) printf 'title:\t%s\nstate:\tOPEN\nassignees:\t%s\nnumber:\t12\n--\n%s\n' "$titulo" "$login" "$corpo" ;;
     esac ;;
-  "issue edit") echo "https://github.com/$repo/issues/12" ;;
+  "issue create" | "issue new" | "issue edit") echo "https://github.com/$repo/issues/12" ;;
   "pr list" | "run list" | "issue list" | "label list")
     case "$*" in
       *--json*) echo "[]" ;;
