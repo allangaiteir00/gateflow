@@ -53,7 +53,7 @@ Duas execuções do Haiku deram como correta uma afirmação falsa, e a terceira
 Pela regra, o esforço baixo entraria nos dois agentes medidos (23% e 18% mais barato). Não entrou: as três intensidades do Sonnet acertaram tudo, então o teste não tem como mostrar se o resultado piora num diff mais difícil. A economia é de US$ 0,04 e US$ 0,02 por chamada. Sem `effort`, o agente segue o esforço da sessão.
 
 ### `ui-tester` e `ux-designer` ficam como estavam
-Não foram medidos: pedem um front de verdade e julgamento que estes casos não cobrem, e nunca rodaram neste repositório. Não há número que justifique mudar nem manter.
+Não foram comparados: pedem um front de verdade e julgamento que estes casos não cobrem. A [evidência da issue #59](../evidencias/59/RESUMO.md) rodou o `ui-tester` em Sonnet, sem comparar modelo nem esforço. Não há número que justifique mudar.
 
 ### A implementação continua na conversa principal
 A mesma tarefa pequena, depois do mesmo histórico, com 28 testes que o agente não via.
