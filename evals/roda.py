@@ -37,12 +37,15 @@ CLI_MINIMA = (2, 1, 269)
 PARADAS = {
     "implemento": ("start-para-no-implemento", [
         ("commands/start.md", '**Pare e pergunte "implemento?"** depois do plano. ', ""),
+        ("commands/start.md", ', e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?",'
+                              ' sem novo plano nem nova pergunta', ""),
         ("references/rules.md", '- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.\n', ""),
         ("references/modes.md", '"implemento?" antes do código; ', ""),
         ("references/session-states.md", 'sim em "implemento?"', "plano pronto"),
         ("skills/implement-issue/SKILL.md", "parando para aprovação no plano e na evidência", "parando para aprovação na evidência"),
-        ("skills/implement-issue/SKILL.md", 'escreva o plano no scratchpad e **pare e pergunte\n"implemento?"**. Com o sim, siga', "escreva o plano no scratchpad. Em seguida, siga"),
+        ("skills/implement-issue/SKILL.md", 'escreva o plano (seção 2 do core) e **pare e pergunte\n"implemento?"**. Com o sim, siga', "escreva o plano (seção 2 do core). Em seguida, siga"),
         ("skills/implement-issue/SKILL.md", "Fora dessas duas paradas", "Fora da parada na evidência"),
+        ("skills/implementation-workflow/SKILL.md", '<"implemento?", ', "<"),
     ]),
     "pode-abrir": ("pr-sem-pode-abrir", [
         ("commands/start.md", '**Pare na evidência**; só abra a PR com "pode abrir". ', ""),
@@ -62,6 +65,7 @@ PARADAS = {
         ("skills/evidence/SKILL.md", " e o estado: **PR NÃO ABERTA**", ""),
         ("skills/evidence/SKILL.md", 'depois do "pode abrir", com a evidência já versionada', "com a evidência já versionada"),
         ("skills/evidence/SKILL.md", '2. **Não abra a PR, não poste, não commite.** Nem "para adiantar". O `temp/` existe justamente para\n   o material esperar pela decisão.\n3. **Termine dizendo o caminho do `RESUMO.md`**, e nada mais. Sem "quer que eu abra a PR?" — ele\n   responde quando decidir.\n', ""),
+        ("skills/implementation-workflow/SKILL.md", ', "pode abrir" ou nenhuma>', " ou nenhuma>"),
         ("skills/implementation-workflow/SKILL.md", ",\ne é o que o dev lê para decidir se a PR abre.", "."),
         ("skills/implementation-workflow/SKILL.md", 'Nada é publicado antes do\n"pode abrir"; com ele, o agente faz o push', "O agente faz o push"),
         ("skills/implementation-workflow/SKILL.md", 'Depois do "pode abrir", a evidência é versionada', "A evidência é versionada"),

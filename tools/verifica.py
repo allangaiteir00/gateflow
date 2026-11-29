@@ -19,7 +19,7 @@ sys.stderr.reconfigure(encoding="utf-8")
 RAIZ = Path(__file__).resolve().parents[1]
 MANIFESTO = ".claude-plugin/plugin.json"
 REGISTRO = "CHANGELOG.md"
-CONTEUDO = (".claude-plugin", "agents", "commands", "references", "skills", "tools")
+CONTEUDO = (".claude-plugin", "agents", "commands", "hooks", "references", "skills", "tools")
 # acima de ~1.024 caracteres o Claude Code descarta o agente sem aviso
 LIMITE_DESCRICAO = 550
 # pastas citadas que só existem depois de rodar
@@ -97,7 +97,10 @@ for p in sorted(componentes):
     if nome.startswith("agents/") and len(descricao) > LIMITE_DESCRICAO:
         erros.append(f"{nome}: description com {len(descricao)} caracteres (limite {LIMITE_DESCRICAO})")
 
-for p in sorted(RAIZ.rglob("*.md")):
+for p in sorted(RAIZ.glob("hooks/*.json")):
+    le_json(p.read_text(encoding="utf-8"), p.relative_to(RAIZ).as_posix())
+
+for p in [*sorted(RAIZ.rglob("*.md")), *sorted(RAIZ.glob("hooks/*.json"))]:
     if "node_modules" in p.parts or "temp" in p.parts:
         continue
     for citado in re.findall(r"(?:\$\{CLAUDE_PLUGIN_ROOT\}|<plugin>|<RAIZ>)/([\w./-]*\w)", p.read_text(encoding="utf-8")):

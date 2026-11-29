@@ -1,0 +1,17 @@
+{
+  "description": "No início da sessão e depois de um resumo do contexto, aponta a tarefa em andamento do gateflow.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I \"${CLAUDE_PLUGIN_ROOT}/tools/retomada.py\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

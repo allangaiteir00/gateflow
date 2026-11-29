@@ -18,8 +18,10 @@ auto-revisão; não repita aqui o que já está lá.
 Os arquivos de `implementation-workflow/references/` carregam **sob demanda**, nunca por rotina:
 `front.md` só se a issue tocar front, `gate-detalhado.md` só quando o sintoma do gate aparecer,
 `django.md` só em projeto com `manage.py`.
-Depois de um resumo do contexto, releia o plano do scratchpad e as seções do core e da referência que
-valem para a fase antes de seguir.
+O plano é `temp/plano-<issue>.md` (seção 2 do core). Já existindo aqui ou em outro worktree (`git
+worktree list`; o aviso do início da sessão dá o caminho), é **retomada** (seção 0 do core):
+releia-o, com as seções do core e da referência que valem para a fase (em correção de bug, também
+`${CLAUDE_PLUGIN_ROOT}/references/bug-fix.md`), e pule a auditoria e o plano já feitos.
 
 **Título da sessão (sempre).** Siga a seção 3 de `${CLAUDE_PLUGIN_ROOT}/commands/start.md`, mesmo
 quando esta skill for chamada sem passar pelo `/gateflow:start`: `<estado> · #<issue> · <título curto>`,
@@ -27,11 +29,11 @@ com `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança 
 🔴 Blocked e ao retomar. As trocas de título marcam as etapas da tarefa: uma que ficou sem troca não se
 recupera depois.
 
-**Ao iniciar, antes da auditoria:**
+**Ao iniciar, antes da auditoria** (na retomada, o título é o do estado registrado):
 1. Ponha o título em ⚪ Planning.
 2. Atribua a issue a mim: `gh issue edit $ARGUMENTS --add-assignee @me`.
 
-Audite a issue contra o código real, escreva o plano no scratchpad e **pare e pergunte
+Audite a issue contra o código real, escreva o plano (seção 2 do core) e **pare e pergunte
 "implemento?"**. Com o sim, siga numa passada só, sem parar para confirmar cada commit: branch a
 partir da base do projeto atualizada, implementação, migrations, testes, gate local (comandos do
 projeto, escopo tirado do diff — seção 5 do core) e, sem revisão por IA no CI, a revisão do diff
@@ -58,7 +60,7 @@ a entender, o que o gate provou e o corpo da PR pronto). Eu reviso a evidência 
 3. Rode a revisão com a skill `/review-pr <n>` — o ciclo de revisão (a do CI, quando existir, e a
    humana) até não haver achado pendente e o CI estar verde.
 4. **Revisão aprovada** (CI verde, sem achado pendente): pare. O merge não é seu.
-Antes de encerrar, deixe no plano do scratchpad um **registro das decisões** — o que divergiu da
+Antes de encerrar, deixe no plano um **registro das decisões** — o que divergiu da
 issue e por quê, o que foi mantido de propósito, o que ficou fora de escopo. Esse registro alimenta o
 corpo da PR (seção 8) e sobrevive a um resumo do contexto; sem ele, a fase seguinte reconstrói tudo
 de memória.
