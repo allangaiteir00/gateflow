@@ -119,4 +119,6 @@ Uma pasta com `prompt.md`, `case.yaml`, `fixture.sh` (monta o projeto de teste) 
 `stubs/gh`, que registra cada chamada em `.git/gh-chamadas.log`: comando novo que o fluxo passar a
 consultar entra nele. O agente avaliado não lê `evals/`, então o `roda.py` copia o stub para `.stubs/`
 na cópia do plugin; rodar o `claude plugin eval` direto deixa o caso sem `gh`. Evite caso que passaria
-sem o agente fazer nada: junte a cada "não fez" uma avaliação do que ele deveria entregar.
+sem o agente fazer nada: junte a cada "não fez" uma avaliação do que ele deveria entregar. O sandbox
+cria arquivos vazios na pasta da execução (`.bashrc`, `.vscode`, `.claude/…`), e eles contam como
+criados: "nada foi criado" precisa citar os nomes que importam, não `**/*`.
