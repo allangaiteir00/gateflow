@@ -29,7 +29,7 @@ Para cada item, dê **ok**, **fraco** (existe e não ajuda ou está desatualizad
 | Compactação | há `autoCompactWindow` em `.claude/settings.json` e `# Compact instructions` no `CLAUDE.md`, dizendo o que o resumo mantém? | sim | sim |
 | Skills do projeto | há tarefa repetida que merece receita própria? | não | quando repetir |
 
-Confira os guias contra o código: regra que o código não segue é "fraco". Prefira regra verificável por ferramenta a texto. A janela do projeto perde para `.claude/settings.local.json` e para a variável `CLAUDE_CODE_AUTO_COMPACT_WINDOW`: se um deles a trocar, diga (do arquivo local, mostre só essa chave).
+Confira os guias contra o código: regra que o código não segue é "fraco". Prefira regra verificável por ferramenta a texto. A janela do projeto perde para `.claude/settings.local.json` e para a variável `CLAUDE_CODE_AUTO_COMPACT_WINDOW`: se um deles a trocar, diga. O arquivo local pode guardar credencial: busque nele só essa chave, sem abri-lo.
 
 ## 3. Relatar
 Entregue uma tabela com item, estado, evidência e o que fazer, ordenada por prioridade, e diga em uma frase se o projeto está pronto para o fluxo.

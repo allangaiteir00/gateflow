@@ -34,10 +34,10 @@ quantidade de código. Três regras valem do início ao fim:
   `references/front.md`; ajuste de estilo não abre `gate-detalhado.md`.
 - **A tarefa tem de sobreviver a um resumo do contexto.** Quem compacta é o Claude Code, pela
   janela configurada (`autoCompactWindow`), ou o dev, com `/compact`: o agente não executa esse
-  comando. Ao fechar cada fase (plano, gate verde, PR aberta), registre no plano do scratchpad a
-  issue, a branch, o estado do título, a parada pendente e as decisões. O ciclo de revisão, a fase
-  mais longa, roda na skill `/review-pr`, que carrega o diff e o achado do revisor, não o histórico da
-  implementação.
+  comando. Ao fechar cada fase (plano, gate verde, PR aberta) e a cada parada respondida, registre no
+  plano do scratchpad a issue, a branch, o estado do título, a parada pendente e as decisões. O ciclo
+  de revisão, a fase mais longa, roda na skill `/review-pr`, que carrega o diff e o achado do revisor,
+  não o histórico da implementação.
 - **Subagente não herda contexto: cada chamada paga o próprio system prompt e relê tudo do zero.**
   Delegue por economia real de turnos (varredura ampla de arquivos de referência), nunca por hábito.
   Agente de trabalho mecânico — ler e citar, montar JSON, rodar ferramenta — roda em `model: sonnet`
