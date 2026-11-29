@@ -41,7 +41,14 @@ mais os prints por estado e o que o gate provou). Eu reviso a evidência e decid
 **aprovo ou não** seguir para a PR. Sem o meu "pode abrir", nada de PR.
 
 **Depois do "pode abrir":**
-1. Abra a PR contra a `develop` com o corpo da evidência.
+1. Versione a evidência e abra a PR contra a `develop` com ela **visível no corpo**:
+   - copie `temp/evidencia/evidencia-<issue>/` para a pasta versionada (a que o processo do
+     projeto definir; sem definição, `docs/evidencias/<issue>/`), commite (`docs: evidência da issue
+     #<issue>`) e faça o push;
+   - gere a seção com `python ${CLAUDE_PLUGIN_ROOT}/tools/evidencia_pr.py <pasta>` e ponha no corpo,
+     no lugar da seção `## Evidência`: link absoluto para o `RESUMO.md` e os prints embutidos, no
+     commit da evidência. Caminho como texto (`temp/…`, `docs/…/RESUMO.md`) não abre na PR;
+   - commit novo na pasta depois da PR aberta (medição, link da PR): rode de novo com `--pr <n>`.
 2. Rode a revisão com a skill `/review-pr <n>` — o ciclo do `ai-review` até não haver achado
    pendente e o CI estar verde. A skill prefere sessão limpa; se o contexto desta já estiver grande,
    me diga e eu abro a sessão nova.

@@ -69,6 +69,9 @@ def pr(a):
         corpo = Path(a.body_file).read_text(encoding="utf-8-sig")
         if not re.search(rf"(?i)(closes|fixes|resolves) #{a.issue}\b", corpo):
             bloqueios.append(f"o corpo da PR não tem 'Closes #{a.issue}'")
+        if not re.search(r"https://github\.com/[^/\s]+/[^/\s]+/blob/[0-9a-f]{40}/\S+/RESUMO\.md", corpo):
+            bloqueios.append("o corpo da PR não tem a seção Evidência com link absoluto para o RESUMO.md "
+                             "(gere com tools/evidencia_pr.py depois de versionar e enviar a evidência)")
     if int(roda("git", "rev-list", "--count", f"HEAD..{ref}") or 0):
         avisos.append(f"a branch está atrás de {ref}; atualize antes")
     meus = (roda("git", "diff", "--name-only", "--diff-filter=A", f"{ref}...HEAD") or "").splitlines()

@@ -42,7 +42,9 @@ Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) 
 Se um agente obrigatório não rodar, diga qual e por quê na evidência.
 
 ## Fechamento (confira item por item)
-1. Evidência em `temp/evidencia/evidencia-<n>/RESUMO.md`.
+1. Evidência em `temp/evidencia/evidencia-<n>/RESUMO.md`, versionada depois do "pode abrir" e
+   visível no corpo da PR: seção `## Evidência` de `tools/evidencia_pr.py` (link absoluto e prints
+   embutidos no commit da evidência).
 2. Comentário na PR com o que foi testado e o que não foi.
 3. Entregue os links da PR e do comentário.
 4. Ofereça `/gateflow:evaluate`.

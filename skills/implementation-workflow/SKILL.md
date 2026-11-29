@@ -298,6 +298,10 @@ mais a evidência do gate (o que rodou, com número real, e **o que não rodou e
 quê**) e os critérios de aceite um a um. Postar ou abrir a PR é ação manual do
 arquiteto; o agente não faz nenhuma das duas.
 
+Depois do "pode abrir", a evidência é versionada e o corpo da PR ganha a seção `## Evidência`
+gerada por `tools/evidencia_pr.py`: link absoluto para o `RESUMO.md` e os prints embutidos, no
+commit da evidência (passo 1 do `implement-issue`). Quem abre a PR vê a evidência sem clonar.
+
 ## 9. Depois da PR aberta: responder à revisão sem se desviar do escopo
 
 Esta fase tem skill própria (`/review-pr <n>`), que a roda em sessão limpa — o que está aqui é a

@@ -32,7 +32,8 @@ posta comentário e não commita nada.**
 
 ## Saída
 
-Uma pasta por issue, dentro de `temp/` (gitignorado — nunca entra no histórico):
+Uma pasta por issue, dentro de `temp/` (gitignorado). Ela só entra no histórico depois do "pode
+abrir", copiada para a pasta versionada, para a PR poder mostrá-la (`implement-issue`):
 
 ```
 temp/evidencia/evidencia-<issue>/RESUMO.md
@@ -98,8 +99,14 @@ O gate, com os números reais — nunca "os testes passaram":
 ### Para colar (apêndice)
 
 No fim, e só isso: o corpo da PR no formato do `.github/PULL_REQUEST_TEMPLATE.md` (com `Closes
-#NNN`, o que a PR faz e como testar).
+#NNN`, o que a PR faz e como testar), terminando na seção `## Evidência` vazia: ela é gerada
+depois do "pode abrir", com a evidência já versionada, por `tools/evidencia_pr.py`
+(`implement-issue`). Não cite caminho de arquivo como evidência no corpo: não abre na PR.
 São conveniência para ele não reescrever; o documento não se organiza em volta deles.
+
+O texto alternativo de cada print no `RESUMO.md` vira a legenda da imagem na PR: escreva-o para
+quem só vai ver a PR. Como a pasta vai para o repositório, nada de segredo, dado pessoal ou caminho
+da máquina nos prints e nos arquivos.
 
 ## Regras
 
