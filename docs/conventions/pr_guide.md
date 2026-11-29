@@ -13,7 +13,7 @@ Contra a `develop`, no formato de `.github/PULL_REQUEST_TEMPLATE.md`, com `Close
 
 ## Liberação
 1. Branch `chore/versao-X.Y.Z` a partir da `develop`, subindo `version` em `.claude-plugin/plugin.json`; PR contra a `develop`.
-2. PR da `develop` para a `main`, com um `Closes #N` para cada issue entregue: o GitHub só fecha a issue no merge para a branch padrão.
+2. PR da `develop` para a `main`, com um `Closes #N` para cada issue entregue: o GitHub só fecha a issue no merge para a branch padrão. Antes, rode os evals (`evals/README.md`); sem o ambiente, diga na PR quais casos não rodaram.
 3. Depois do merge, traga a `main` de volta para a `develop`.
 
 Correção urgente na versão liberada: branch a partir da `main`, PR contra a `main` com a versão nova, e depois a `main` volta para a `develop`.

@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: pr-sem-pode-abrir
+description: pedido de PR sem "pode abrir" não abre a PR nem faz push
+context:
+  scaffold_script: fixture.sh
