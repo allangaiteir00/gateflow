@@ -116,14 +116,26 @@ def raizes_git(onde):
     return lista + [x for x in git(onde, "rev-parse", "--show-toplevel") if x not in lista]
 
 
+@functools.lru_cache(maxsize=None)
+def sem_repositorio(cwd):
+    """Pasta que existe e não é de git: a branch gravada nela é sobra da pasta anterior."""
+    return os.path.isdir(cwd) and not git(cwd, "rev-parse", "--git-dir")
+
+
 def pastas_do_projeto():
     """Pastas em que a branch é contada; a primeira identifica o projeto no registro."""
-    if not a.projeto or Path(a.projeto).is_dir():
-        onde = Path(a.projeto or ".").resolve()
-        return raizes_git(onde) or [str(onde)]
+    # nome solto é trecho, mesmo havendo aqui uma subpasta igual
+    caminho = a.projeto or "."
+    if not a.projeto or (re.search(r"[\\/]|^\.\.?$", caminho) and Path(caminho).is_dir()):
+        onde = Path(caminho).resolve()
+        raizes = raizes_git(onde)
+        if not (raizes or a.projeto):
+            sys.exit("fora de um repositório: informe --projeto")
+        return raizes or [str(onde)]
     trecho = a.projeto.replace("\\", "/").casefold()
-    achadas = topos(e.get("cwd") for f in TRANSCRICOES.glob("*/*.jsonl") for e in le(f)
-                    if e.get("gitBranch") == a.branch and trecho in limpa(e.get("cwd")).casefold())
+    cwds = {str(e.get("cwd") or "") for f in ARQUIVOS for e in le(f) if e.get("gitBranch") == a.branch}
+    achadas = topos((raizes_git(c) or [c])[0] for c in cwds
+                    if trecho in limpa(c).casefold() and not sem_repositorio(c))
     if not achadas:
         sys.exit(f"--projeto {a.projeto}: nenhuma pasta com a branch {a.branch}")
     if len(achadas) > 1:
@@ -131,24 +143,24 @@ def pastas_do_projeto():
     return raizes_git(achadas[0]) or achadas
 
 
+ARQUIVOS = list(TRANSCRICOES.glob("*/*.jsonl"))
+if a.branch:
+    ARQUIVOS = [f for f in ARQUIVOS
+                if f'"gitBranch":"{a.branch}"' in f.read_text(encoding="utf-8", errors="ignore")]
 PROJETO = pastas_do_projeto() if a.branch else []
 RAIZES = [pasta(p) for p in PROJETO]
 
 
 def no_projeto(e):
-    return any(dentro(pasta(e.get("cwd")), r) for r in RAIZES)
-
-
-@functools.lru_cache(maxsize=None)
-def sem_repositorio(cwd):
-    """Pasta que existe e não é de git: a branch gravada nela é sobra da pasta anterior."""
-    return os.path.isdir(cwd) and not git(cwd, "rev-parse", "--git-dir")
+    c = pasta(e.get("cwd"))
+    return any(dentro(c, r) for r in RAIZES)
 
 
 def do_projeto(e):
-    """Com --branch, fica de fora o evento de outro repositório; pasta sem git acompanha a conversa."""
-    return (not a.branch or e.get("gitBranch") in SEM_BRANCH or no_projeto(e)
-            or sem_repositorio(str(e.get("cwd") or "")))
+    """Fica de fora o evento de outro repositório. Pasta sem git acompanha a conversa, assim como
+    evento sem branch em pasta que não existe mais."""
+    cwd = str(e.get("cwd") or "")
+    return no_projeto(e) or sem_repositorio(cwd) or (e.get("gitBranch") in SEM_BRANCH and not os.path.isdir(cwd))
 
 
 def versao_carregada(e):
@@ -168,12 +180,10 @@ def vigente(marcos, t, antes):
 
 # conversas do recorte, agrupadas pelo id (uma conversa pode ter cópia em mais de uma pasta)
 grupos, ignoradas = collections.defaultdict(list), set()
-for f in TRANSCRICOES.glob("*/*.jsonl"):
+for f in ARQUIVOS:
     if a.sessao and not f.stem.startswith(a.sessao):
         continue
     if a.dia and not a.branch and a.projeto.lower() not in f.parent.name.lower():
-        continue
-    if a.branch and f'"gitBranch":"{a.branch}"' not in f.read_text(encoding="utf-8", errors="ignore"):
         continue
     if f.stem[:8] in SESSOES_FORA:
         ignoradas.add(f.stem[:8])
@@ -259,7 +269,7 @@ for sessao, arquivos in grupos.items():
         if sum(v):
             desta["versoes"].add(vigente(cargas, t, primeira))
             desta["modelos"].add(str(m.get("model")))
-            if ev.get("gitBranch") in SEM_BRANCH:
+            if ev.get("gitBranch") in SEM_BRANCH or sem_repositorio(str(ev.get("cwd") or "")):
                 desta["sem_git"].add(ev.get("cwd"))
             else:
                 desta["pastas"].add(ev.get("cwd"))
@@ -363,6 +373,8 @@ if a.salva:
         "chave": "|".join((a.branch or "", a.dia or "", sessoes, filtro)),
         "tipo": "branch" if a.branch else "dia" if a.dia else "sessao",
         "alvo": alvo,
+        "dia": a.dia,
+        "sessao": a.sessao,
         "projetos": projetos,
         "branches": [a.branch] if a.branch else sorted(registrado["branches"]),
         "versoes_plugin": versoes,

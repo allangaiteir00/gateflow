@@ -48,7 +48,6 @@ class Avaliacao(unittest.TestCase):
 
     def conversa(self, sessao, *eventos, subagente=()):
         destino = self.casa / ".claude/projects/exemplo" / f"{sessao}.jsonl"
-        destino.parent.mkdir(parents=True, exist_ok=True)
         arquivos = [(destino, eventos)]
         if subagente:
             arquivos.append((destino.with_suffix("") / "subagents/agente.jsonl", subagente))
@@ -68,6 +67,9 @@ class Avaliacao(unittest.TestCase):
         r = self.roda(*args, "--salva", onde=onde)
         self.assertEqual(r.returncode, 0, r.stderr)
         return self.registros()[-1]
+
+    def avalia_loja(self, *extra):
+        return self.avalia("--branch", BRANCH, "--projeto", "loja", *extra)
 
     def registros(self):
         arquivo = self.casa / ".gateflow/evaluations.jsonl"
@@ -89,7 +91,7 @@ class FiltroDeProjeto(Avaliacao):
         self.conversa("bbbb2222", carga("c2", 0, "0.8.0", cwd=BLOG), pedido("m2", 1, cwd=BLOG, saida=7000))
 
     def test_mesma_branch_em_dois_projetos_com_duas_versoes(self):
-        loja = self.avalia("--branch", BRANCH, "--projeto", "loja")
+        loja = self.avalia_loja()
         self.assertEqual((loja["projetos"], loja["versoes_plugin"], loja["total"]["saida"]), ([LOJA], ["0.7.0"], 100))
         blog = self.avalia("--branch", BRANCH, "--projeto", "blog")
         self.assertEqual((blog["projetos"], blog["versoes_plugin"], blog["total"]["saida"]), ([BLOG], ["0.8.0"], 7000))
@@ -143,7 +145,38 @@ class FiltroDeProjeto(Avaliacao):
                       pedido("b3", 3, cwd=BLOG, branch="main", saida=4),
                       pedido("b4", 4, cwd="/exemplo/notas", branch="HEAD", saida=8),
                       pedido("b5", 5, cwd=BLOG, branch="feat/outra", saida=16))
-        self.assertEqual(self.avalia("--branch", BRANCH, "--projeto", "loja")["total"]["saida"], 100 + 1 + 2 + 8)
+        self.assertEqual(self.avalia_loja()["total"]["saida"], 100 + 1 + 2 + 8)
+
+    def worktree(self, repositorio, nome):
+        pasta = self.casa / nome
+        subprocess.run(["git", "-C", str(repositorio), "worktree", "add", "-q", str(pasta)],
+                       check=True, capture_output=True)
+        return pasta
+
+    def test_head_destacado_em_outro_repositorio_fica_de_fora(self):
+        app, outro = self.repositorio("app"), self.repositorio("outro")
+        self.conversa("abab1111", pedido("h1", 1, cwd=str(app), saida=1),
+                      pedido("h2", 2, cwd=str(outro), branch="HEAD", saida=1000))
+        self.assertEqual(self.avalia("--branch", BRANCH, onde=app)["total"]["saida"], 1)
+
+    def test_trecho_junta_pasta_principal_e_worktree_e_ignora_pasta_sem_git(self):
+        app = self.repositorio("painel")
+        outra = self.worktree(app, "painel-tarefa")
+        solta = self.casa / "painel-notas"
+        solta.mkdir()
+        self.conversa("abab2222", pedido("t1", 1, cwd=str(app), saida=1), pedido("t2", 2, cwd=str(outra), saida=2),
+                      pedido("t3", 3, cwd=str(solta), saida=4))
+        registro = self.avalia("--branch", BRANCH, "--projeto", "painel")
+        self.assertEqual((registro["projetos"], registro["total"]["saida"]), ([app.as_posix()], 7))
+
+    def test_nome_igual_a_subpasta_daqui_e_trecho(self):
+        atual = self.repositorio("atual")
+        (atual / "loja").mkdir()
+        self.assertEqual(self.avalia("--branch", BRANCH, "--projeto", "loja", onde=atual)["projetos"], [LOJA])
+
+    def test_fora_de_um_repositorio_pede_o_projeto(self):
+        r = self.roda("--branch", BRANCH)
+        self.assertIn("fora de um repositório", r.stderr)
 
     def test_pasta_sem_git_com_branch_que_sobrou_acompanha_a_conversa(self):
         sobra = str(self.fora_de_repositorio)
@@ -152,7 +185,7 @@ class FiltroDeProjeto(Avaliacao):
                       pedido("p4", 4, cwd=sobra, branch="feat/outra", saida=8))
         # outra branch vista ali não conta nem é outra entrega; sozinha, a pasta não põe a conversa no projeto
         self.conversa("eeee3333", pedido("p5", 1, cwd=sobra, saida=500))
-        self.assertEqual(self.avalia("--branch", BRANCH, "--projeto", "loja")["total"]["saida"], 100 + 1 + 2 + 4)
+        self.assertEqual(self.avalia_loja()["total"]["saida"], 100 + 1 + 2 + 4)
 
     def test_relatorio_avisa_a_branch_vista_em_outro_projeto(self):
         r = self.roda("--branch", BRANCH, "--projeto", "loja")
@@ -163,13 +196,13 @@ class FiltroDeProjeto(Avaliacao):
     def test_outra_entrega_do_mesmo_projeto_tira_a_base(self):
         self.conversa("ffff1111", pedido("o1", 1, saida=1), pedido("o2", 2, branch="develop", saida=2),
                       pedido("o3", 3, branch="feat/outra", saida=4))
-        self.assertEqual(self.avalia("--branch", BRANCH, "--projeto", "loja")["total"]["saida"], 101)
+        self.assertEqual(self.avalia_loja()["total"]["saida"], 101)
 
 
 class PrecoDoHaiku(Avaliacao):
     def custo(self, *pedidos):
         self.conversa("aaaa1111", *pedidos)
-        return self.avalia("--branch", BRANCH, "--projeto", "loja")["total"]["usd"]
+        return self.avalia_loja()["total"]["usd"]
 
     def test_ate_cem_mil_paga_a_faixa_menor(self):
         usd = self.custo(pedido("m1", 1, modelo=HAIKU, entrada=100_000, saida=1_000_000))
@@ -191,7 +224,7 @@ class PrecoDoHaiku(Avaliacao):
     def test_pedido_de_subagente_tambem_paga_a_faixa(self):
         grande = pedido("s1", 2, modelo=HAIKU, entrada=200_000, saida=1_000)
         self.conversa("aaaa1111", pedido("m1", 1), pedido("m2", 3), subagente=[grande])
-        usd = self.avalia("--branch", BRANCH, "--projeto", "loja")["total"]["usd"]
+        usd = self.avalia_loja()["total"]["usd"]
         self.assertAlmostEqual(usd, (200_000 * 0.5 + 1_000 * 2.5) / 1e6)
 
     def test_haiku_4_5_tem_preco_proprio_sem_faixa(self):
@@ -204,9 +237,6 @@ class PrecoDoHaiku(Avaliacao):
 
 
 class Registro(Avaliacao):
-    def avalia_loja(self):
-        return self.avalia("--branch", BRANCH, "--projeto", "loja")
-
     def test_campos_do_registro(self):
         self.conversa("aaaa1111", carga("c1", 0, "0.8.0", comando=True), pedido("m1", 1, saida=5),
                       subagente=[pedido("s1", 2, modelo=HAIKU, saida=3)])
@@ -241,8 +271,8 @@ class Registro(Avaliacao):
         self.conversa("aaaa1111", pedido("m1", 1, saida=5))
         self.conversa("bbbb2222", pedido("m2", 2, saida=7))
         self.avalia_loja()
-        self.avalia("--branch", BRANCH, "--projeto", "loja", "--sessao", "aaaa")
-        self.assertEqual([r["total"]["saida"] for r in self.registros()], [12, 5])
+        self.avalia_loja("--sessao", "aaaa")
+        self.assertEqual([(r["total"]["saida"], r["sessao"]) for r in self.registros()], [(12, None), (5, "aaaa")])
 
     def test_por_sessao_leva_projeto_e_branches_da_conversa(self):
         self.conversa("aaaa1111", pedido("m1", 1, saida=5), pedido("m2", 2, cwd=LOJA + "/src", branch="main", saida=1))
@@ -251,6 +281,12 @@ class Registro(Avaliacao):
                          ("sessao", [LOJA], [BRANCH, "main"]))
         self.avalia("--sessao", "aaaa1111")
         self.assertEqual(len(self.registros()), 1)
+
+    def test_sessao_nao_lista_pasta_sem_git_como_projeto(self):
+        app = self.repositorio("app")
+        self.conversa("aaaa1111", pedido("m1", 1, cwd=str(app), saida=5),
+                      pedido("m2", 2, cwd=str(self.fora_de_repositorio), saida=1))
+        self.assertEqual(self.avalia("--sessao", "aaaa")["projetos"], [app.as_posix()])
 
     def test_por_dia_substitui_a_linha_do_mesmo_dia(self):
         self.conversa("aaaa1111", pedido("m1", 1, saida=5))
@@ -270,7 +306,7 @@ class Registro(Avaliacao):
 class VersaoDoPlugin(Avaliacao):
     def versoes(self, *eventos):
         self.conversa("aaaa1111", *eventos)
-        return self.avalia("--branch", BRANCH, "--projeto", "loja")["versoes_plugin"]
+        return self.avalia_loja()["versoes_plugin"]
 
     def test_versao_trocada_no_meio_da_conversa_aparece_as_duas(self):
         self.assertEqual(self.versoes(carga("c1", 0, "0.7.0"), pedido("m1", 1, saida=1),
