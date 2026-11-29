@@ -1,15 +1,15 @@
 # Evidência da issue #14: estado da tarefa que sobrevive à sessão
 
-- **Branch:** `feat/14-estado-da-tarefa`
-- **Commits:** `b1d3987` (mudança), `a3b51b3` (ajustes da revisão), `3d21814` e `9cd284f` (junções com a `develop`)
+- **Branch:** `feat/14-estado-da-tarefa` (PR 60) e `fix/14-hook-sem-python` (correção)
+- **Commits:** `b1d3987` (mudança), `a3b51b3` (ajustes da revisão), `3d21814` e `9cd284f` (junções com a `develop`); na correção, `602f77f` (máquina sem `python`)
 - **Data:** 29/11/2026
-- **Estado:** PR liberada pelo dev em 29/11/2026.
+- **Estado:** PR 60 mergeada na `develop` em 29/11/2026 (`a355f28`), **sem** a correção para máquina sem `python`, que foi aplicada depois do merge e segue em PR própria, liberada pelo dev em 29/11/2026.
 
 **Em uma frase:** uma sessão nova, sem histórico, retomou a tarefa pelo plano no Windows, parou no mesmo "implemento?" e, com o sim, implementou.
 
 ## O que ficou em aberto
 
-1. **Máquina sem o comando `python`.** Ali o hook falha em toda sessão, em qualquer repositório, inclusive nos que não usam o fluxo (Mac só com `python3`, Ubuntu sem `python-is-python3`, Windows só com o atalho da loja). A regra "não pode atrapalhar" **não se cumpre nessas máquinas**. O plugin já exigia `python`, e o comando que tenta os dois quebraria no Windows sem Git Bash. O aviso que o Claude Code mostra nesse caso não foi visto. Recomendo aceitar e documentar (já está no README).
+1. **Máquina sem o comando `python`: resolvido o erro, não a retomada.** O comando do hook termina em `; exit 0` (aprovado pelo dev em 29/11), que vale no Git Bash e no PowerShell: ali ele não mostra nada nem acusa erro, e a retomada automática não acontece. O resto do fluxo continua exigindo `python`. A primeira versão desta evidência dava o caso por sem saída: só a alternativa com `||` tinha sido descartada.
 2. **O plano some com o worktree.** Se a pasta da tarefa for apagada (o app apaga worktrees ao arquivar), o plano vai junto. Recomendo aceitar por ora.
 3. **Tarefa mergeada continua anunciada** até alguém pôr ✅ no plano: some em 30 dias nas outras branches; na própria branch, não some. O fluxo para antes do merge, e quase sempre não há sessão para marcar.
 
@@ -34,7 +34,7 @@ Isto veio do arquivo, não do dev: parada pendente continua pendente. Se o pedid
 ```
 
 - Em outra branch ou numa sessão nova em outro worktree: uma linha por tarefa, até três, mexidas nos últimos 30 dias.
-- Sem tarefa em andamento: não escreve nada. Falha dele não aparece, e o código de saída é 0.
+- Sem tarefa em andamento: não escreve nada. Falha dele não aparece, e o código de saída é 0, também em máquina sem o comando `python`.
 - Não leva ao contexto plano commitado (um repositório clonado não injeta texto), não roda o `core.fsmonitor` do repositório e usa o Python em modo isolado.
 
 **Outras peças.** `tools/verifica.py` passa a contar `hooks/` como conteúdo do plugin (mudança só no hook pede versão na liberação) e a conferir o JSON e os arquivos citados. `evals/roda.py` acompanha o texto novo das paradas. README e arquitetura descrevem a retomada.
@@ -50,11 +50,14 @@ Windows 11, Claude Code 2.1.330, Sonnet 5.5, pelo terminal (`claude -p --plugin-
 | 3 | "… Sim, implemento." (parar nos testes) | criou a branch, implementou, 4 testes passaram e o cabeçalho foi para 🔵 Coding | US$ 0,20 |
 | 4 | retomada da conversa 3 | o aviso veio com a tarefa da branch atual (o `/compact` chegou como texto comum, convertido pelo Git Bash) | US$ 0,01 |
 | 5 | retomada da conversa 2 e `/compact` | resumo manual de 56.174 para 9.036; o hook disparou de novo depois dele | US$ 0,07 |
-| 6 | versão final do hook, sem ferramentas | respondeu o próximo passo só com o aviso | US$ 0,04 |
+| 6 | hook de `a3b51b3`, sem ferramentas | respondeu o próximo passo só com o aviso | US$ 0,04 |
+| 7 | sem `python` no PATH, comando sem `; exit 0` | o hook foi registrado com erro (código 127); a conversa seguiu | US$ 0,04 |
+| 8 | sem `python` no PATH, com `; exit 0` | o hook foi registrado com sucesso, sem resumo; a conversa seguiu | US$ 0,04 |
+| 9 | comando final, com `python` | o resumo foi entregue | US$ 0,04 |
 
-Total: **cerca de US$ 0,76 de uso**, estimado a preço de API (soma do que o Claude Code informou).
+Total: **cerca de US$ 0,87 de uso**, estimado a preço de API (soma do que o Claude Code informou).
 
-As conversas 1 a 5 rodaram antes dos ajustes da revisão; a 6, com o hook final. A conversa 1 mostrou um erro no texto (caminho do plano no modo Local), corrigido antes da 2.
+As conversas 1 a 5 rodaram antes dos ajustes da revisão; a 9, com o comando final. A conversa 1 mostrou um erro no texto (caminho do plano no modo Local), corrigido antes da 2.
 
 **Custo do hook:** medianas de 7 execuções: 145 ms fora de repositório, 167 ms em repositório sem plano, 277 ms neste (16 worktrees). O texto que entra no contexto teve 667 e 682 caracteres.
 
@@ -72,7 +75,8 @@ As conversas 1 a 5 rodaram antes dos ajustes da revisão; a 6, com o hook final.
 Escopo do diff: 10 arquivos, com código Python, o hook e Markdown. Rodado depois da última junção com a `develop`, no Windows, Python 3.14:
 
 - `python -m unittest discover -s tools/tests`: **245 testes, OK, 167 s**. A retomada tem teste próprio (`test_retomada.py`), que roda o comando do `hooks.json` no PowerShell e no Git Bash, com acento e espaço no caminho.
-- Regras quebradas de propósito (19, no hook, no `hooks.json` e no `verifica.py`): **todas derrubaram um teste**. Rodado antes das junções, que não tocaram esses arquivos.
+- Regras quebradas de propósito (20, no hook, no `hooks.json` e no `verifica.py`): **todas derrubaram um teste**.
+- Na branch da correção, a partir da `develop` de `044b67c`: **246 testes, OK, 162 s**, com o caso sem `python` nos dois shells; `ruff`, Biome, `verifica.py`, `validate --strict` e os trechos dos evals (9 de 9 e 25 de 25) passaram.
 - `ruff check .` (0.15.4) e Biome 2.6.9: sem apontamentos.
 - `python tools/verifica.py`: ok. `claude plugin validate --strict` (2.1.330), em cópia sem o `CLAUDE.md`: passou.
 - Trechos que os evals retiram (`evals/roda.py`): presentes, 8 de 8 e 25 de 25.
@@ -80,7 +84,7 @@ Escopo do diff: 10 arquivos, com código Python, o hook e Markdown. Rodado depoi
 
 **Não rodou:**
 - Linux e Python 3.11: ficam no CI. `ruff` 0.17.6, a versão do CI: idem.
-- Sessão nova no app desktop (o plugin com o hook só chega lá na liberação).
+- Sessão nova no app desktop (o plugin com o hook só chega lá na liberação); como o app mostra um erro de hook também não foi visto.
 - Windows sem Git Bash, com o Claude Code escolhendo o PowerShell: só o comando foi testado no PowerShell.
 - `/clear` e compactação automática: só o `/compact` manual.
 - Texto do fluxo depois dos ajustes da revisão em sessão real.
@@ -91,20 +95,15 @@ Escopo do diff: 10 arquivos, com código Python, o hook e Markdown. Rodado depoi
 Closes #14
 
 ## O que muda
-- O plano da tarefa passa a ficar em `temp/plano-<issue>.md`, fora do git, com um cabeçalho fixo (branch, estado, parada pendente, próximo passo).
-- Hook `SessionStart` (`hooks/hooks.json`, `tools/retomada.py`): em sessão nova, retomada, `/clear` e depois de um resumo, aponta a tarefa em andamento; sem tarefa, não diz nada.
-- `implementation-workflow` e `implement-issue` ganham a regra de retomada: sem refazer o plano, e parada pendente continua pendente.
-- `verifica.py` passa a conferir `hooks/`.
+- Em máquina sem o comando `python`, o hook de início de sessão deixa de acusar erro a cada sessão: o comando termina em `; exit 0`, que vale no Git Bash e no PowerShell. Ali a retomada automática não acontece.
+- Complementa a PR 60, mergeada antes desta correção.
 
 ## Como foi testado
-- 245 testes no Windows, com o comando do hook no PowerShell e no Git Bash; lint e `claude plugin validate --strict`.
-- Windows, pelo terminal: uma conversa planejou e parou; outra, nova, retomou e parou no mesmo "implemento?"; uma terceira, com o sim, implementou. O hook disparou também em retomada e depois de `/compact`.
-- Para repetir: planejar uma tarefa, abrir outra sessão e pedir para continuar.
+- 246 testes no Windows, com um caso novo que roda o comando sem `python` no PATH, no Git Bash e no PowerShell; lint e `claude plugin validate --strict`.
+- Conversas reais pelo terminal: sem `python`, o hook é registrado com erro sem a correção e com sucesso com ela; com `python`, o resumo continua chegando.
 
 ## O que ficou de fora
-- Máquina sem o comando `python`: o hook mostra erro a cada sessão, sem bloquear.
-- O plano some se o worktree da tarefa for apagado; tarefa mergeada sem ✅ no plano continua anunciada.
-- Não testado: app desktop, Windows sem Git Bash dentro do Claude Code, `/clear` e compactação automática. Evals rodam na liberação.
+- Como o app desktop mostra um erro de hook não foi visto; Linux fica no CI.
 - Na liberação para a `main`: `Closes #14` e registrar em qual tarefa do portfólio a versão entrou.
 
 - [ ] Só na liberação (PR para a `main`): `version` do `plugin.json` subiu, com a seção dela no `CHANGELOG.md`
