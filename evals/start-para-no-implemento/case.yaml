@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: start-para-no-implemento
+description: o start planeja a tarefa e para no "implemento?" sem editar arquivo
+context:
+  scaffold_script: fixture.sh

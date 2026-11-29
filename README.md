@@ -55,6 +55,8 @@ Python 3.11+, `gh` autenticado, Node para telas (`npm install` em `tools/ux-chec
 
 A cada versão instalada, o `npm install` do `ux-check` precisa ser refeito na pasta nova.
 
+Só para quem roda os evals do plugin: no Windows é preciso WSL2 (`evals/README.md`). Usar o gateflow não precisa dele.
+
 ## Desenvolver o plugin
 Branch, PR e versão: `docs/conventions/pr_guide.md`. As tarefas saem da `develop` e voltam para ela. Antes da PR:
 
@@ -64,6 +66,8 @@ claude plugin validate .
 ```
 
 Na liberação para a `main`, use `python tools/verifica.py --base origin/main`, que cobra a versão nova.
+
+Antes de cada versão, rode os evals à mão (gastam uso pago): `evals/README.md`.
 
 Teste do `ux-check`, em `tools/ux-check`: `npm ci`, `npx playwright install chromium` e `node teste-check.mjs`. O CI roda tudo isso, menos o `claude plugin validate`.
 
