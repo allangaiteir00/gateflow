@@ -3,7 +3,7 @@
   "version": "0.8.0",
   "description": "Fluxo da tarefa até a entrega com paradas de aprovação, validações, modo MVP, avaliação de guias do projeto e de consumo de tokens.",
   "author": {
-    "name": "Alan Gaiteiro"
+    "name": "Allan Gaiteiro"
   },
   "license": "LicenseRef-Proprietary"
 }
