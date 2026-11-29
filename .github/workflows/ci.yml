@@ -80,6 +80,7 @@ jobs:
       - name: Tag e release da versão
         env:
           GH_TOKEN: ${{ github.token }}
+          ANTES: ${{ github.event.before }}
         run: |
           versao=$(python -c 'import json; print(json.load(open(".claude-plugin/plugin.json"))["version"])')
           tag="gateflow--v$versao"
@@ -87,7 +88,8 @@ jobs:
             echo "$tag já tem release"
             exit 0
           fi
-          # a nota vem antes da tag: sem ela, nada é criado
+          # antes da tag, sem a qual nada é criado: plugin mudado sem versão nova não vira release
+          python tools/verifica.py --base "$ANTES"
           python tools/verifica.py --nota > "$RUNNER_TEMP/nota.md"
           if ! git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
             git config user.name "github-actions[bot]"

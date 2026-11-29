@@ -47,7 +47,7 @@ flowchart TD
 - **Fora do caminho:** `assess-project` só lê e encaminha para `setup-project`, que cria o que o dev aprovar a partir de `references/doc-templates.md`. Os dois rodam `preflight.py`; `assess-project` roda também `context.py` e, se o dev quiser reduzir o contexto inicial, lê o roteiro em `skills/assess-project/references/`. `evaluate` roda `evaluate.py` e, a pedido, audita o processo.
 
 ## Contratos entre peças
-Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do plugin é conferida.
+Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do plugin e, na PR para a `main`, a seção do `CHANGELOG.md` são conferidas.
 
 | Contrato | Quem escreve | Quem depende |
 |---|---|---|
