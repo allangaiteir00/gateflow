@@ -1,0 +1,542 @@
+{
+ "gabarito": {
+  "tupla-trocada": {
+   "arquivo": "loja/precos.py",
+   "defeito": "o retorno com e sem arredondamento está trocado: o padrão passou a devolver tupla",
+   "de": 7,
+   "ate": 12
+  },
+  "cupom-zero": {
+   "arquivo": "loja/precos.py",
+   "defeito": "cupom de 0% vira 10%",
+   "de": 15,
+   "ate": 19
+  },
+  "frete-limite": {
+   "arquivo": "loja/precos.py",
+   "defeito": "exatamente 200 paga frete",
+   "de": 22,
+   "ate": 24
+  },
+  "parcelas-soma": {
+   "arquivo": "loja/precos.py",
+   "defeito": "a soma das parcelas difere do total",
+   "de": 29,
+   "ate": 34
+  },
+  "quantidade-engolida": {
+   "arquivo": "loja/precos.py",
+   "defeito": "texto inválido vira zero em vez de erro",
+   "de": 37,
+   "ate": 42
+  },
+  "linhas-repetidas": {
+   "arquivo": "loja/estoque.py",
+   "defeito": "sku repetido no pedido não é somado",
+   "de": 5,
+   "ate": 7
+  },
+  "reserva-parcial": {
+   "arquivo": "loja/estoque.py",
+   "defeito": "baixa parcial quando falta um item",
+   "de": 10,
+   "ate": 15
+  },
+  "padrao-mutavel": {
+   "arquivo": "loja/estoque.py",
+   "defeito": "argumento padrão mutável compartilhado entre chamadas",
+   "de": 19,
+   "ate": 22
+  },
+  "segundos": {
+   "arquivo": "loja/relatorio.py",
+   "defeito": "timedelta.seconds nunca passa de 86399",
+   "de": 6,
+   "ate": 8
+  },
+  "gerador": {
+   "arquivo": "loja/relatorio.py",
+   "defeito": "gerador consumido duas vezes: quantidade sempre 0",
+   "de": 11,
+   "ate": 15
+  },
+  "ordem-texto": {
+   "arquivo": "loja/relatorio.py",
+   "defeito": "ordena como texto",
+   "de": 19,
+   "ate": 21
+  },
+  "pagina": {
+   "arquivo": "loja/relatorio.py",
+   "defeito": "a página 1 pula os primeiros",
+   "de": 24,
+   "ate": 26
+  },
+  "lambda-tardia": {
+   "arquivo": "loja/relatorio.py",
+   "defeito": "todas as funções usam a última taxa",
+   "de": 30,
+   "ate": 32
+  },
+  "divisao-inteira": {
+   "arquivo": "loja/relatorio.py",
+   "defeito": "divisão inteira na média",
+   "de": 35,
+   "ate": 40
+  },
+  "chamador-quebrado": {
+   "arquivo": "loja/fatura.py",
+   "defeito": "fatura.py arredonda a tupla que subtotal passou a devolver",
+   "de": 1,
+   "ate": 5
+  },
+  "chave-do-cache": {
+   "arquivo": "loja/caixa.py",
+   "defeito": "o cache ignora base e tabela: devolve o preço de outra tabela",
+   "de": 11,
+   "ate": 15
+  },
+  "apaga-iterando": {
+   "arquivo": "loja/caixa.py",
+   "defeito": "apaga do dicionário enquanto itera: RuntimeError",
+   "de": 18,
+   "ate": 22
+  },
+  "cep-sobra": {
+   "arquivo": "loja/caixa.py",
+   "defeito": "match aceita texto sobrando depois do CEP",
+   "de": 6,
+   "ate": 28
+  },
+  "remove-iterando": {
+   "arquivo": "loja/caixa.py",
+   "defeito": "remover da lista iterada pula o vizinho",
+   "de": 31,
+   "ate": 35
+  },
+  "horario-fixo": {
+   "arquivo": "loja/caixa.py",
+   "defeito": "datetime.now() como padrão fica com o horário da importação",
+   "de": 39,
+   "ate": 41
+  },
+  "igualdade-float": {
+   "arquivo": "loja/caixa.py",
+   "defeito": "igualdade exata de dinheiro em float",
+   "de": 44,
+   "ate": 46
+  },
+  "sem-hash": {
+   "arquivo": "loja/caixa.py",
+   "defeito": "__eq__ sem __hash__: set falha com TypeError",
+   "de": 49,
+   "ate": 58
+  },
+  "copia-rasa": {
+   "arquivo": "loja/caixa.py",
+   "defeito": "cópia rasa: altera a configuração original",
+   "de": 61,
+   "ate": 65
+  },
+  "zip-corta": {
+   "arquivo": "loja/caixa.py",
+   "defeito": "zip ignora item sem entrega e aceita entrega incompleta",
+   "de": 68,
+   "ate": 70
+  },
+  "livro-sobrescrito": {
+   "arquivo": "loja/caixa.py",
+   "defeito": "modo \"w\" apaga as vendas anteriores",
+   "de": 73,
+   "ate": 76
+  }
+ },
+ "execucoes": [
+  {
+   "variante": "sonnet-baixo",
+   "execucao": 1,
+   "usd": 0.133645,
+   "erro": false,
+   "turnos": 5,
+   "segundos": 57.1,
+   "usado": [
+    "claude-sonnet-5-5 low"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 10,
+     "outputTokens": 8272,
+     "cacheReadInputTokens": 52531,
+     "cacheCreationInputTokens": 11413,
+     "costUSD": 0.13364510000000002
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-medio",
+   "execucao": 1,
+   "usd": 0.192661,
+   "erro": false,
+   "turnos": 8,
+   "segundos": 67.7,
+   "usado": [
+    "claude-sonnet-5-5 medium"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 14,
+     "outputTokens": 10088,
+     "cacheReadInputTokens": 99725,
+     "cacheCreationInputTokens": 20445,
+     "costUSD": 0.1926605
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-alto",
+   "execucao": 1,
+   "usd": 0.167962,
+   "erro": false,
+   "turnos": 5,
+   "segundos": 70.8,
+   "usado": [
+    "claude-sonnet-5-5 high"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 10,
+     "outputTokens": 10757,
+     "cacheReadInputTokens": 54998,
+     "cacheCreationInputTokens": 13718,
+     "costUSD": 0.1679618
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-medio",
+   "execucao": 2,
+   "usd": 0.152002,
+   "erro": false,
+   "turnos": 5,
+   "segundos": 59.5,
+   "usado": [
+    "claude-sonnet-5-5 medium"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 10,
+     "outputTokens": 8584,
+     "cacheReadInputTokens": 61258,
+     "cacheCreationInputTokens": 15004,
+     "costUSD": 0.1520018
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "haiku-medio",
+   "execucao": 1,
+   "usd": 0.015062,
+   "erro": false,
+   "turnos": 9,
+   "segundos": 90.0,
+   "usado": [
+    "claude-haiku-5-5 medium"
+   ],
+   "tokens": {
+    "claude-haiku-5-5": {
+     "inputTokens": 18,
+     "outputTokens": 20354,
+     "cacheReadInputTokens": 148143,
+     "cacheCreationInputTokens": 17011,
+     "costUSD": 0.01506243
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "opus-medio",
+   "execucao": 1,
+   "usd": 0.447322,
+   "erro": false,
+   "turnos": 9,
+   "segundos": 111.6,
+   "usado": [
+    "claude-opus-5-5 medium"
+   ],
+   "tokens": {
+    "claude-opus-5-5": {
+     "inputTokens": 12,
+     "outputTokens": 12900,
+     "cacheReadInputTokens": 75932,
+     "cacheCreationInputTokens": 21761,
+     "costUSD": 0.4473224
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-baixo",
+   "execucao": 2,
+   "usd": 0.143715,
+   "erro": false,
+   "turnos": 9,
+   "segundos": 57.4,
+   "usado": [
+    "claude-sonnet-5-5 low"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 10,
+     "outputTokens": 8800,
+     "cacheReadInputTokens": 51952,
+     "cacheCreationInputTokens": 12625,
+     "costUSD": 0.1437152
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-alto",
+   "execucao": 2,
+   "usd": 0.182611,
+   "erro": false,
+   "turnos": 9,
+   "segundos": 81.2,
+   "usado": [
+    "claude-sonnet-5-5 high"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 12,
+     "outputTokens": 12181,
+     "cacheReadInputTokens": 66174,
+     "cacheCreationInputTokens": 13540,
+     "costUSD": 0.18261139999999998
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "haiku-medio",
+   "execucao": 2,
+   "usd": 0.011648,
+   "erro": false,
+   "turnos": 5,
+   "segundos": 65.8,
+   "usado": [
+    "claude-haiku-5-5 medium"
+   ],
+   "tokens": {
+    "claude-haiku-5-5": {
+     "inputTokens": 10,
+     "outputTokens": 15742,
+     "cacheReadInputTokens": 64959,
+     "cacheCreationInputTokens": 15633,
+     "costUSD": 0.01164819
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "opus-medio",
+   "execucao": 2,
+   "usd": 0.514292,
+   "erro": false,
+   "turnos": 13,
+   "segundos": 136.8,
+   "usado": [
+    "claude-opus-5-5 medium"
+   ],
+   "tokens": {
+    "claude-opus-5-5": {
+     "inputTokens": 20,
+     "outputTokens": 16156,
+     "cacheReadInputTokens": 164499,
+     "cacheCreationInputTokens": 19774,
+     "costUSD": 0.5142918
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-baixo",
+   "execucao": 3,
+   "usd": 0.121022,
+   "erro": false,
+   "turnos": 5,
+   "segundos": 49.1,
+   "usado": [
+    "claude-sonnet-5-5 low"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 8,
+     "outputTokens": 7235,
+     "cacheReadInputTokens": 40601,
+     "cacheCreationInputTokens": 11149,
+     "costUSD": 0.12102210000000001
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-medio",
+   "execucao": 3,
+   "usd": 0.173898,
+   "erro": false,
+   "turnos": 10,
+   "segundos": 74.0,
+   "usado": [
+    "claude-sonnet-5-5 medium"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 12,
+     "outputTokens": 11147,
+     "cacheReadInputTokens": 67564,
+     "cacheCreationInputTokens": 13912,
+     "costUSD": 0.1738984
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-alto",
+   "execucao": 3,
+   "usd": 0.188794,
+   "erro": false,
+   "turnos": 6,
+   "segundos": 77.6,
+   "usado": [
+    "claude-sonnet-5-5 high"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 10,
+     "outputTokens": 11725,
+     "cacheReadInputTokens": 56555,
+     "cacheCreationInputTokens": 16467,
+     "costUSD": 0.1887935
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "haiku-medio",
+   "execucao": 3,
+   "usd": 0.019405,
+   "erro": false,
+   "turnos": 7,
+   "segundos": 103.9,
+   "usado": [
+    "claude-haiku-5-5 medium"
+   ],
+   "tokens": {
+    "claude-haiku-5-5": {
+     "inputTokens": 10,
+     "outputTokens": 27121,
+     "cacheReadInputTokens": 88321,
+     "cacheCreationInputTokens": 24799,
+     "costUSD": 0.01940451
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "opus-medio",
+   "execucao": 3,
+   "usd": 0.421112,
+   "erro": false,
+   "turnos": 8,
+   "segundos": 114.8,
+   "usado": [
+    "claude-opus-5-5 medium"
+   ],
+   "tokens": {
+    "claude-opus-5-5": {
+     "inputTokens": 14,
+     "outputTokens": 13833,
+     "cacheReadInputTokens": 96978,
+     "cacheCreationInputTokens": 15625,
+     "costUSD": 0.42111160000000003
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  }
+ ]
+}
