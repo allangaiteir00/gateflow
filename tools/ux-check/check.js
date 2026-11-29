@@ -1,6 +1,6 @@
 /**
- * Ferramenta global do Claude Code (~/.claude/tools/ux-check) — não faz parte de nenhum
- * projeto. Usuário, senha e URL vêm do "env" do .claude/settings.local.json do projeto.
+ * Ferramenta do plugin gateflow (tools/ux-check) — não faz parte do projeto testado.
+ * Usuário, senha e URL vêm do "env" do .claude/settings.local.json do projeto.
  * Loga com o usuário fixo de teste (env GATEFLOW_TEST_USER_EMAIL/GATEFLOW_TEST_USER_PASSWORD)
  * no servidor de dev real e roda uma checagem visual + de UX (axe-core) em cada
  * tela passada como argumento, e opcionalmente um fluxo de interação declarativo
@@ -70,11 +70,14 @@
  *   GATEFLOW_UX_CHECK_NO_LOGIN      default false — "true" abre as telas direto, sem login
  *   GATEFLOW_UX_CHECK_SCREENSHOT_DIR  default screenshots/<pasta do projeto> (relativo a este
  *                              arquivo) — um diretório por projeto, fora do repositório
- *   GATEFLOW_UX_CHECK_LOGIN_PATH    default /login/
- *   GATEFLOW_UX_CHECK_LOGIN_EMAIL   default #login-email — seletor do campo de e-mail
- *   GATEFLOW_UX_CHECK_LOGIN_PASSWORD  default #login-password — seletor do campo de senha
- *   GATEFLOW_UX_CHECK_LOGIN_SUBMIT  default [data-login-action="submit"] — seletor do botão
- *   GATEFLOW_UX_CHECK_HEADLESS      default false — o navegador abre visível, pro arquiteto
+ *   GATEFLOW_UX_CHECK_LOGIN_PATH    default /login/ — o login deu certo quando a URL sai dele
+ *   GATEFLOW_UX_CHECK_LOGIN_EMAIL   seletor do campo de e-mail ou usuário; default: o primeiro
+ *                              input visível com type="email", name="email" ou name="username"
+ *   GATEFLOW_UX_CHECK_LOGIN_PASSWORD  seletor do campo de senha; default: input visível com
+ *                              type="password"
+ *   GATEFLOW_UX_CHECK_LOGIN_SUBMIT  seletor do botão; default: o botão de envio do formulário
+ *                              que tem o campo de senha
+ *   GATEFLOW_UX_CHECK_HEADLESS      default false — o navegador abre visível, pro dev
  *                              acompanhar o teste ao vivo; "true" derruba pra headless
  *                              (só numa máquina sem display).
  *   GATEFLOW_UX_CHECK_STEP_TIMEOUT  default 5000 (ms) — teto por passo do fluxo; suba numa
@@ -83,7 +86,7 @@
  *                              só em modo visível, pra dar tempo de acompanhar o clique/
  *                              preenchimento; "0" desliga a pausa.
  *   GATEFLOW_UX_CHECK_KEEP_OPEN     default false — "true" deixa a janela aberta no fim do
- *                              fluxo, na tela em que ele parou, pro arquiteto navegar;
+ *                              fluxo, na tela em que ele parou, pro dev navegar;
  *                              o relatório sai quando a janela é fechada. Ignorado em
  *                              headless.
  */
@@ -102,10 +105,14 @@ const SCREENSHOT_DIR =
   process.env.GATEFLOW_UX_CHECK_SCREENSHOT_DIR ||
   path.join(__dirname, 'screenshots', path.basename(process.cwd()));
 const LOGIN_PATH = process.env.GATEFLOW_UX_CHECK_LOGIN_PATH || '/login/';
-const LOGIN_EMAIL = process.env.GATEFLOW_UX_CHECK_LOGIN_EMAIL || '#login-email';
-const LOGIN_PASSWORD = process.env.GATEFLOW_UX_CHECK_LOGIN_PASSWORD || '#login-password';
+const LOGIN_EMAIL =
+  process.env.GATEFLOW_UX_CHECK_LOGIN_EMAIL ||
+  'input[type="email"]:visible, input[name="email"]:visible, input[name="username"]:visible';
+const LOGIN_PASSWORD =
+  process.env.GATEFLOW_UX_CHECK_LOGIN_PASSWORD || 'input[type="password"]:visible';
 const LOGIN_SUBMIT =
-  process.env.GATEFLOW_UX_CHECK_LOGIN_SUBMIT || '[data-login-action="submit"]';
+  process.env.GATEFLOW_UX_CHECK_LOGIN_SUBMIT ||
+  'form:has(input[type="password"]) :is(button:not([type]), [type="submit"]):visible';
 const STEP_TIMEOUT_MS = Number(process.env.GATEFLOW_UX_CHECK_STEP_TIMEOUT ?? 5000);
 const HEADLESS = process.env.GATEFLOW_UX_CHECK_HEADLESS === 'true';
 const SLOW_MO_MS = HEADLESS ? 0 : Number(process.env.GATEFLOW_UX_CHECK_SLOWMO ?? 250);
@@ -140,15 +147,27 @@ const IMPACT_ORDER = { critical: 0, serious: 1, moderate: 2, minor: 3 };
 async function login(page) {
   const t0 = Date.now();
   await page.goto(`${BASE_URL}${LOGIN_PATH}`, { waitUntil: 'domcontentloaded' });
+  // Lido depois do goto: a própria tela de login pode redirecionar. O hash só conta em rota por hash.
+  const loginUrl = new URL(page.url());
+  const route = (url) => (loginUrl.hash ? url.pathname + url.hash : url.pathname);
+  const loginRoute = route(loginUrl);
+  const prefix = loginRoute.endsWith('/') ? loginRoute : `${loginRoute}/`;
+  const leftLogin = (url) =>
+    route(url) !== loginRoute && (prefix === '/' || !route(url).startsWith(prefix));
+
   await page.fill(LOGIN_EMAIL, EMAIL);
   await page.fill(LOGIN_PASSWORD, PASSWORD);
   await page.click(LOGIN_SUBMIT);
 
   try {
-    await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 8000 });
+    await page.waitForURL(leftLogin, { timeout: 8000 });
   } catch {
-    const toast = await page.locator('.toast, [role="alert"]').first().textContent().catch(() => null);
-    throw new Error(`Login falhou (continuou em /login/). Toast: ${toast || '(nenhum)'}`);
+    const alert = await page
+      .locator('.toast, [role="alert"]')
+      .first()
+      .textContent({ timeout: 1000 })
+      .catch(() => null);
+    throw new Error(`Login falhou (continuou em ${loginRoute}). Aviso: ${alert || '(nenhum)'}`);
   }
   return Date.now() - t0;
 }

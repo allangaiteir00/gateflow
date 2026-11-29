@@ -24,9 +24,8 @@ jobs:
           node-version: 22
       - name: Plugin (sintaxe, manifestos, caminhos e versão)
         run: python tools/verifica.py ${{ github.event_name == 'pull_request' && format('--base origin/{0}', github.base_ref) || '' }}
-      - name: Sintaxe de shell e JavaScript
+      - name: Sintaxe de JavaScript
         run: |
-          bash -n tools/test-scope.sh
           node --check tools/ux-check/check.js
           node --check tools/ux-check/teste-check.mjs
       - name: Teste do ux-check

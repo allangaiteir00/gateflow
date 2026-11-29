@@ -1,16 +1,18 @@
 # Estados da sessão
 
-O título começa sempre pelo estado: `<emoji Estado> · #<issue> · <tarefa> · <título curto>`.
+O título começa sempre pelo estado: `<emoji Estado> · #<issue> · <título curto>`.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Planning
     Planning --> Coding: sim em "implemento?"
     Coding --> AIReview: "pode abrir" e PR aberta
+    Coding --> HumanReview: PR aberta, sem revisão por IA no CI
     AIReview --> HumanReview: IA aprovou
     HumanReview --> Approved: humano aprovou
     HumanReview --> ChangesRequested: humano pediu mudança
     ChangesRequested --> AIReview: novo push
+    ChangesRequested --> HumanReview: novo push, sem revisão por IA no CI
     Approved --> Merged: merge
     Merged --> [*]
 

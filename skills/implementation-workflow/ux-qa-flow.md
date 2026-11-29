@@ -19,12 +19,12 @@ flowchart TD
     A -.->|"exceção: paralelo ao backend,<br/>só se o desenho não depender dele"| D
 
     D --> E{Lacuna encontrada?}
-    E -->|Sim| Q[Pergunta pro arquiteto<br/>com trade-off — nunca decide sozinho]
+    E -->|Sim| Q[Pergunta pro dev<br/>com trade-off — nunca decide sozinho]
     Q --> D
     E -->|Não| G[Front implementado]
     F --> G
 
-    G --> H[Gate mecânico do front<br/>migrate + collectstatic + runserver]
+    G --> H[Gate mecânico do front<br/>aplicação no ar pelos comandos do projeto]
     H --> I[Agente ui-tester — SEMPRE,<br/>tenha passado por ux-designer ou não]
     I --> J[check.js modo simples<br/>página sem interação relevante]
     I --> K[check.js --flow<br/>navegação/ações dos critérios de aceite,<br/>navegador visível]
@@ -42,13 +42,13 @@ backend ainda vai decidir (raro — a maioria das telas depende do contrato que 
 
 ## Os dois agentes, em uma frase cada
 
-- **`ux-designer`** (`<RAIZ>/agents/ux-designer.md`, global) — audita o **desenho**, depois do backend
+- **`ux-designer`** (`<RAIZ>/agents/ux-designer.md`) — audita o **desenho**, depois do backend
   pronto e antes de qualquer linha de front ser escrita. Só lê e pergunta; nunca decide, nunca
   gera artefato (recomenda ao orquestrador gerar um mockup quando a dúvida for mais fácil vendo
   que lendo).
-- **`ui-tester`** (`<RAIZ>/agents/ui-tester.md`, global) — testa o **resultado**, depois do front pronto. Descreve o
-  fluxo em JSON e roda pela ferramenta fixa (`ux-check.js --flow`), com o navegador **visível**
-  (não headless) pro arquiteto acompanhar ao vivo — nunca escreve Playwright. Roda sempre que
+- **`ui-tester`** (`<RAIZ>/agents/ui-tester.md`) — testa o **resultado**, depois do front pronto. Descreve o
+  fluxo em JSON e roda pela ferramenta fixa (`check.js --flow`), com o navegador **visível**
+  (não headless) pro dev acompanhar ao vivo — nunca escreve Playwright. Roda sempre que
   houver front tocado, independente do `ux-designer` ter rodado ou não.
 
 ## Por que os dois, e não um só

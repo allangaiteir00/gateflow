@@ -25,6 +25,11 @@ const PAGINAS = {
 <label>E-mail <input id="login-email" type="email"></label>
 <label>Senha <input id="login-password" type="password"></label>
 <button data-login-action="submit">Entrar</button></form>`),
+  // volta para a própria tela, como um login recusado
+  '/contas/entrar/': pagina(`<form action="/contas/entrar/">
+<label>Usuário <input name="username"></label>
+<label>Senha <input type="password"></label>
+<button type="button">Mostrar senha</button><button type="submit">Entrar</button></form>`),
   '/painel/': pagina('<p>painel</p>'),
   '/grava/': pagina('<script>localStorage.setItem("visto", "1")</script>'),
   '/le/': pagina(
@@ -78,6 +83,9 @@ const casos = [
   ['sem credenciais e sem a opção, continua exigindo', ['/ok/'], {}, 2, ['Faltam GATEFLOW_TEST_USER_EMAIL']],
   ['com credenciais, continua fazendo login', ['/painel/'],
     { GATEFLOW_TEST_USER_EMAIL: 'teste@exemplo.test', GATEFLOW_TEST_USER_PASSWORD: 'valor-de-teste' }, 0, ['Login OK']],
+  ['login recusado em outro caminho é erro', ['/painel/'],
+    { GATEFLOW_TEST_USER_EMAIL: 'teste@exemplo.test', GATEFLOW_TEST_USER_PASSWORD: 'valor-de-teste',
+      GATEFLOW_UX_CHECK_LOGIN_PATH: '/contas/entrar/' }, 1, ['continuou em /contas/entrar/']],
   ['sem login, por caminhos', ['/ok/'], semLogin, 0, ['Sem login', 'janela: 1280x720', 'console: 0 erro(s)']],
   ['sem login, duas larguras com nomes', fluxo([
     { path: '/ok/', name: 'ok-360', viewport: estreita, steps: [semRolagem, semErro] },

@@ -38,6 +38,8 @@ Depois, abra uma sessão nova. Para atualizar sozinho: `/plugin` > Marketplaces 
 Skills internas, chamadas pelo fluxo: `implement-issue`, `implementation-workflow`, `evidence`, `review-pr`.
 Agentes: `issue-auditor`, `ux-designer`, `ui-tester`, `multi-angle-reviewer`.
 
+O gate usa os comandos do projeto (`CLAUDE.md`, README, CI). Em projeto Django, o fluxo carrega também `skills/implementation-workflow/references/django.md`.
+
 ## Modos
 GitHub (padrão) e Local para MVP. Ver `references/modes.md`.
 
@@ -64,7 +66,6 @@ claude plugin validate .
 Teste do `ux-check`, em `tools/ux-check`: `npm ci`, `npx playwright install chromium` e `node teste-check.mjs`. O CI roda tudo isso, menos o `claude plugin validate`.
 
 ## Limites
-- `implement-issue` e `implementation-workflow` foram escritos para um projeto Django; em outro projeto servem de roteiro.
-- `evidence`, `review-pr` e os agentes partiram de uma versão de 30/10/2026.
+- O `ux-check` entra por formulário de e-mail ou usuário e senha; outra tela se ajusta pelas variáveis `GATEFLOW_UX_CHECK_LOGIN_*`. Login em duas etapas ou por SSO não é coberto.
 - Se houver outro hook de PR na máquina que procure evidência em outra pasta, ele continua valendo.
 - Histórico das avaliações: `~/.gateflow/evaluations.md`. Conversas e trechos que não contam: `~/.gateflow/exclusoes.json` (formato no cabeçalho de `tools/evaluate.py`).
