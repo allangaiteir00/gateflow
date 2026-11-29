@@ -30,6 +30,11 @@ def gh(*args):
     return json.loads(saida)
 
 
+def cita(n, ramo):
+    """O número como parte separada do nome da branch: não dentro de palavra, hash ou versão."""
+    return re.search(rf"(?<![^\W_])(?<!\d\.){n}(?![^\W_]|\.\d)", ramo)
+
+
 def tarefa(n):
     eu = roda("gh", "api", "user", "--jq", ".login")
     i = gh("issue", "view", n, "--json", "state,assignees,title")
@@ -41,12 +46,11 @@ def tarefa(n):
         if donos and eu not in donos:
             bloqueios.append(f"a issue está com {', '.join(donos)}")
     for p in gh("pr", "list", "--state", "all", "--limit", "100", "--json", "number,state,headRefName,body,author") or []:
-        if re.search(rf"(?i)(closes|fixes|resolves) #{n}\b", p["body"] or "") or re.search(rf"(?<!\d){n}(?!\d)", p["headRefName"]):
+        if re.search(rf"(?i)(closes|fixes|resolves) #{n}\b", p["body"] or "") or cita(n, p["headRefName"]):
             texto = f"PR #{p['number']} [{p['state']}] de {p['author']['login']} já trata a issue"
             alheia = p["state"] == "OPEN" and p["author"]["login"] != eu
             (bloqueios if alheia else avisos).append(texto)
-    ramos = [r for r in (roda("git", "branch", "-a", "--format=%(refname:short)") or "").splitlines()
-             if re.search(rf"(?<!\d){n}(?!\d)", r)]
+    ramos = [r for r in (roda("git", "branch", "-a", "--format=%(refname:short)") or "").splitlines() if cita(n, r)]
     if ramos:
         avisos.append(f"branch existente: {', '.join(ramos[:4])}")
 
