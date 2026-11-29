@@ -136,10 +136,17 @@ def resumo(resultado, meta, modelo):
     casos = []
     for c in resultado["cases"]:
         agregado = c.get("aggregates", {})
-        bracos = {nome: {"execucoes": len(runs), "comErro": sum(1 for r in runs if r.get("error"))}
-                  for nome, runs in c.get("arms", {}).items()}
+        bracos = {}
+        for nome, runs in c.get("arms", {}).items():
+            avaliacoes = {}
+            for r in runs:
+                for g in r.get("graders", []):
+                    avaliacoes[g["name"]] = avaliacoes.get(g["name"], 0) + bool(g["passed"])
+            bracos[nome] = {"execucoes": len(runs), "comErro": sum(1 for r in runs if r.get("error")),
+                            "custoUsd": round(sum(r.get("costUsd", 0) for r in runs), 4),
+                            "vezesQuePassou": avaliacoes}
         casos.append({"nome": c["name"], "notaComPlugin": agregado.get("score"),
-                      "delta": agregado.get("delta"), "bracos": bracos})
+                      "notaSemPlugin": agregado.get("scoreWithout"), "delta": agregado.get("delta"), "bracos": bracos})
     return {**meta, "data": datetime.date.today().isoformat(), "modelo": modelo,
             "claudeCode": resultado.get("claudeVersion"), "custoUsd": resultado.get("costUsd"),
             "duracaoSegundos": resultado.get("durationSeconds"), "agregados": resultado.get("aggregates"),
@@ -182,6 +189,26 @@ def acha_claude():
     return str(local) if local.is_file() else None
 
 
+def pasta_de_trabalho():
+    """No Linux, o sandbox do eval proíbe escrita em /tmp, /var/tmp e /dev/shm, mesmo na pasta da própria
+    execução: ali o shell do agente fica só de leitura. As execuções precisam ficar fora delas e do HOME."""
+    if sys.platform != "linux":
+        return Path(tempfile.gettempdir())
+    for candidata in (os.environ.get("GATEFLOW_EVALS_TMP"), "/srv/gateflow-evals", os.environ.get("XDG_RUNTIME_DIR")):
+        if not candidata:
+            continue
+        pasta = Path(candidata).resolve()
+        if any(pasta.is_relative_to(p) for p in ("/tmp", "/var/tmp", "/dev/shm", "/run/shm", Path.home().resolve())):
+            continue
+        try:
+            pasta.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            continue
+        if os.access(pasta, os.W_OK):
+            return pasta
+    return None
+
+
 def confere_ambiente():
     faltas, claude = [], acha_claude()
     pacotes = [p for p, comando in (("git", "git"), ("python-is-python3", "python")) if not shutil.which(comando)]
@@ -205,6 +232,9 @@ def confere_ambiente():
     if contextos.is_symlink() or any(p.is_symlink() for p in contextos.rglob("*")):
         faltas.append(f"Docker: {contextos} é ou contém um atalho (link simbólico), e o sandbox recusa rodar."
                       " Troque por uma pasta comum (evals/README.md).")
+    if not pasta_de_trabalho():
+        faltas.append("pasta das execuções: crie uma que você possa escrever, fora de /tmp e do HOME"
+                      " (sudo install -d -o $USER /srv/gateflow-evals)")
     if faltas:
         para("Falta preparar este ambiente. Nada foi executado nem cobrado.\n  " + "\n  ".join(faltas))
     return claude
@@ -216,7 +246,8 @@ def avalia(a):
     if a.checar:
         print("ambiente pronto")
         return 0
-    with tempfile.TemporaryDirectory(prefix="gateflow-evals-") as pasta:
+    trabalho = pasta_de_trabalho()
+    with tempfile.TemporaryDirectory(prefix="gateflow-evals-", dir=trabalho) as pasta:
         plugin = Path(pasta) / "plugin"
         shutil.copytree(a.interno, plugin)
         # o agente avaliado não lê evals/: o gh falso precisa estar fora dela, e dentro do plugin
@@ -235,7 +266,8 @@ def avalia(a):
             comando += ["--keep-temp"]
         comando += ["--allow-tools", "Write", "Edit", "Bash"]
         print(shlex.join(comando), flush=True)
-        return subprocess.run(comando, env={**os.environ, "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}"}).returncode
+        env = {**os.environ, "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}", "TMPDIR": str(trabalho)}
+        return subprocess.run(comando, env=env).returncode
 
 
 def principal():

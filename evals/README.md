@@ -52,9 +52,14 @@ Confira sem gastar nada, na raiz do repositório:
 python evals/roda.py --checar
 ```
 
+No Linux e no WSL2 as execuções ficam em `/srv/gateflow-evals` (como `root`, criada na hora) ou em
+`$XDG_RUNTIME_DIR`, e não em `/tmp`: o sandbox do eval proíbe escrita em `/tmp` mesmo na pasta da
+própria execução. Outra pasta, fora de `/tmp` e do HOME, vai em `GATEFLOW_EVALS_TMP`.
+
 ## Rodar
 Toda execução é chamada real ao modelo e conta no uso do plano ou da API. O `roda.py` não roda sem
-`--max-cost-usd`.
+`--max-cost-usd`. Medido em 29/11/2026 com o modelo padrão: 6 execuções (cada caso uma vez, com e sem
+o plugin) custaram US$ 0,46 e levaram 89 segundos.
 
 | Quando | Comando | Execuções |
 |---|---|---|
