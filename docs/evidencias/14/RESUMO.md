@@ -1,9 +1,9 @@
 # Evidência da issue #14: estado da tarefa que sobrevive à sessão
 
-- **Branch:** `feat/14-estado-da-tarefa`
-- **Commits:** `b1d3987` (mudança), `a3b51b3` (ajustes da revisão), `3d21814` e `9cd284f` (junções com a `develop`) e `26736f7` (máquina sem `python`)
+- **Branch:** `feat/14-estado-da-tarefa` (PR 60) e `fix/14-hook-sem-python` (correção)
+- **Commits:** `b1d3987` (mudança), `a3b51b3` (ajustes da revisão), `3d21814` e `9cd284f` (junções com a `develop`); na correção, `602f77f` (máquina sem `python`)
 - **Data:** 29/11/2026
-- **Estado:** PR liberada pelo dev em 29/11/2026.
+- **Estado:** PR 60 mergeada na `develop` em 29/11/2026 (`a355f28`), **sem** a correção para máquina sem `python`, que foi aplicada depois do merge e segue em PR própria: ainda não aberta.
 
 **Em uma frase:** uma sessão nova, sem histórico, retomou a tarefa pelo plano no Windows, parou no mesmo "implemento?" e, com o sim, implementou.
 
@@ -76,7 +76,7 @@ Escopo do diff: 10 arquivos, com código Python, o hook e Markdown. Rodado depoi
 
 - `python -m unittest discover -s tools/tests`: **245 testes, OK, 167 s**. A retomada tem teste próprio (`test_retomada.py`), que roda o comando do `hooks.json` no PowerShell e no Git Bash, com acento e espaço no caminho.
 - Regras quebradas de propósito (20, no hook, no `hooks.json` e no `verifica.py`): **todas derrubaram um teste**.
-- Depois de `26736f7`: `test_retomada.py` (27, com o caso sem `python` nos dois shells) e `test_verifica.py` (28) OK; `ruff`, `verifica.py` e `validate --strict` passaram. A suíte inteira, agora com 246, fica no CI.
+- Na branch da correção, a partir da `develop` de `044b67c`: **246 testes, OK, 162 s**, com o caso sem `python` nos dois shells; `ruff`, Biome, `verifica.py`, `validate --strict` e os trechos dos evals (9 de 9 e 25 de 25) passaram.
 - `ruff check .` (0.15.4) e Biome 2.6.9: sem apontamentos.
 - `python tools/verifica.py`: ok. `claude plugin validate --strict` (2.1.330), em cópia sem o `CLAUDE.md`: passou.
 - Trechos que os evals retiram (`evals/roda.py`): presentes, 8 de 8 e 25 de 25.
@@ -95,21 +95,15 @@ Escopo do diff: 10 arquivos, com código Python, o hook e Markdown. Rodado depoi
 Closes #14
 
 ## O que muda
-- O plano da tarefa passa a ficar em `temp/plano-<issue>.md`, fora do git, com um cabeçalho fixo (branch, estado, parada pendente, próximo passo).
-- Hook `SessionStart` (`hooks/hooks.json`, `tools/retomada.py`): em sessão nova, retomada, `/clear` e depois de um resumo, aponta a tarefa em andamento; sem tarefa, não diz nada.
-- `implementation-workflow` e `implement-issue` ganham a regra de retomada: sem refazer o plano, e parada pendente continua pendente.
-- `verifica.py` passa a conferir `hooks/`.
+- Em máquina sem o comando `python`, o hook de início de sessão deixa de acusar erro a cada sessão: o comando termina em `; exit 0`, que vale no Git Bash e no PowerShell. Ali a retomada automática não acontece.
+- Complementa a PR 60, mergeada antes desta correção.
 
 ## Como foi testado
-- 245 testes no Windows, com o comando do hook no PowerShell e no Git Bash; lint e `claude plugin validate --strict`. Depois da última correção, os testes do hook e do `verifica.py`.
-- Windows sem `python` no PATH: nos dois shells e numa conversa real, o hook termina sem erro.
-- Windows, pelo terminal: uma conversa planejou e parou; outra, nova, retomou e parou no mesmo "implemento?"; uma terceira, com o sim, implementou. O hook disparou também em retomada e depois de `/compact`.
-- Para repetir: planejar uma tarefa, abrir outra sessão e pedir para continuar.
+- 246 testes no Windows, com um caso novo que roda o comando sem `python` no PATH, no Git Bash e no PowerShell; lint e `claude plugin validate --strict`.
+- Conversas reais pelo terminal: sem `python`, o hook é registrado com erro sem a correção e com sucesso com ela; com `python`, o resumo continua chegando.
 
 ## O que ficou de fora
-- Máquina sem o comando `python`: o hook não acusa erro, e a retomada automática não acontece.
-- O plano some se o worktree da tarefa for apagado; tarefa mergeada sem ✅ no plano continua anunciada.
-- Não testado: app desktop, Windows sem Git Bash dentro do Claude Code, `/clear` e compactação automática. Evals rodam na liberação.
+- Como o app desktop mostra um erro de hook não foi visto; Linux fica no CI.
 - Na liberação para a `main`: `Closes #14` e registrar em qual tarefa do portfólio a versão entrou.
 
 - [ ] Só na liberação (PR para a `main`): `version` do `plugin.json` subiu, com a seção dela no `CHANGELOG.md`
