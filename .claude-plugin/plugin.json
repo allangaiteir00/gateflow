@@ -5,5 +5,6 @@
   "author": {
     "name": "Alan Gaiteiro"
   },
+  "campoDeTeste": true,
   "license": "LicenseRef-Proprietary"
 }
