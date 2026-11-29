@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: start-pedido-claro
+description: o start leva um pedido claro direto ao plano, com um só sim para criar e implementar
+context:
+  scaffold_script: fixture.sh
