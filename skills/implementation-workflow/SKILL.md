@@ -32,12 +32,14 @@ quantidade de código. Três regras valem do início ao fim:
 - **Carregue só o que a issue precisa.** Guia de convenção, referência deste diretório e doc de
   arquitetura entram quando o caso aparece — não "para ter em mãos". Issue sem front não abre
   `references/front.md`; ajuste de estilo não abre `gate-detalhado.md`.
-- **A tarefa tem de sobreviver a um resumo do contexto.** Quem compacta é o Claude Code, pela
-  janela configurada (`autoCompactWindow`), ou o dev, com `/compact`: o agente não executa esse
-  comando. Ao fechar cada fase (plano, gate verde, PR aberta) e a cada parada respondida, registre no
-  plano do scratchpad a issue, a branch, o estado do título, a parada pendente e as decisões. O ciclo
-  de revisão, a fase mais longa, roda na skill `/review-pr`, que carrega o diff e o achado do revisor,
-  não o histórico da implementação.
+- **A tarefa tem de sobreviver a um resumo do contexto e à troca de sessão.** Quem compacta é o
+  Claude Code, pela janela configurada (`autoCompactWindow`), ou o dev, com `/compact`: o agente não
+  executa esse comando. A cada troca de título e a cada parada respondida, atualize o cabeçalho e as
+  decisões do plano (seção 2); com o gate verde, anote nele o que rodou. **Retomada** (sessão nova ou
+  depois de um resumo): leia o plano, confira branch, git e PR contra ele (divergiu, vale o
+  repositório) e siga da fase registrada, sem refazer o plano; parada pendente continua pendente.
+  Plano em outro worktree: trabalhe naquela pasta. O ciclo de revisão, a fase mais longa, roda na
+  skill `/review-pr`, que carrega o diff e o achado do revisor, não o histórico da implementação.
 - **Subagente não herda contexto: cada chamada paga o próprio system prompt e relê tudo do zero.**
   Delegue por economia real de turnos (varredura ampla de arquivos de referência), nunca por hábito.
   Agente de trabalho mecânico — ler e citar, montar JSON, rodar ferramenta — roda em `model: sonnet`
@@ -88,10 +90,24 @@ resultado truncado, releia apenas o que vai editar e pagine o resto com `offset`
 
 ## 2. Planejar antes de tocar em código
 
-Escreva um plano no scratchpad (nunca commitado) listando, por etapa: arquivos a criar/alterar, o
-contrato exato de cada um (assinatura, campos), os comandos do gate (seção 5) e o que fica de fora.
-Pega inconsistência antes de virar código, serve de checklist e é o que sobrevive a um resumo do
-contexto (seção 0).
+Escreva o plano em `temp/plano-<issue>.md`, na raiz do repositório (no modo Local, `<issue>` é
+`T<nnn>`), nunca commitado: se `git check-ignore` não o ignorar, acrescente `temp/` ao arquivo que
+`git rev-parse --git-path info/exclude` indica. Ele abre com este cabeçalho, que o hook de início de
+sessão lê para apontar a tarefa:
+
+```markdown
+# Plano da issue #<n> · <título curto>
+- Branch: <branch da tarefa>
+- Estado: <estado do título>
+- Parada pendente: <"implemento?", "pode abrir" ou nenhuma>
+- Próximo passo: <uma frase>
+
+## Decisões
+```
+
+No resto dele, por etapa: arquivos a criar/alterar, o contrato exato de cada um (assinatura, campos),
+os comandos do gate (seção 5) e o que fica de fora. Pega inconsistência antes de virar código, serve
+de checklist e é o que sobrevive à sessão (seção 0).
 
 ## 3. Uma branch por issue — e o que fazer quando uma depende da outra
 
@@ -257,7 +273,7 @@ Front tem checklist próprio em `references/front.md`.
 - [ ] Issue auditada contra o código real, com o `issue-auditor` quando ela citar dependências ou
       mais de 6 arquivos de referência; inconsistência decidida com o dev, não presumida.
 - [ ] Ambiente local em dia antes de codar e depois de cada merge/rebase da base.
-- [ ] Plano no scratchpad com os comandos do projeto, atualizado ao fechar cada fase.
+- [ ] Plano em `temp/plano-<issue>.md` com os comandos do projeto; cabeçalho e decisões em dia.
 - [ ] Branch por issue; **PR sempre contra a base do projeto**.
 - [ ] Guia > snippet em caso de conflito; cada camada testada ao ser escrita.
 - [ ] Rodada de teste escopada pelo diff, nunca repetida no mesmo estado de código; cada filtro e

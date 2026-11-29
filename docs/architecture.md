@@ -2,7 +2,7 @@
 
 Como as peças do plugin se ligam e o que vale quando duas dizem coisas diferentes. O repositório é o plugin e o marketplace que o distribui ([ADR 0001](decisions/0001-repositorio-como-marketplace.md)); branches e versão estão no [guia de PR](conventions/pr_guide.md) e no [ADR 0002](decisions/0002-develop-e-versao-na-liberacao.md).
 
-Quase tudo é instrução em Markdown, que o modelo lê e segue. Só `tools/` é código.
+Quase tudo é instrução em Markdown, que o modelo lê e segue. Só `tools/` é código; `hooks/hooks.json` diz quando o Claude Code roda uma ferramenta sozinho.
 
 ## Peças
 | Peça | Onde | Quem aciona |
@@ -14,6 +14,7 @@ Quase tudo é instrução em Markdown, que o modelo lê e segue. Só `tools/` é
 | agentes | `agents/` | o fluxo, quando o caso aparece |
 | referências comuns | `references/` | comando e skills, que mandam ler |
 | ferramentas | `tools/` | o fluxo manda rodar; `verifica.py` é do CI e de quem desenvolve o plugin |
+| hook `SessionStart` | `hooks/hooks.json`, que roda `tools/retomada.py` | o Claude Code, em sessão nova, retomada, `/clear` e depois de um resumo do contexto |
 
 | Agente | Quando | Modelo |
 |---|---|---|
@@ -42,16 +43,18 @@ flowchart TD
 - **Duas paradas:** "implemento?" depois do plano e "pode abrir" depois da evidência. O merge nunca é do fluxo.
 - **Pedido em texto** (`start.md` §2): o vago ganha perguntas, o rascunho da tarefa e uma parada a mais, antes de criá-la; no claro, o rascunho vai com o plano e o "implemento?" pede também o sim para criar. O rascunho segue o template do projeto ou o esqueleto de [doc-templates](../references/doc-templates.md).
 - **Modo Local (MVP):** a tarefa é um arquivo, não há PR e a entrega é um commit ([modos](../references/modes.md)).
+- **Retomada:** o plano e as decisões ficam em `temp/plano-<issue>.md`. O hook procura os planos em todos os worktrees do repositório e põe no contexto um resumo do da branch atual ou, sem ele, uma linha por tarefa em andamento; sem tarefa, não diz nada. Como retomar está no `implementation-workflow` §0.
 - **Revisão local:** quando o projeto não tem revisão por IA no CI, quando a PR ainda não pode ser aberta ou a pedido do dev.
 - **Sob demanda:** `references/bug-fix.md` só quando a tarefa é correção de bug (`start.md` §4): reproduzir e achar a causa antes do plano, teste que falha antes da correção. Dentro de `implementation-workflow`, `references/front.md` entra se a issue tocar front, `references/django.md` se houver `manage.py`, `references/gate-detalhado.md` quando o sintoma aparecer e `ux-qa-flow.md` quando se quiser o diagrama.
 - **Fora do caminho:** `assess-project` só lê e encaminha para `setup-project`, que cria o que o dev aprovar a partir de `references/doc-templates.md`. Os dois rodam `preflight.py`; `assess-project` roda também `context.py` e, se o dev quiser reduzir o contexto inicial, lê o roteiro em `skills/assess-project/references/`. `evaluate` roda `evaluate.py` e, a pedido, audita o processo.
 
 ## Contratos entre peças
-Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do plugin e, na PR para a `main`, a seção do `CHANGELOG.md` são conferidas.
+Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do plugin, o cabeçalho do plano e, na PR para a `main`, a seção do `CHANGELOG.md` são conferidos.
 
 | Contrato | Quem escreve | Quem depende |
 |---|---|---|
 | Título `<estado> · #<issue> · <título curto>` (no modo Local, `T<nnn>`; sem número antes de a tarefa existir) | `start.md` §3, via `set_session_title` | `evaluate.py`: o tempo e os tokens por estado saem das trocas de título; precisa de um dos emojis conhecidos, do nome do estado e do `·` |
+| Cabeçalho do plano `temp/plano-<issue>.md`: `Branch`, `Estado`, `Parada pendente`, `Próximo passo` | `implementation-workflow` §2 | `retomada.py` lê esses campos; estado ✅ tira a tarefa do aviso; o teste dele lê o modelo da skill |
 | `temp/evidencia/evidencia-<n>/RESUMO.md` | `evidence` | `checks.py pr` bloqueia sem o arquivo |
 | Corpo da PR com `Closes #<n>` e link do `RESUMO.md` num commit | `evidencia_pr.py` gera a seção `## Evidência`; o link exige pasta commitada e enviada | `checks.py pr --body-file` confere os dois |
 | Número de migration ou ADR (`migrations/`, `decisions/`, `adr/`) | a tarefa | `checks.py pr` bloqueia número já usado por PR aberta |
@@ -64,7 +67,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 ## O que fica fora do repositório do plugin
 | Onde | O quê |
 |---|---|
-| `temp/` do projeto em uso | evidência antes do "pode abrir" |
+| `temp/` do projeto em uso | plano da tarefa (nunca commitado, e some com o worktree) e evidência antes do "pode abrir" |
 | `docs/evidencias/<n>/` do projeto em uso | evidência versionada, se o projeto não definir outra pasta |
 | `.claude/settings.local.json` do projeto em uso | usuário de teste e variáveis do `ux-check` |
 | `~/.gateflow/choices.json` | componente escolhido quando há parecidos (`preflight.py --escolha`) |
@@ -97,4 +100,4 @@ Pontos em aberto no texto atual:
 Onde há diagrama e regra, vale a regra: `references/session-states.md` remete a `commands/start.md`; em `skills/implementation-workflow/`, `ux-qa-flow.md` remete a `references/front.md`.
 
 ## Limites
-As paradas e as ferramentas são passos que o fluxo manda seguir, não hooks: nada é barrado automaticamente. O CI deste repositório roda `verifica.py`, o `claude plugin validate --strict`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)); no push da `main`, cria a tag e o release da versão.
+As paradas e as ferramentas são passos que o fluxo manda seguir, não hooks: nada é barrado automaticamente. O único hook só informa a tarefa em andamento. O CI deste repositório roda `verifica.py`, o `claude plugin validate --strict`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)); no push da `main`, cria a tag e o release da versão.
