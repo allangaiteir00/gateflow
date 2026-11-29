@@ -27,6 +27,8 @@ Quase tudo é instrução em Markdown, que o modelo lê e segue. Só `tools/` é
 flowchart TD
     S["/gateflow:start"] --> P["rules.md, preflight.py<br/>modes.md, checks.py task"]
     P --> I["implement-issue<br/>lê implementation-workflow"]
+    P -->|pedido vago| D["perguntas e rascunho da tarefa"]
+    D -->|crio?| I
     I --> A["auditoria e plano<br/>issue-auditor"]
     A -->|implemento?| C["branch e código<br/>ux-designer antes do front"]
     C --> G["gate local<br/>ui-tester se houver front"]
@@ -38,6 +40,7 @@ flowchart TD
 ```
 
 - **Duas paradas:** "implemento?" depois do plano e "pode abrir" depois da evidência. O merge nunca é do fluxo.
+- **Pedido em texto** (`start.md` §2): o vago ganha perguntas, o rascunho da tarefa e uma parada a mais, antes de criá-la; no claro, o rascunho vai com o plano e o "implemento?" pede também o sim para criar. O rascunho segue o template do projeto ou o esqueleto de [doc-templates](../references/doc-templates.md).
 - **Modo Local (MVP):** a tarefa é um arquivo, não há PR e a entrega é um commit ([modos](../references/modes.md)).
 - **Revisão local:** quando o projeto não tem revisão por IA no CI, quando a PR ainda não pode ser aberta ou a pedido do dev.
 - **Sob demanda:** dentro de `implementation-workflow`, `references/front.md` entra se a issue tocar front, `references/django.md` se houver `manage.py`, `references/gate-detalhado.md` quando o sintoma aparecer e `ux-qa-flow.md` quando se quiser o diagrama.
@@ -48,7 +51,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 
 | Contrato | Quem escreve | Quem depende |
 |---|---|---|
-| Título `<estado> · #<issue> · <título curto>` (no modo Local, `T<nnn>`) | `start.md` §3, via `set_session_title` | `evaluate.py`: o tempo e os tokens por estado saem das trocas de título; precisa de um dos emojis conhecidos, do nome do estado e do `·` |
+| Título `<estado> · #<issue> · <título curto>` (no modo Local, `T<nnn>`; sem número antes de a tarefa existir) | `start.md` §3, via `set_session_title` | `evaluate.py`: o tempo e os tokens por estado saem das trocas de título; precisa de um dos emojis conhecidos, do nome do estado e do `·` |
 | `temp/evidencia/evidencia-<n>/RESUMO.md` | `evidence` | `checks.py pr` bloqueia sem o arquivo |
 | Corpo da PR com `Closes #<n>` e link do `RESUMO.md` num commit | `evidencia_pr.py` gera a seção `## Evidência`; o link exige pasta commitada e enviada | `checks.py pr --body-file` confere os dois |
 | Número de migration ou ADR (`migrations/`, `decisions/`, `adr/`) | a tarefa | `checks.py pr` bloqueia número já usado por PR aberta |
@@ -92,4 +95,4 @@ Pontos em aberto no texto atual:
 Onde há diagrama e regra, vale a regra: `references/session-states.md` remete a `commands/start.md`; em `skills/implementation-workflow/`, `ux-qa-flow.md` remete a `references/front.md`.
 
 ## Limites
-As paradas e as ferramentas são passos que o fluxo manda seguir, não hooks: nada é barrado automaticamente. O CI deste repositório roda `verifica.py`, a sintaxe do JavaScript e o teste do `ux-check`.
+As paradas e as ferramentas são passos que o fluxo manda seguir, não hooks: nada é barrado automaticamente. O CI deste repositório roda `verifica.py`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)).

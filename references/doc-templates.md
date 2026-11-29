@@ -37,9 +37,12 @@ Status: proposta | aceita | substituída · Data
 ## Consequências
 ```
 
-## Tarefa local (docs/tasks/NNN-nome.md)
+## Tarefa (issue ou docs/tasks/NNN-nome.md)
+Na issue, a linha `#` vira o título, sem o número.
 ```markdown
-# NNN. <objetivo>
+# NNN. <título curto>
+## Objetivo
+<o que passa a existir ou muda, e para quem>
 ## Fora do escopo
 ## Critérios de aceite
 - [ ] <observável>
