@@ -35,6 +35,9 @@ class Plugin(Caso):
     def manifesto(self, versao="1.0.0"):
         self.poe(MANIFESTO, json.dumps({"name": "p", "version": versao}))
 
+    def registro(self, texto):
+        self.poe("CHANGELOG.md", texto)
+
     def mercado(self, **troca):
         dados = {"name": "m", "owner": {"name": "dono"}, "plugins": [{"name": "p", "source": "./"}]}
         self.poe(MERCADO, json.dumps(dados | troca))
@@ -142,6 +145,18 @@ class Conteudo(Plugin):
         self.aprova()
 
 
+class Nota(Plugin):
+    def test_imprime_so_a_secao_da_versao_atual(self):
+        self.registro("# Mudanças\n\n## 1.0.1\n- depois\n\n## 1.0.0 · 2026-01-01\n- primeiro\n\n### Detalhe\n- x\n"
+                      "\n## 0.9.0\n- antes\n")
+        r = self.roda(self.copia, "--nota")
+        self.assertEqual((r.codigo, r.saida), (0, "- primeiro\n\n### Detalhe\n- x\n"))
+
+    def test_sem_a_secao_reprova(self):
+        self.registro("## 0.9.0\n- antes\n")
+        self.reprova("CHANGELOG.md sem a seção da versão 1.0.0", "--nota")
+
+
 class Versao(Plugin):
     def setUp(self):
         super().setUp()
@@ -164,6 +179,7 @@ class Versao(Plugin):
         self.manifesto("1.9.0")
         self.commita(self.plugin)
         self.manifesto("1.10.0")
+        self.registro("## 1.10.0\n- algo\n")
         self.aprova("--base", "HEAD")
 
     def test_toda_pasta_do_plugin_pede_versao(self):
@@ -182,7 +198,22 @@ class Versao(Plugin):
     def test_mudou_e_subiu_a_versao(self):
         self.poe("agents/a.md", componente(descricao="outra"))
         self.manifesto("1.0.1")
+        self.registro("# Mudanças\n\n## 1.0.1 · 2026-01-02\n- algo\n")
         self.aprova("--base", "main")
+
+    def test_versao_nova_sem_secao_no_registro(self):
+        self.manifesto("1.0.1")
+        casos = {
+            "sem arquivo": None,
+            "só a versão anterior": "## 1.0.0\n- algo\n",
+            "número que só começa igual": "## 1.0.10\n- algo\n",
+            "seção vazia": "## 1.0.1\n\n## 1.0.0\n- algo\n",
+        }
+        for caso, texto in casos.items():
+            with self.subTest(caso):
+                if texto is not None:
+                    self.registro(texto)
+                self.reprova("CHANGELOG.md: falta a seção da versão 1.0.1", "--base", "main")
 
     def test_so_documentacao_nao_pede_versao(self):
         self.poe("docs/guia.md", "texto\n")
