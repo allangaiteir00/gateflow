@@ -426,6 +426,11 @@ class OrigemDoGasto(Avaliacao):
         self.assertEqual((conversa["contexto_inicial"], conversa["contexto_maximo"]), (71_000, 200_000))
         self.assertEqual(conversa["compactacoes"], [{"automatica": True, "antes": 190_000, "depois": 30_000}])
 
+    def test_contexto_do_subagente_nao_entra_no_da_conversa(self):
+        self.conversa("aaaa1111", pedido("m1", 1, escrito=5_000, saida=1),
+                      subagente=[pedido("s1", 2, entrada=900_000, saida=1)])
+        self.assertEqual(self.avalia_loja()["por_conversa"]["aaaa1111"]["contexto_maximo"], 5_000)
+
     def test_contexto_inicial_vale_mesmo_fora_do_recorte(self):
         self.conversa("bbbb2222", pedido("n1", 30, branch="develop", escrito=9_000),
                       pedido("n2", 31, branch="feat/outra", saida=1), pedido("n3", 32, escrito=15_000, saida=1))
@@ -520,6 +525,9 @@ class BranchDoWorktree(Avaliacao):
 
     def test_fora_do_worktree_dela_e_outra_entrega(self):
         self.assertEqual(self.planejou("claude/ideia-1", cwd=LOJA), 2)
+
+    def test_branch_de_entrega_dentro_do_worktree_continua_outra_entrega(self):
+        self.assertEqual(self.planejou("feat/outra"), 2)
 
     def test_conversa_com_outra_entrega_nao_leva_a_provisoria(self):
         outra = pedido("p3", 3, branch="feat/outra", saida=4)

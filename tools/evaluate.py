@@ -393,7 +393,7 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
                         v[3] * p[4] / 1e6)
         elif sum(v):
             semprec.add(str(m.get("model")))
-        tipos.update(dict(zip(CAMPOS, parcelas)))
+        tipos.update(dict(zip(CAMPOS, parcelas, strict=True)))
         for alvo in (s, estados[estado], custos[agente]):
             alvo.update(dict(zip(CAMPOS, v)))
             alvo["usd"] += sum(parcelas)
@@ -587,7 +587,7 @@ if a.salva:
         "maior_contexto": maior_contexto,
         "corrido_min": round(corrido / 60, 1),
         "por_agente": {nome: {"execucoes": s["execucoes"], **consumo(s)} for nome, s in por_agente.items()},
-        "usd_por_tipo": {n: round(usd_tipo[c], 6) for n, c in zip(NOMES, CAMPOS)},
+        "usd_por_tipo": {n: round(usd_tipo[c], 6) for n, c in zip(NOMES, CAMPOS, strict=True)},
         "por_conversa": {c["id"]: {
             "contexto_inicial": c["inicial"], "contexto_maximo": c["s"]["contexto"],
             "compactacoes": c["compactacoes"], "corrido_min": round(duracao(c["inicio"], c["fim"]) / 60, 1),
