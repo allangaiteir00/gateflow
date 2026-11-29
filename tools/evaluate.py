@@ -1,18 +1,24 @@
 """Tokens, custo estimado e tempo das conversas de uma entrega. Lê ~/.claude/projects.
 
-  python evaluate.py [--branch NOME | --dia AAAA-MM-DD [--projeto TRECHO] | --sessao ID] [--salva]
+  python evaluate.py [--branch NOME | --dia AAAA-MM-DD | --sessao ID] [--projeto TRECHO] [--salva]
 
 Exclusões opcionais em ~/.gateflow/exclusoes.json:
   {"sessoes": ["<id da conversa>"], "intervalos": [{"inicio": "<ISO>", "fim": "<ISO>"}]}
 Com --branch, só entram os eventos dessa branch; os da base (main, master, develop) entram apenas em
 conversa que não passou por outra branch de entrega. O estado de cada evento, inclusive dos
 subagentes, é o do título vigente no horário dele. Conversa copiada em duas pastas conta uma vez.
+--branch só conta o projeto da pasta atual, ou o de --projeto (pasta ou trecho do caminho).
+A versão do plugin é a do caminho do texto que ele carregou na conversa; sem esse caminho, "desconhecida".
+--salva grava o texto em ~/.gateflow/evaluations.md e uma linha JSON em ~/.gateflow/evaluations.jsonl;
+reavaliar o mesmo recorte do mesmo projeto substitui a linha.
 """
 
 import argparse
 import bisect
 import collections
+import functools
 import json
+import os
 import re
 import subprocess
 import sys
@@ -20,12 +26,19 @@ from datetime import datetime
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
 # US$ por milhão de tokens: entrada, saída, cache 5 min, cache 1 h, cache lido. Atualize quando mudar.
-PRECO = {"opus": (4, 20, 5, 8, 0.2), "sonnet": (2, 10, 2.5, 4, 0.1),
+PRECO = {"opus": (4, 20, 5, 8, 0.2), "sonnet": (2, 10, 2.5, 4, 0.1), "haiku-4-5": (1, 5, 1.25, 2, 0.1),
          "haiku": (0.1, 0.5, 0.125, 0.2, 0.01), "fable": (8, 40, 10, 16, 0.2)}
+# pedido com prompt (entrada + cache escrito + cache lido) acima do limite paga inteiro a outra faixa
+FAIXA = {"haiku": (100_000, (0.5, 2.5, 0.625, 1, 0.05))}
 EMOJIS = "⚪🔵🟣🟡🟠🟢✅🔴"
 CAMPOS = ("entrada", "saída", "cache escrito", "cache lido")
-BASES = {"main", "master", "develop", "HEAD", None, ""}
+SEM_BRANCH = {"HEAD", None, ""}
+BASES = {"main", "master", "develop"} | SEM_BRANCH
+# texto que o próprio plugin carrega na conversa: o caminho da instalação traz a versão
+CARREGADO = re.compile(r"(?:^Base directory for this skill: |Pasta do plugin: `)[^`\n]*?"
+                       r"plugins[\\/]cache[\\/][^\\/`\n]+[\\/]gateflow[\\/](\d+\.\d+\.\d+)")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--branch")
@@ -38,7 +51,7 @@ if not (a.branch or a.dia or a.sessao):
     a.branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
     if a.branch in ("", "main", "master", "develop"):
         sys.exit("na branch base: informe --branch, --dia ou --sessao")
-if a.dia and not a.projeto:
+if a.dia and not (a.projeto or a.branch):
     a.projeto = Path.cwd().name
 
 
@@ -53,6 +66,7 @@ ARQ_EXCLUSOES = Path.home() / ".gateflow/exclusoes.json"
 exclusoes = json.loads(ARQ_EXCLUSOES.read_text(encoding="utf-8")) if ARQ_EXCLUSOES.is_file() else {}
 SESSOES_FORA = {str(s)[:8] for s in exclusoes.get("sessoes", [])}
 INTERVALOS_FORA = [(hora(i["inicio"]), hora(i["fim"])) for i in exclusoes.get("intervalos", [])]
+TRANSCRICOES = Path.home() / ".claude/projects"
 
 
 def le(p):
@@ -67,12 +81,97 @@ def fora(t):
     return any(i <= t <= f for i, f in INTERVALOS_FORA if i and f)
 
 
+def limpa(cwd):
+    """Pasta do evento com barras normais e sem o worktree criado pelo app."""
+    return re.sub(r"/\.claude/worktrees/.*$", "", str(cwd or "").replace("\\", "/")).rstrip("/")
+
+
+def pasta(cwd):
+    """Forma comparável: no Windows a caixa não distingue pastas."""
+    c = limpa(cwd)
+    return c.casefold() if re.match(r"[A-Za-z]:", c) else c
+
+
+def dentro(c, raiz):
+    return c == raiz or c.startswith(raiz + "/")
+
+
+def topos(cwds):
+    """As pastas da lista que não estão dentro de outra dela."""
+    unicas = {pasta(c): limpa(c) for c in cwds if c}
+    return [v for k, v in sorted(unicas.items()) if not any(k != o and dentro(k, o) for o in unicas)]
+
+
+def git(onde, *args):
+    r = subprocess.run(["git", "-C", str(onde), *args], capture_output=True, text=True, encoding="utf-8",
+                       errors="replace")
+    return r.stdout.splitlines() if r.returncode == 0 else []
+
+
+def raizes_git(onde):
+    """Pasta principal e worktrees do repositório; vazio fora de um repositório."""
+    lista = [x[9:] for x in git(onde, "worktree", "list", "--porcelain") if x.startswith("worktree ")]
+    # em submódulo o git lista a pasta interna do .git no lugar da pasta do código
+    lista = [x for x in lista if "/.git/" not in x]
+    return lista + [x for x in git(onde, "rev-parse", "--show-toplevel") if x not in lista]
+
+
+def pastas_do_projeto():
+    """Pastas em que a branch é contada; a primeira identifica o projeto no registro."""
+    if not a.projeto or Path(a.projeto).is_dir():
+        onde = Path(a.projeto or ".").resolve()
+        return raizes_git(onde) or [str(onde)]
+    trecho = a.projeto.replace("\\", "/").casefold()
+    achadas = topos(e.get("cwd") for f in TRANSCRICOES.glob("*/*.jsonl") for e in le(f)
+                    if e.get("gitBranch") == a.branch and trecho in limpa(e.get("cwd")).casefold())
+    if not achadas:
+        sys.exit(f"--projeto {a.projeto}: nenhuma pasta com a branch {a.branch}")
+    if len(achadas) > 1:
+        sys.exit(f"--projeto {a.projeto}: mais de um projeto, informe o caminho: {', '.join(achadas)}")
+    return raizes_git(achadas[0]) or achadas
+
+
+PROJETO = pastas_do_projeto() if a.branch else []
+RAIZES = [pasta(p) for p in PROJETO]
+
+
+def no_projeto(e):
+    return any(dentro(pasta(e.get("cwd")), r) for r in RAIZES)
+
+
+@functools.lru_cache(maxsize=None)
+def sem_repositorio(cwd):
+    """Pasta que existe e não é de git: a branch gravada nela é sobra da pasta anterior."""
+    return os.path.isdir(cwd) and not git(cwd, "rev-parse", "--git-dir")
+
+
+def do_projeto(e):
+    """Com --branch, fica de fora o evento de outro repositório; pasta sem git acompanha a conversa."""
+    return (not a.branch or e.get("gitBranch") in SEM_BRANCH or no_projeto(e)
+            or sem_repositorio(str(e.get("cwd") or "")))
+
+
+def versao_carregada(e):
+    """Versão do plugin no texto carregado por ele; citação em saída ou em mensagem não conta."""
+    if e.get("type") != "user" or not e.get("isMeta") or e.get("origin"):
+        return None
+    c = (e.get("message") or {}).get("content")
+    textos = [c] if isinstance(c, str) else [x.get("text", "") for x in c or [] if isinstance(x, dict)]
+    return next((r[1] for t in textos if (r := CARREGADO.search(t))), None)
+
+
+def vigente(marcos, t, antes):
+    """Valor do último marco até o horário t."""
+    i = bisect.bisect_right([m for m, _ in marcos], t) - 1
+    return marcos[i][1] if i >= 0 else antes
+
+
 # conversas do recorte, agrupadas pelo id (uma conversa pode ter cópia em mais de uma pasta)
 grupos, ignoradas = collections.defaultdict(list), set()
-for f in (Path.home() / ".claude/projects").glob("*/*.jsonl"):
+for f in TRANSCRICOES.glob("*/*.jsonl"):
     if a.sessao and not f.stem.startswith(a.sessao):
         continue
-    if a.dia and a.projeto.lower() not in f.parent.name.lower():
+    if a.dia and not a.branch and a.projeto.lower() not in f.parent.name.lower():
         continue
     if a.branch and f'"gitBranch":"{a.branch}"' not in f.read_text(encoding="utf-8", errors="ignore"):
         continue
@@ -82,6 +181,7 @@ for f in (Path.home() / ".claude/projects").glob("*/*.jsonl"):
     grupos[f.stem].append(f)
 
 linhas, estados, semprec, recortadas = [], collections.defaultdict(collections.Counter), set(), 0
+contadas, registrado, alheias = [], collections.defaultdict(set), set()
 for sessao, arquivos in grupos.items():
     principal, subagentes = [], {}
     for f in arquivos:
@@ -92,8 +192,14 @@ for sessao, arquivos in grupos.items():
     for e in principal:
         unicos.setdefault(e.get("uuid") or id(e), e)
     principal = sorted(unicos.values(), key=lambda e: e["timestamp"])
-    branches = {e.get("gitBranch") for e in principal}
-    outra_entrega = bool(a.branch) and any(b not in BASES and b != a.branch for b in branches)
+    eventos = [(False, e) for e in principal] + [(True, e) for x in subagentes.values() for e in le(x)]
+    if a.branch:
+        da_branch = [e for _, e in eventos if e.get("gitBranch") == a.branch]
+        alheias |= {e.get("cwd") for e in da_branch if not do_projeto(e)}
+        if not any(no_projeto(e) for e in da_branch):
+            continue
+    outra_entrega = bool(a.branch) and any(e.get("gitBranch") not in BASES | {a.branch}
+                                           for e in principal if no_projeto(e))
 
     def vale(e):
         t = hora(e.get("timestamp"))
@@ -101,7 +207,7 @@ for sessao, arquivos in grupos.items():
             return False
         if a.branch:
             b = e.get("gitBranch")
-            return b == a.branch or (b in BASES and not outra_entrega)
+            return do_projeto(e) and (b == a.branch or (b in BASES and not outra_entrega))
         return True
 
     # linha do tempo dos estados, pelas trocas de título da própria conversa
@@ -114,21 +220,18 @@ for sessao, arquivos in grupos.items():
                 r = re.match(rf"\s*([{EMOJIS}] [^·]+?)\s*·", str((x.get("input") or {}).get("title")))
                 if r:
                     marcos.append((hora(e["timestamp"]), r[1]))
-    instantes = [t for t, _ in marcos]
-
-    def estado_em(t):
-        i = bisect.bisect_right(instantes, t) - 1
-        return marcos[i][1] if i >= 0 else "sem estado"
+    cargas = [(hora(e["timestamp"]), v) for e in principal if (v := versao_carregada(e))]
+    primeira = cargas[0][1] if cargas else "desconhecida"
 
     s, agentes, vistos, anterior = collections.Counter(), collections.Counter(), set(), None
-    eventos = [(False, e) for e in principal] + [(True, e) for x in subagentes.values() for e in le(x)]
+    desta = collections.defaultdict(set)
     for sec, ev in eventos:
         if not vale(ev):
             if not sec:
                 recortadas += 1
             continue
         t = hora(ev["timestamp"])
-        estado = estado_em(t)
+        estado = vigente(marcos, t, "sem estado")
         if not sec:
             if anterior and (t - anterior).total_seconds() < 300:
                 s["ativo"] += (t - anterior).total_seconds()
@@ -149,7 +252,18 @@ for sessao, arquivos in grupos.items():
         h1 = (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens", 0)
         escrito = u.get("cache_creation_input_tokens") or 0
         v = (u.get("input_tokens") or 0, u.get("output_tokens") or 0, escrito, u.get("cache_read_input_tokens") or 0)
-        p = next((v_ for k, v_ in PRECO.items() if k in str(m.get("model"))), None)
+        familia = next((k for k in PRECO if k in str(m.get("model"))), None)
+        p = PRECO.get(familia)
+        if familia in FAIXA and v[0] + v[2] + v[3] > FAIXA[familia][0]:
+            p = FAIXA[familia][1]
+        if sum(v):
+            desta["versoes"].add(vigente(cargas, t, primeira))
+            desta["modelos"].add(str(m.get("model")))
+            if ev.get("gitBranch") in SEM_BRANCH:
+                desta["sem_git"].add(ev.get("cwd"))
+            else:
+                desta["pastas"].add(ev.get("cwd"))
+                desta["branches"].add(ev.get("gitBranch"))
         custo = 0.0
         if p:
             custo = (v[0] * p[0] + v[1] * p[1] + (escrito - h1) * p[2] + h1 * p[3] + v[3] * p[4]) / 1e6
@@ -162,9 +276,14 @@ for sessao, arquivos in grupos.items():
             s["contexto"] = max(s["contexto"], v[0] + v[2] + v[3])
     if s["ativo"] or s["saída"]:
         linhas.append((titulo[:60], s, agentes))
+        contadas.append(sessao)
+        for nome, valores in desta.items():
+            registrado[nome] |= valores
 
+aviso = (f"A branch também aparece fora do projeto, sem contar: {', '.join(topos(alheias))} (--projeto <pasta>)."
+         if alheias else "")
 if not linhas:
-    sys.exit("nenhuma conversa encontrada")
+    sys.exit("nenhuma conversa encontrada" + (f" no projeto {PROJETO[0]}. {aviso}".rstrip() if a.branch else ""))
 
 
 def fmt(n):
@@ -179,30 +298,81 @@ total = collections.Counter()
 for _, s, _ in linhas:
     total.update({k: v for k, v in s.items() if k != "contexto"})
 alvo = a.branch or a.dia or a.sessao
+projetos = PROJETO[:1] or topos(registrado["pastas"] or registrado["sem_git"])
+versoes, modelos = sorted(registrado["versoes"]), sorted(registrado["modelos"])
 cab = "| " + " | ".join(("", *CAMPOS, "US$", "min")) + " |\n" + "|---" * 7 + "|"
-saida = [f"## Avaliação: {alvo} ({datetime.now():%Y-%m-%d %H:%M})", "", cab, linha("**Total**", total), "",
+saida = [f"## Avaliação: {alvo} ({datetime.now():%Y-%m-%d %H:%M})", "",
+         f"Projeto: {', '.join(projetos) or '-'} | versão do plugin: {', '.join(versoes) or '-'} | "
+         f"modelos: {', '.join(modelos) or '-'}", "", cab, linha("**Total**", total), "",
          "### Por conversa", cab]
 for titulo, s, ag in sorted(linhas, key=lambda x: -x[1]["usd"]):
     saida.append(linha(titulo.replace("|", "/"), s))
 saida += ["", "### Por estado do título", cab]
 saida += [linha(e, s) for e, s in sorted(estados.items(), key=lambda x: -x[1]["usd"])]
 agentes = sum((ag for _, _, ag in linhas), collections.Counter())
-saida += ["", f"Conversas: {len(linhas)} | maior contexto: {fmt(max(s['contexto'] for _, s, _ in linhas))} | "
+maior_contexto = max(s["contexto"] for _, s, _ in linhas)
+saida += ["", f"Conversas: {len(linhas)} | maior contexto: {fmt(maior_contexto)} | "
           f"agentes: {dict(agentes) or 'nenhum'} | comandos barrados por hook: {total['barrados']}",
           "Custo estimado por tabela de API; revisão do CI e sessões na nuvem ficam de fora."]
 if ignoradas or INTERVALOS_FORA:
     saida.append(f"Exclusões de {ARQ_EXCLUSOES.name}: {len(ignoradas)} conversa(s) e {len(INTERVALOS_FORA)} intervalo(s).")
 if a.branch and recortadas:
     saida.append(f"Eventos de outras branches ou fora do recorte não contados: {recortadas}.")
+if aviso:
+    saida.append(aviso)
 if "sem estado" in estados:
     saida.append("Há tempo sem estado: a conversa não trocou o título nesse trecho.")
 if semprec:
     saida.append(f"Sem preço na tabela (custo não somado): {', '.join(sorted(semprec))}")
 texto = "\n".join(saida)
 print(texto)
+
+
+def medidas(s):
+    nomes = ("entrada", "saida", "cache_escrito", "cache_lido")
+    return {**{n: s[c] for n, c in zip(nomes, CAMPOS)}, "usd": round(s["usd"], 6),
+            "ativo_min": round(s["ativo"] / 60, 1)}
+
+
+def grava_registro(destino, registro):
+    """Uma linha por recorte: a mesma chave substitui a anterior; linha ilegível é mantida."""
+    def chave(x):
+        try:
+            return json.loads(x).get("chave")
+        except (ValueError, AttributeError):
+            return None
+
+    antigas = destino.read_text(encoding="utf-8").split("\n") if destino.is_file() else []
+    novas = [x for x in antigas if x.strip() and chave(x) != registro["chave"]]
+    novas.append(json.dumps(registro, ensure_ascii=False))
+    temporario = destino.with_name(f"{destino.name}.{os.getpid()}.tmp")
+    temporario.write_text("\n".join(novas) + "\n", encoding="utf-8")
+    os.replace(temporario, destino)
+
+
 if a.salva:
     destino = Path.home() / ".gateflow/evaluations.md"
     destino.parent.mkdir(parents=True, exist_ok=True)
     with destino.open("a", encoding="utf-8") as fh:
         fh.write(texto + "\n\n")
-    print(f"\nsalvo em {destino}")
+    filtro = RAIZES[0] if a.branch else a.projeto.casefold() if a.dia else ""
+    sessoes = ",".join(sorted(contadas)) if a.sessao else ""
+    historico = destino.with_suffix(".jsonl")
+    grava_registro(historico, {
+        "formato": 1,
+        "chave": "|".join((a.branch or "", a.dia or "", sessoes, filtro)),
+        "tipo": "branch" if a.branch else "dia" if a.dia else "sessao",
+        "alvo": alvo,
+        "projetos": projetos,
+        "branches": [a.branch] if a.branch else sorted(registrado["branches"]),
+        "versoes_plugin": versoes,
+        "modelos": modelos,
+        "avaliado_em": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "total": medidas(total),
+        "por_estado": {e: medidas(s) for e, s in estados.items()},
+        "conversas": sorted(contadas),
+        "maior_contexto": maior_contexto,
+        "agentes": dict(agentes),
+        "barrados": total["barrados"],
+    })
+    print(f"\nsalvo em {destino} e {historico}")
