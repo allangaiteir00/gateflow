@@ -25,10 +25,18 @@ jobs:
       - name: Plugin (sintaxe, manifestos, caminhos e versão)
         # a versão só é cobrada na liberação: PR para a main
         run: python tools/verifica.py ${{ github.base_ref == 'main' && '--base origin/main' || '' }}
+      - name: Lint de Python
+        run: |
+          pip install ruff==0.17.6
+          ruff check .
+      - name: Lint de JavaScript
+        run: npx --yes @biomejs/biome@2.6.9 lint --error-on-warnings
       - name: Sintaxe de JavaScript
         run: |
           node --check tools/ux-check/check.js
           node --check tools/ux-check/teste-check.mjs
+      - name: Testes das ferramentas Python
+        run: python -m unittest discover -s tools/tests
       - name: Teste do ux-check
         working-directory: tools/ux-check
         run: |
