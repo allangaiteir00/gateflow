@@ -86,7 +86,7 @@ Bom:
 Evite: "ajuste o que for preciso", sem dizer o quê nem quando parar.
 Verificado por: revisão.
 
-## Agente declara ferramentas, modelo e formato da resposta
+## Agente declara ferramentas e formato da resposta; modelo, só no mecânico
 Por quê: cada chamada começa do zero e a resposta é tudo o que volta.
 Bom (`agents/issue-auditor.md`), com `## Formato da resposta` no fim:
 ```yaml

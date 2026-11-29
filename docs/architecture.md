@@ -10,7 +10,7 @@ Quase tudo é instrução em Markdown, que o modelo lê e segue. Só `tools/` é
 | comando `start` | `commands/start.md` | o dev: é a entrada do fluxo |
 | skills do dev: `assess-project`, `setup-project`, `evaluate` | `skills/<nome>/SKILL.md` | o dev |
 | skills internas: `implement-issue`, `evidence`, `review-pr` | `skills/<nome>/SKILL.md` | o fluxo (`user-invocable: false`) |
-| `implementation-workflow` | `skills/implementation-workflow/` | ninguém invoca: é lida pelas internas |
+| `implementation-workflow` | `skills/implementation-workflow/` | ninguém invoca: o comando e as skills internas mandam lê-la |
 | agentes | `agents/` | o fluxo, quando o caso aparece |
 | referências comuns | `references/` | comando e skills, que mandam ler |
 | ferramentas | `tools/` | o fluxo manda rodar; `verifica.py` é do CI e de quem desenvolve o plugin |
@@ -20,12 +20,12 @@ Quase tudo é instrução em Markdown, que o modelo lê e segue. Só `tools/` é
 | `issue-auditor` | antes do plano, se a issue citar dependências ou mais de 6 arquivos de referência | `sonnet` |
 | `ux-designer` | superfície nova (tela, documento, e-mail), antes do front | o da sessão |
 | `ui-tester` | front alterado, antes da evidência | `sonnet` |
-| `multi-angle-reviewer` | revisão do diff sem revisão por IA no CI, ou com a PR ainda sem poder abrir | o da sessão |
+| `multi-angle-reviewer` | revisão local do diff | o da sessão |
 
 ## O caminho de uma tarefa
 ```mermaid
 flowchart TD
-    S["/gateflow:start"] --> P["preflight.py<br/>rules.md, modes.md<br/>checks.py task"]
+    S["/gateflow:start"] --> P["rules.md, preflight.py<br/>modes.md, checks.py task"]
     P --> I["implement-issue<br/>lê implementation-workflow"]
     I --> A["auditoria e plano<br/>issue-auditor"]
     A -->|implemento?| C["branch e código<br/>ux-designer antes do front"]
@@ -39,7 +39,7 @@ flowchart TD
 
 - **Duas paradas:** "implemento?" depois do plano e "pode abrir" depois da evidência. O merge nunca é do fluxo.
 - **Modo Local (MVP):** a tarefa é um arquivo, não há PR e a entrega é um commit ([modos](../references/modes.md)).
-- **Revisão local:** só quando o projeto não tem revisão por IA no CI ou a PR ainda não pode ser aberta.
+- **Revisão local:** quando o projeto não tem revisão por IA no CI, quando a PR ainda não pode ser aberta ou a pedido do dev.
 - **Sob demanda:** dentro de `implementation-workflow`, `references/front.md` entra se a issue tocar front, `references/django.md` se houver `manage.py`, `references/gate-detalhado.md` quando o sintoma aparecer e `ux-qa-flow.md` quando se quiser o diagrama.
 - **Fora do caminho:** `assess-project` só lê e encaminha para `setup-project`, que cria o que o dev aprovar a partir de `references/doc-templates.md`. Os dois rodam `preflight.py`. `evaluate` roda `evaluate.py` e, a pedido, audita o processo.
 
@@ -53,6 +53,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | Corpo da PR com `Closes #<n>` e link do `RESUMO.md` num commit | `evidencia_pr.py` gera a seção `## Evidência`; o link exige pasta commitada e enviada | `checks.py pr --body-file` confere os dois |
 | Número de migration ou ADR (`migrations/`, `decisions/`, `adr/`) | a tarefa | `checks.py pr` bloqueia número já usado por PR aberta |
 | Base do projeto: `develop` quando existir | `rules.md` | `checks.py pr` escolhe `develop`, `main` ou `master`, nessa ordem |
+| Formato do JSON de fluxo e as `action` de `tools/ux-check/check.js` | o cabeçalho do `check.js` | `ui-tester` e `references/front.md` mandam rodar `check.js --flow` |
 | Nome e pasta de cada guia do projeto em uso | `setup-project`, ou o dev | `preflight.py` (`GUIAS`) só dá "ok" ao que casa com os padrões; `start` e `assess-project` partem disso |
 | Caminhos com `${CLAUDE_PLUGIN_ROOT}`, `<plugin>` ou `<RAIZ>` | todo Markdown | `verifica.py` falha se o arquivo citado não existir |
 
@@ -88,7 +89,7 @@ Pontos em aberto no texto atual:
 - `rules.md` diz valer para toda skill e agente, mas só `start`, `implement-issue`, `implementation-workflow`, `evidence` e `review-pr` mandam lê-lo.
 - O §1 do `implementation-workflow` manda parar quando uma convenção conflita com um trecho da issue, o §4 manda seguir o guia, e o `implement-issue` limita a pergunta ao caso sem leitura óbvia.
 
-Onde há diagrama e regra, vale a regra: `references/session-states.md` remete a `start.md`, e `ux-qa-flow.md` a `references/front.md`.
+Onde há diagrama e regra, vale a regra: `references/session-states.md` remete a `commands/start.md`; em `skills/implementation-workflow/`, `ux-qa-flow.md` remete a `references/front.md`.
 
 ## Limites
 As paradas e as ferramentas são passos que o fluxo manda seguir, não hooks: nada é barrado automaticamente. O CI deste repositório roda `verifica.py`, a sintaxe do JavaScript e o teste do `ux-check`.
