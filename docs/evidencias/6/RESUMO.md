@@ -1,7 +1,7 @@
 # Issue #6: testes e lint das ferramentas do plugin
 
-- Branch: `chore/testes-e-lint`, atualizada sobre a `develop` em `9ccae8c`
-- Commits: `2c361c3` testes e preflight · `84d1ec5` lint e CI · `5d1ce9e` guia · `f79b591` testes da revisão · `ddd06bc` correção do `evidencia_pr.py` · `6644e64` frase do CI na arquitetura
+- Branch: `chore/testes-e-lint`, atualizada sobre a `develop` em `4969661`
+- Commits: `3626408` testes e preflight · `1180bb2` lint e CI · `012952f` guia · `0d6c855` testes da revisão · `9bd0123` correção do `evidencia_pr.py` · `8218c21` frase do CI na arquitetura
 - Estado: **aprovada pelo dono para abrir a PR** em 2026-11-29, com os dois acréscimos abaixo
 
 ## O que o dono decidiu
@@ -28,7 +28,7 @@ Passa a reconhecer teste com nome em português (`testes/`, `teste_*.py`, `teste
 
 ## Desvios
 
-- **Dois arquivos além dos combinados para a tarefa**, `tools/evidencia_pr.py` e `docs/architecture.md`, por decisão do dono (acima). A PR aberta da `allangaiteir00/gateflow#35` também edita a arquitetura, em outros trechos.
+- **Dois arquivos além dos combinados para a tarefa**, `tools/evidencia_pr.py` e `docs/architecture.md`, por decisão do dono (acima). A `allangaiteir00/gateflow#35`, que entrou na `develop` antes desta, editou outros trechos da arquitetura, sem conflito.
 - **`evaluate.py` sem teste nesta PR.** A issue lista cinco ferramentas; o teste dessa veio da tarefa de medição (`allangaiteir00/gateflow#32`), que já está na `develop`. Com esta PR, o CI passa a rodar o das cinco.
 - **Três exceções de lint em `tools/evaluate.py`** (`B007`, `B023`, `B905`), porque o arquivo não podia ser editado nesta tarefa. A versão que entrou com a #32 ainda aponta os três códigos; dá para tirar a exceção depois, corrigindo o arquivo.
 - **Lint só de erro.** Estilo ficou de fora (tamanho de linha, ordem de importação). O conjunto de regras é explícito porque o padrão do ruff 0.17.6 apontava 15 itens, vários de estilo.
@@ -40,11 +40,11 @@ Passa a reconhecer teste com nome em português (`testes/`, `teste_*.py`, `teste
 
 ## O que sustenta isso
 
-Escopo do diff: 12 arquivos, 1027 linhas a mais e 4 a menos; em código de ferramenta, os padrões do `preflight.py` e uma linha do `evidencia_pr.py`. Rodada local no estado final (`6644e64`), Windows e Python 3.14.3:
+Escopo do diff: 12 arquivos, 1027 linhas a mais e 4 a menos; em código de ferramenta, os padrões do `preflight.py` e uma linha do `evidencia_pr.py`. Rodada local no estado final (`8218c21`), Windows e Python 3.14.3:
 
 | Conferência | Resultado |
 |---|---|
-| `python -m unittest discover -s tools/tests` | 130 testes OK em 74 s (90 desta PR; os demais vieram das #32 e #33) |
+| `python -m unittest discover -s tools/tests` | 130 testes OK em 170 s (90 desta PR; os demais vieram das #32 e #33) |
 | `ruff check .` (0.17.6) | sem apontamento |
 | `biome lint --error-on-warnings` (2.6.9) | 3 arquivos, sem apontamento |
 | `python tools/verifica.py` | ok, 12 componentes |
@@ -52,7 +52,7 @@ Escopo do diff: 12 arquivos, 1027 linhas a mais e 4 a menos; em código de ferra
 | `node --check` nos dois arquivos do `ux-check` | ok |
 | `python tools/preflight.py` | 0 essenciais faltando; só `.env.example`, não essencial |
 
-**Quebrar a regra de propósito** (como a issue pede), uma por vez em cópia das ferramentas: 61 quebras aplicadas no estado final, todas pegas por algum teste. Outras 2 da lista não se aplicam mais, porque a #33 reescreveu a linha.
+**Quebrar a regra de propósito** (como a issue pede), uma por vez em cópia das ferramentas: 61 quebras aplicadas antes da última atualização da base (que não tocou em `tools/`), todas pegas por algum teste. Outras 2 da lista não se aplicam mais, porque a #33 reescreveu a linha.
 
 **Lint pega defeito:** arquivo JavaScript com erro plantado reprovou o Biome. O ruff reprovou um `zip()` sem `strict` num teste novo, corrigido.
 
