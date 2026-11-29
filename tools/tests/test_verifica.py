@@ -139,6 +139,17 @@ class Conteudo(Plugin):
         self.poe("docs/guia.md", "<plugin>/agents/a.md e <plugin>/tools/ux-check/screenshots/x.png\n")
         self.aprova()
 
+    def test_hook_com_json_invalido(self):
+        self.poe("hooks/hooks.json", "{")
+        self.reprova("hooks/hooks.json: JSON inválido")
+
+    def test_hook_cita_arquivo_do_plugin(self):
+        comando = json.dumps({"hooks": {"x": f'python "{RAIZ_DO_PLUGIN}/tools/some.py"'}})
+        self.poe("hooks/hooks.json", comando)
+        self.reprova("hooks/hooks.json: cita tools/some.py, que não existe")
+        self.poe("tools/some.py", "")
+        self.aprova()
+
     def test_nao_le_dependencia_nem_temporario(self):
         for caminho in ("tools/ux-check/node_modules/x/README.md", "temp/nota.md"):
             self.poe(caminho, "<plugin>/some.md\n")
@@ -183,8 +194,8 @@ class Versao(Plugin):
         self.aprova("--base", "HEAD")
 
     def test_toda_pasta_do_plugin_pede_versao(self):
-        for caminho in (".claude-plugin/novo.json", "agents/b.txt", "commands/b.txt", "references/b.md",
-                        "skills/s/b.txt", "tools/b.py"):
+        for caminho in (".claude-plugin/novo.json", "agents/b.txt", "commands/b.txt", "hooks/b.txt",
+                        "references/b.md", "skills/s/b.txt", "tools/b.py"):
             with self.subTest(caminho):
                 self.poe(caminho, "")
                 self.commita(self.plugin)

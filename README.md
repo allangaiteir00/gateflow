@@ -43,6 +43,9 @@ O gate usa os comandos do projeto (`CLAUDE.md`, README, CI). Em projeto Django, 
 ## Modos
 GitHub (padrão) e Local para MVP. Ver `references/modes.md`.
 
+## Retomada
+O plano e as decisões de cada tarefa ficam em `temp/plano-<issue>.md`, fora do git. Um hook do plugin (`tools/retomada.py`) mostra ao Claude a tarefa em andamento quando a sessão começa, é retomada ou limpa e depois que o contexto é resumido; mostra a tarefa da branch atual ou, sem ela, até três mexidas nos últimos 30 dias; sem nenhuma, não mostra nada. Numa sessão nova, peça para continuar a tarefa ou rode `/gateflow:start <issue>`.
+
 ## Validações
 - `tools/preflight.py`: guias que faltam e componentes parecidos no repositório ou na máquina.
 - `tools/checks.py task|pr`: dono da issue, PR já existente, evidência, `Closes #N`, seção de evidência com link absoluto, base e número repetido.
@@ -51,7 +54,7 @@ GitHub (padrão) e Local para MVP. Ver `references/modes.md`.
 São passos que o fluxo manda rodar, não um hook: nada é barrado automaticamente.
 
 ## Preparar a máquina (não vai no plugin)
-Python 3.11+, `gh` autenticado, Node para telas (`npm install` em `tools/ux-check`, usuário de teste no `env` do `.claude/settings.local.json`).
+Python 3.11+ no comando `python`, que o hook também usa, `gh` autenticado, Node para telas (`npm install` em `tools/ux-check`, usuário de teste no `env` do `.claude/settings.local.json`).
 
 A cada versão instalada, o `npm install` do `ux-check` precisa ser refeito na pasta nova.
 
@@ -76,5 +79,6 @@ Todos os direitos reservados: [LICENSE](LICENSE). Mudanças por versão: [CHANGE
 
 ## Limites
 - O `ux-check` entra por formulário de e-mail ou usuário e senha; outra tela se ajusta pelas variáveis `GATEFLOW_UX_CHECK_LOGIN_*`. Login em duas etapas ou por SSO não é coberto.
+- A retomada só enxerga o que está nesta máquina: apagar o worktree da tarefa apaga o plano junto. Sem o comando `python`, o Claude Code mostra um erro do hook a cada sessão, sem bloquear.
 - Se houver outro hook de PR na máquina que procure evidência em outra pasta, ele continua valendo.
 - Histórico das avaliações: `~/.gateflow/evaluations.md`. Conversas e trechos que não contam: `~/.gateflow/exclusoes.json` (formato no cabeçalho de `tools/evaluate.py`).
