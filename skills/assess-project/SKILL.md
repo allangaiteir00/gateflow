@@ -9,7 +9,7 @@ Argumento (estágio): `$ARGUMENTS`
 ## 1. Levantar
 1. Rode `python "${CLAUDE_PLUGIN_ROOT}/tools/preflight.py"` na raiz do projeto.
 2. Rode ali também `python "${CLAUDE_PLUGIN_ROOT}/tools/context.py"`: o contexto do primeiro pedido desta conversa e das últimas.
-3. Leia o que existe: README, `CLAUDE.md`/`AGENTS.md`, índice de `docs/`, skills em `.claude/skills` e `docs/skills`, CI.
+3. Leia o que existe: README, `CLAUDE.md`/`AGENTS.md`, índice de `docs/`, skills em `.claude/skills` e `docs/skills`, `.claude/settings.json`, CI.
 4. Veja no código a stack, as camadas e os comandos reais (instalar, rodar, testar, lint).
 5. Pergunte só o que o código não responde: para que serve o projeto, quem usa, estágio (MVP ou produto), quem revisa.
 
@@ -26,9 +26,10 @@ Para cada item, dê **ok**, **fraco** (existe e não ajuda ou está desatualizad
 | ADR | as escolhas difíceis de desfazer têm registro? | as principais | sim |
 | Issue e PR | há contrato de tarefa e template? | arquivo de tarefa | sim |
 | CI e hooks | o que o guia exige é verificado por máquina? | não | sim |
+| Compactação | há `autoCompactWindow` em `.claude/settings.json` e `# Compact instructions` no `CLAUDE.md`, dizendo o que o resumo mantém? | sim | sim |
 | Skills do projeto | há tarefa repetida que merece receita própria? | não | quando repetir |
 
-Confira os guias contra o código: regra que o código não segue é "fraco". Prefira regra verificável por ferramenta a texto.
+Confira os guias contra o código: regra que o código não segue é "fraco". Prefira regra verificável por ferramenta a texto. A janela do projeto perde para `.claude/settings.local.json` e para a variável `CLAUDE_CODE_AUTO_COMPACT_WINDOW`: se um deles a trocar, diga (do arquivo local, mostre só essa chave).
 
 ## 3. Relatar
 Entregue uma tabela com item, estado, evidência e o que fazer, ordenada por prioridade, e diga em uma frase se o projeto está pronto para o fluxo.

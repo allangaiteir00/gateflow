@@ -32,13 +32,12 @@ quantidade de código. Três regras valem do início ao fim:
 - **Carregue só o que a issue precisa.** Guia de convenção, referência deste diretório e doc de
   arquitetura entram quando o caso aparece — não "para ter em mãos". Issue sem front não abre
   `references/front.md`; ajuste de estilo não abre `gate-detalhado.md`.
-- **Compacte nas fronteiras naturais**, onde o contexto anterior já virou artefato durável e pode
-  ser descartado sem perda: (1) depois da auditoria, com o plano escrito no scratchpad; (2) depois
-  do gate mecânico verde, com a evidência já montada em `temp/` pela `/evidence`, antes de abrir a
-  PR; (3) depois da PR aberta, antes do ciclo de revisão, a fase mais longa: ele roda na skill
-  `/review-pr`, que carrega o diff e o achado do revisor, não o histórico da implementação. O plano
-  no scratchpad e o corpo da PR são o que sobrevive; feche cada fase registrando as decisões nesse
-  plano.
+- **A tarefa tem de sobreviver a um resumo do contexto.** Quem compacta é o Claude Code, pela
+  janela configurada (`autoCompactWindow`), ou o dev, com `/compact`: o agente não executa esse
+  comando. Ao fechar cada fase (plano, gate verde, PR aberta), registre no plano do scratchpad a
+  issue, a branch, o estado do título, a parada pendente e as decisões. O ciclo de revisão, a fase
+  mais longa, roda na skill `/review-pr`, que carrega o diff e o achado do revisor, não o histórico da
+  implementação.
 - **Subagente não herda contexto: cada chamada paga o próprio system prompt e relê tudo do zero.**
   Delegue por economia real de turnos (varredura ampla de arquivos de referência), nunca por hábito.
   Agente de trabalho mecânico — ler e citar, montar JSON, rodar ferramenta — roda em `model: sonnet`
@@ -91,8 +90,8 @@ resultado truncado, releia apenas o que vai editar e pagine o resto com `offset`
 
 Escreva um plano no scratchpad (nunca commitado) listando, por etapa: arquivos a criar/alterar, o
 contrato exato de cada um (assinatura, campos), os comandos do gate (seção 5) e o que fica de fora.
-Pega inconsistência antes de virar código, serve de checklist e é o que permite compactar o contexto
-da auditoria (seção 0).
+Pega inconsistência antes de virar código, serve de checklist e é o que sobrevive a um resumo do
+contexto (seção 0).
 
 ## 3. Uma branch por issue — e o que fazer quando uma depende da outra
 
@@ -258,7 +257,7 @@ Front tem checklist próprio em `references/front.md`.
 - [ ] Issue auditada contra o código real, com o `issue-auditor` quando ela citar dependências ou
       mais de 6 arquivos de referência; inconsistência decidida com o dev, não presumida.
 - [ ] Ambiente local em dia antes de codar e depois de cada merge/rebase da base.
-- [ ] Plano no scratchpad com os comandos do projeto; contexto compactado nas fronteiras.
+- [ ] Plano no scratchpad com os comandos do projeto, atualizado ao fechar cada fase.
 - [ ] Branch por issue; **PR sempre contra a base do projeto**.
 - [ ] Guia > snippet em caso de conflito; cada camada testada ao ser escrita.
 - [ ] Rodada de teste escopada pelo diff, nunca repetida no mesmo estado de código; cada filtro e

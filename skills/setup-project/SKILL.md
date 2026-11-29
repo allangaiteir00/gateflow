@@ -22,7 +22,8 @@ Liste os arquivos a criar, cada um com uma linha de conteúdo, conforme o estág
 | Arquivo | MVP | Produto |
 |---|---|---|
 | `README.md` | sim | sim |
-| `CLAUDE.md` | sim | sim |
+| `CLAUDE.md`, com `# Compact instructions` | sim | sim |
+| `.claude/settings.json` com `autoCompactWindow` | sim | sim |
 | `.gitignore` e `.env.example` (se houver ambiente) | sim | sim |
 | `docs/decisions/` (um ADR por escolha difícil de desfazer, a stack inclusive) | sim | sim |
 | `docs/tasks/` (modelo de tarefa local) | se não houver issue | não |
@@ -31,7 +32,9 @@ Liste os arquivos a criar, cada um com uma linha de conteúdo, conforme o estág
 | Template de PR e CI | não | sim |
 | `.claude/skills/` (tarefa que se repete no projeto) | não | quando repetir |
 
-Arquivo que já existe: proponha o acréscimo; não sobrescreva. **Pare e pergunte o que criar.**
+`autoCompactWindow` limita o contexto: perto desse tamanho o Claude Code resume a conversa sozinho. Proponha 200000 como ponto de partida. O valor do projeto vence o `/autocompact` de cada pessoa: quem quiser outro usa `.claude/settings.local.json`.
+
+Arquivo que já existe: proponha o acréscimo (em JSON, só a chave); não sobrescreva. **Pare e pergunte o que criar.**
 
 ## 4. Criar (só o aprovado)
 - Use `${CLAUDE_PLUGIN_ROOT}/references/doc-templates.md`.
