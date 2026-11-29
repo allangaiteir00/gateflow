@@ -1,6 +1,6 @@
 {
   "name": "gateflow",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Fluxo da tarefa até a entrega com paradas de aprovação, validações, modo MVP, avaliação de guias do projeto e de consumo de tokens.",
   "author": {
     "name": "Alan Gaiteiro"

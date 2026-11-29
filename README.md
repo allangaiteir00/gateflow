@@ -36,4 +36,4 @@ Python 3.11+, `gh` autenticado, Node para telas (`npm install` em `tools/ux-chec
 - `implement-issue` e `implementation-workflow` foram escritos para um projeto Django; em outro projeto servem de roteiro.
 - `evidence`, `review-pr` e os agentes partiram de uma versão de 30/10/2026.
 - Se houver outro hook de PR na máquina que procure evidência em outra pasta, ele continua valendo.
-- Histórico das avaliações: `~/.gateflow/evaluations.md`.
+- Histórico das avaliações: `~/.gateflow/evaluations.md`. Conversas e trechos que não contam: `~/.gateflow/exclusoes.json` (formato no cabeçalho de `tools/evaluate.py`).
