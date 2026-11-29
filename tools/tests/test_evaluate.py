@@ -833,6 +833,31 @@ class RendimentoDaRevisao(Avaliacao):
         dados = self.revisao([pedido("m1", 0, saida=1)], retomada, entre)[self.REVISOR]
         self.assertEqual((dados["rodadas"], dados["chamadas"]), (3, 3))
 
+    def retoma(self, ident, minuto):
+        """Recado que acorda um subagente que já tinha parado."""
+        return mensagem(ident, minuto, "revise de novo", origem="coordinator", isMeta=True)
+
+    def test_relatorio_so_em_texto_depois_de_retomada_conta(self):
+        principal = [pedido("m1", 0, saida=1), fala("m2", 8, "DECISÃO 1.1: aceito"),
+                     fala("m3", 50, "DECISÃO 1.1: descartado")]
+        retomada = [pedido("a0", 1, saida=1), devolve("a1", 5, relatorio("1", "impeditivo")),
+                    # resposta no mesmo turno, depois de entregar: não é o começo da retomada
+                    fala("a2", 6, "entregue"), self.retoma("u1", 39), pedido("a3", 40, saida=1),
+                    fala("a4", 45, relatorio("1", "sugestão"))]
+        entre = [pedido("c0", 20, saida=1), devolve("c1", 25, relatorio("2"))]
+        dados = self.revisao(principal, retomada, entre)[self.REVISOR]
+        self.assertEqual((dados["rodadas"], dados["chamadas"], *self.contagem(dados)), (3, 3, 2, 1, 1, 1, 0))
+
+    def test_no_mesmo_turno_vale_a_entrega_e_nao_o_texto(self):
+        # a ferramenta recusa e o agente repete em texto; e o harness pede a entrega depois de um texto
+        recusada = [self.retoma("u1", 2), devolve("a1", 3, relatorio("1", "sugestão")),
+                    fala("a2", 4, "Segue.\n" + relatorio("1", "sugestão"))]
+        pedida = [fala("b1", 3, "Segue.\n" + relatorio("2", "sugestão")),
+                  mensagem("u2", 4, "<system-reminder>entregue</system-reminder>", origem=None, isMeta=True),
+                  devolve("b2", 5, relatorio("2", "sugestão"))]
+        dados = self.revisao([pedido("m1", 0, saida=1)], recusada, pedida)[self.REVISOR]
+        self.assertEqual((dados["chamadas"], dados["achados"]), (2, 2))
+
     def test_rodadas_somam_as_conversas(self):
         self.grava([pedido("m1", 0, saida=1)], [devolve("a1", 1, relatorio("1"))])
         self.grava([pedido("n1", 0, saida=1)], [devolve("b1", 1, relatorio("1"))], sessao="bbbb2222")

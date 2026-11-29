@@ -309,16 +309,27 @@ def le_relatorio(texto):
 
 
 def entregas(eventos):
-    """Relatórios que um subagente entregou: pelo SubagentHandback; sem ele, nas próprias respostas."""
-    devolvidos = [(e, str((x.get("input") or {}).get("message") or "")) for e in eventos for x in blocos(e)
-                  if x.get("type") == "tool_use" and x.get("name") == "SubagentHandback"]
-    respostas = [(e, texto_de(e)) for e in eventos]
-    for candidatos in (devolvidos, respostas):
-        # o mesmo texto repetido é o mesmo relatório
-        lidos = {texto: (e, r) for e, texto in reversed(candidatos) if (r := le_relatorio(texto))}
-        if lidos:
-            return sorted(lidos.values(), key=lambda x: x[0]["timestamp"])
-    return []
+    """Relatórios que um subagente entregou, cada um com a primeira resposta do turno dele. Um recado de fora
+    (com origem) abre outro turno; no turno vale o que saiu pelo SubagentHandback e, sem ele, o texto."""
+    turnos = [[]]
+    for e in eventos:
+        if e.get("type") == "assistant":
+            turnos[-1].append(e)
+        elif e.get("origin"):
+            turnos.append([])
+    lidos = {}
+    for turno in turnos:
+        devolvidos = [(e, str((x.get("input") or {}).get("message") or "")) for e in turno for x in blocos(e)
+                      if x.get("type") == "tool_use" and x.get("name") == "SubagentHandback"]
+        respostas = [(e, texto_de(e)) for e in turno]
+        for candidatos in (devolvidos, respostas):
+            legiveis = [(e, texto, r) for e, texto in candidatos if (r := le_relatorio(texto))]
+            for e, texto, r in legiveis:
+                # o mesmo texto repetido é o mesmo relatório
+                lidos.setdefault(texto, (e, r, turno[0]))
+            if legiveis:
+                break
+    return list(lidos.values())
 
 
 def chamadas_do_revisor(execucoes, custos):
@@ -326,13 +337,20 @@ def chamadas_do_revisor(execucoes, custos):
     na última resposta."""
     chamadas = []
     for (revisor, execucao), eventos in execucoes.items():
-        inicio, usd = hora(eventos[0]["timestamp"]), custos[execucao]
-        for e, relatorio in entregas(eventos) or [(eventos[-1], {"angulo": "-", "achados": None})]:
-            fim = hora(e["timestamp"])
-            chamadas.append({"revisor": revisor, "inicio": inicio, "fim": fim, "usd": usd, "decisoes": {}, **relatorio})
-            # execução retomada: o relatório seguinte é outra chamada, que começa quando ela volta a responder;
-            # o custo fica na primeira
-            inicio, usd = next((h for x in eventos if (h := hora(x["timestamp"])) > fim), fim), 0
+        respostas = [(hora(e["timestamp"]), e) for e in eventos if e.get("type") == "assistant"]
+        if not respostas:
+            continue
+        sem_relatorio = (respostas[-1][1], {"angulo": "-", "achados": None}, respostas[0][1])
+        anterior = None
+        for e, relatorio, abertura in entregas(eventos) or [sem_relatorio]:
+            # a primeira chamada leva o custo da execução; a retomada começa quando ela volta a responder
+            inicio, usd = respostas[0][0], custos[execucao]
+            if anterior:
+                desde, usd = hora(abertura["timestamp"]), 0
+                inicio = next((h for h, _ in respostas if h > anterior and h >= desde), anterior)
+            anterior = hora(e["timestamp"])
+            chamadas.append({"revisor": revisor, "inicio": inicio, "fim": anterior, "usd": usd, "decisoes": {},
+                             **relatorio})
     return sorted(chamadas, key=lambda c: c["inicio"])
 
 
@@ -463,7 +481,7 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
         if ev.get("uuid"):
             contados.add(ev["uuid"])
         estado = vigente(marcos, t, "sem estado")
-        if sec and agente.split(":")[-1] == REVISOR and ev.get("type") == "assistant":
+        if sec and agente.split(":")[-1] == REVISOR and ev.get("type") in ("assistant", "user"):
             do_revisor[agente, execucao].append(ev)
         elif agente == "principal" and ev.get("type") == "assistant":
             falas.append((texto_de(ev), t))
