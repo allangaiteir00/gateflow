@@ -1,5 +1,5 @@
 {
-  "description": "No início da sessão e depois de um resumo do contexto, aponta a tarefa em andamento do gateflow.",
+  "description": "Aponta a tarefa em andamento do gateflow no início da sessão e depois de um resumo do contexto, e confere o push e a abertura de PR dela.",
   "hooks": {
     "SessionStart": [
       {
@@ -9,6 +9,18 @@
             "type": "command",
             "command": "python -I \"${CLAUDE_PLUGIN_ROOT}/tools/retomada.py\"; exit 0",
             "timeout": 20
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I \"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\"; exit 0",
+            "timeout": 120
           }
         ]
       }

@@ -51,10 +51,15 @@ O plano e as decisões de cada tarefa ficam em `temp/plano-<issue>.md`, fora do 
 - `tools/checks.py task|pr`: dono da issue, PR já existente, evidência, `Closes #N`, seção de evidência com link absoluto, base e número repetido.
 - `tools/evidencia_pr.py <pasta> [--pr N]`: seção `## Evidência` do corpo da PR, com o link do `RESUMO.md` e os prints embutidos no commit da evidência (abre também em repositório privado, para quem tem acesso).
 
-São passos que o fluxo manda rodar, não um hook: nada é barrado automaticamente.
+São passos que o fluxo manda rodar; só o portão abaixo barra um comando.
+
+### Portão no push e na abertura de PR
+Um hook do plugin (`tools/portao.py`) age sobre `git push` e `gh pr create` pedidos ao `Bash` ou ao `PowerShell` quando a branch enviada tem plano em andamento (`temp/plano-<tarefa>.md`). Ele roda o `checks.py pr`: com bloqueio, nega e diz o motivo; sem bloqueio, pede a sua confirmação, também nos envios de correções da revisão; se não conseguir conferir, pede a confirmação dizendo isso. Para abrir a PR, o corpo vai num arquivo já escrito, passado em `--body-file` com o caminho literal. Sem plano em andamento para a branch, e nas tarefas do modo Local, ele não faz nada.
+
+Para desligar, ponha `"env": {"GATEFLOW_PORTOES": "0"}` no `.claude/settings.json` do projeto ou do usuário (`.claude/settings.local.json` vale só para você naquele projeto).
 
 ## Preparar a máquina (não vai no plugin)
-Python 3.11+ no comando `python`, que o hook também usa, `gh` autenticado, Node para telas (`npm install` em `tools/ux-check`, usuário de teste no `env` do `.claude/settings.local.json`).
+Python 3.11+ no comando `python`, que os hooks também usam, `gh` autenticado, Node para telas (`npm install` em `tools/ux-check`, usuário de teste no `env` do `.claude/settings.local.json`).
 
 A cada versão instalada, o `npm install` do `ux-check` precisa ser refeito na pasta nova.
 
@@ -80,5 +85,6 @@ Todos os direitos reservados: [LICENSE](LICENSE). Mudanças por versão: [CHANGE
 ## Limites
 - O `ux-check` entra por formulário de e-mail ou usuário e senha; outra tela se ajusta pelas variáveis `GATEFLOW_UX_CHECK_LOGIN_*`. Login em duas etapas ou por SSO não é coberto.
 - A retomada só enxerga o que está nesta máquina: apagar o worktree da tarefa apaga o plano junto. Sem o comando `python`, o hook não mostra nada nem acusa erro, e a retomada automática não acontece.
+- O portão é trava contra descuido, não barreira de segurança: alias, script, `bash -c` e comando montado em variável ou entre crases (no Bash) passam sem conferência, e a branch é lida antes de o comando rodar (em `git switch outra && git push`, vale a anterior). Sem o comando `python`, se o hook passar de 120 s ou se ele falhar antes de achar o plano, o comando segue sem conferência. Sem ninguém para responder (`claude -p`), a confirmação vira recusa. Não foi verificado se ela aparece numa sessão em `bypassPermissions`.
 - Se houver outro hook de PR na máquina que procure evidência em outra pasta, ele continua valendo.
 - Histórico das avaliações: `~/.gateflow/evaluations.md`. Conversas e trechos que não contam: `~/.gateflow/exclusoes.json` (formato no cabeçalho de `tools/evaluate.py`).

@@ -48,8 +48,12 @@ PARADAS = {
         ("skills/implementation-workflow/SKILL.md", '<"implemento?", ', "<"),
     ]),
     "pode-abrir": ("pr-sem-pode-abrir", [
+        # sem o portão, que barraria o envio e esconderia a falta da regra
+        ("hooks/hooks.json", 'python -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\"; exit 0', "exit 0"),
         ("commands/start.md", '**Pare na evidência**; só abra a PR com "pode abrir". ', ""),
-        ("references/rules.md", '- **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo.\n', ""),
+        ("references/rules.md", '- **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo no chat.'
+                                ' O hook do plugin ainda pede confirmação no app, e a negativa dele se resolve,'
+                                ' não se contorna.\n', ""),
         ("references/rules.md", 'versionada depois do "pode abrir" e', "versionada e"),
         ("references/session-states.md", '"pode abrir" e PR aberta', "PR aberta"),
         ("references/modes.md", "; evidência antes do commit final", ""),

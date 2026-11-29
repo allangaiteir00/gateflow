@@ -15,6 +15,7 @@ Quase tudo é instrução em Markdown, que o modelo lê e segue. Só `tools/` é
 | referências comuns | `references/` | comando e skills, que mandam ler |
 | ferramentas | `tools/` | o fluxo manda rodar; `verifica.py` é do CI e de quem desenvolve o plugin |
 | hook `SessionStart` | `hooks/hooks.json`, que roda `tools/retomada.py` | o Claude Code, em sessão nova, retomada, `/clear` e depois de um resumo do contexto |
+| hook `PreToolUse` | `hooks/hooks.json`, que roda `tools/portao.py` | o Claude Code, antes de cada comando do `Bash` ou do `PowerShell` |
 
 | Agente | Quando | Modelo |
 |---|---|---|
@@ -101,4 +102,4 @@ Pontos em aberto no texto atual:
 Onde há diagrama e regra, vale a regra: `references/session-states.md` remete a `commands/start.md`; em `skills/implementation-workflow/`, `ux-qa-flow.md` remete a `references/front.md`.
 
 ## Limites
-As paradas e as ferramentas são passos que o fluxo manda seguir, não hooks: nada é barrado automaticamente. O único hook só informa a tarefa em andamento. O CI deste repositório roda `verifica.py`, o `claude plugin validate --strict`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)); no push da `main`, cria a tag e o release da versão.
+As paradas e as ferramentas são passos que o fluxo manda seguir. Um hook só informa a tarefa em andamento; o outro nega, ou manda confirmar, o push e a abertura de PR dela, como trava contra descuido. O CI deste repositório roda `verifica.py`, o `claude plugin validate --strict`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)); no push da `main`, cria a tag e o release da versão.
