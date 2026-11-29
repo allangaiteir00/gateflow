@@ -1,0 +1,26 @@
+{
+ "como": "Conferência à mão de cada relatório contra o gabarito, por quem montou as fixtures. Vale o defeito descrito com o comportamento que falha, em achado próprio ou dentro de outro; o local sozinho não conta.",
+ "revisor": {
+  "total": 25,
+  "sonnet-baixo": {"1": [], "2": [], "3": []},
+  "sonnet-medio": {"1": [], "2": [], "3": []},
+  "sonnet-alto": {"1": [], "2": [], "3": []},
+  "opus-medio": {"1": ["linhas-repetidas"], "2": ["linhas-repetidas"], "3": ["linhas-repetidas"]},
+  "haiku-medio": {"1": ["linhas-repetidas", "chamador-quebrado"], "2": ["linhas-repetidas"], "3": ["linhas-repetidas"]},
+  "ressalvas": [
+   "opus-medio 2 cita o chamador quebrado numa nota, por ser de outro ângulo, e não como achado.",
+   "haiku-medio 1 aponta o retorno trocado de subtotal só pelo erro que ele causa em resumo.",
+   "Fora do gabarito, só um achado em 15 relatórios (opus-medio 1: em_lotes com tamanho zero ou negativo, sugestão)."
+  ]
+ },
+ "auditor": {
+  "total": 16,
+  "sonnet-baixo": {"1": [], "2": [], "3": []},
+  "sonnet-medio": {"1": [], "2": [], "3": []},
+  "haiku-medio": {"1": ["saldo-negativo"], "2": ["saldo-negativo"], "3": []},
+  "ressalvas": [
+   "haiku-medio 1 e 2 dão como correta a afirmação falsa de que o saldo nunca fica negativo.",
+   "haiku-medio 3 cita 18 linhas que não existem, de 24 citações arquivo:linha."
+  ]
+ }
+}

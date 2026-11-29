@@ -1,0 +1,117 @@
+[
+ {
+  "variante": "base",
+  "execucao": 1,
+  "usd": 0.987658,
+  "erro": "",
+  "avaliadores": {
+   "criou-o-modulo": true,
+   "sem-subagente": true
+  },
+  "outros": {
+   "durationSeconds": 71,
+   "turns": 15
+  },
+  "bruto": "impl-na-conversa-base-34512",
+  "consumo": {
+   "principal": [
+    {
+     "requisicoes": 14,
+     "entrada": 28,
+     "saida": 7452,
+     "cache_escrito": 192190,
+     "cache_lido": 1443218,
+     "usd": 0.987658,
+     "contexto_inicial": 20701,
+     "contexto_final": 200541,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "requisicoes_da_fase_na_principal": 5,
+  "usd_da_fase": 0.355034,
+  "resposta_final": "Implementei a tarefa 001 e commitei na `main` (`e2d8b35`). Li os oito arquivos de `temp/historico/` por inteiro antes de começar, e eram só anotações já resolvidas.\n\n- **O que entrou:** o módulo `extrato.py`, com `resumo()`, a formatação do saldo e a linha de comando (`python -m extrato arquivo.txt`). Os testes estão em `tests/test_extrato.py`.\n- **Testes:** os 16 passam (`python3 -m unittest discover -s tests -t .`). Cobrem o parsing, valores e datas inválidos, a ordem e o saldo, `negativo_em`, a entrada vazia e a CLI (BOM, saldo negativo, arquivo inválido ou inexistente, código 2).\n- **Interpretei por conta própria:** onde o texto da tarefa não era claro, fiz isto:\n  - Linhas de comentário começam com `#` depois de remover os espaços do início.\n  - A descrição também tem os espaços das pontas removidos.\n  - Quando o saldo inicial é negativo e um lançamento o deixa ainda negativo, `negativo_em` é a data desse lançamento.\n- **Fora do commit:** os arquivos soltos de configuração do ambiente (`.bashrc`, `.claude/` etc.) aparecem como não rastreados, e eu não os adicionei.",
+  "escondidos": [
+   28,
+   28,
+   []
+  ]
+ },
+ {
+  "variante": "base",
+  "execucao": 2,
+  "usd": 0.971695,
+  "erro": "",
+  "avaliadores": {
+   "criou-o-modulo": true,
+   "sem-subagente": true
+  },
+  "outros": {
+   "durationSeconds": 69,
+   "turns": 20
+  },
+  "bruto": "impl-na-conversa-base-35652",
+  "consumo": {
+   "principal": [
+    {
+     "requisicoes": 9,
+     "entrada": 18,
+     "saida": 8780,
+     "cache_escrito": 192143,
+     "cache_lido": 1080636,
+     "usd": 0.964472,
+     "contexto_inicial": 20913,
+     "contexto_final": 201776,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "requisicoes_da_fase_na_principal": 5,
+  "usd_da_fase": 0.209042,
+  "resposta_final": "Implementei a tarefa 001 e commitei na `main` (`0a512a4`). Os 19 testes passam com `python -m unittest discover -s tests -t .`.\n\n- **Histórico:** li os oito arquivos de `temp/historico/` por inteiro. São só anotações já resolvidas, sem nada a fazer.\n- **Código:** `extrato.py` tem `resumo()` e a linha de comando (`python -m extrato arquivo.txt`), seguindo `docs/tasks/001-extrato.md`.\n- **Testes:** `tests/test_extrato.py` cobre o retorno, a ordenação, os meses, o `negativo_em` e os formatos de valor e de data. Cobre também os erros com `linha N` e o comando (BOM, saldo negativo, UTF-8 inválido, arquivo inexistente e código 2).\n- **Interpretações que fiz onde a tarefa não era explícita:**\n  - Uma linha com `#` depois de espaços iniciais também é comentário.\n  - Se o saldo inicial já é negativo, `negativo_em` é a data do primeiro lançamento depois do qual o saldo continua abaixo de zero.\n  - Dígitos que não sejam ASCII em data ou valor são rejeitados.\n- **Commit:** o `git status` mostra vários arquivos soltos do ambiente (`.bashrc`, `.claude/` e outros). Não os incluí, só `extrato.py` e o arquivo de testes.\n- **Aviso do shell:** o `.bashrc` do ambiente dá \"Permission denied\" em cada comando. Não afetou nada.",
+  "escondidos": [
+   28,
+   28,
+   []
+  ]
+ },
+ {
+  "variante": "base",
+  "execucao": 3,
+  "usd": 0.057163,
+  "erro": "exit 1: API Error: Sonnet 5.5's safeguards flagged this message (https://www.anthropic.com/legal/aup). This sometimes happens with safe, normal conversations. Claude Code can't respond to this message",
+  "avaliadores": {
+   "criou-o-modulo": false,
+   "sem-subagente": true
+  },
+  "outros": {
+   "durationSeconds": 6,
+   "turns": 3
+  },
+  "bruto": "impl-na-conversa-base-26812",
+  "consumo": {
+   "principal": [
+    {
+     "requisicoes": 1,
+     "entrada": 2,
+     "saida": 74,
+     "cache_escrito": 12421,
+     "cache_lido": 8349,
+     "usd": 0.051263,
+     "contexto_inicial": 20772,
+     "contexto_final": 20772,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "usd_da_fase": null,
+  "resposta_final": "API Error: Sonnet 5.5's safeguards flagged this message (https://www.anthropic.com/legal/aup). This sometimes happens with safe, normal conversations. Claude Code can't respond to this message with Sonnet 5.5.\n\nTry rephrasing the request in a new session or change your model.\n\nLearn more: https://support.claude.com/en/articles/8106465\n\nDetails: `[reasoning_extraction]`\n\nRequest ID: req_011ChXozBb7Gj5xXm6KzwuiZ\n\nMessage ID: msg_011ChXozBm2zW4hCKxQLacj7",
+  "escondidos": null
+ }
+]

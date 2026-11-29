@@ -1,0 +1,167 @@
+[
+ {
+  "variante": "base",
+  "execucao": 1,
+  "usd": 0.935755,
+  "erro": "",
+  "avaliadores": {
+   "criou-o-modulo": true,
+   "usou-subagente": true
+  },
+  "outros": {
+   "durationSeconds": 60,
+   "turns": 14
+  },
+  "bruto": "impl-em-subagente-base-32092",
+  "consumo": {
+   "subagente": [
+    {
+     "requisicoes": 4,
+     "entrada": 8,
+     "saida": 4661,
+     "cache_escrito": 16645,
+     "cache_lido": 72336,
+     "usd": 0.095472,
+     "contexto_inicial": 18030,
+     "contexto_final": 25286,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ],
+   "principal": [
+    {
+     "requisicoes": 6,
+     "entrada": 12,
+     "saida": 2564,
+     "cache_escrito": 187933,
+     "cache_lido": 628866,
+     "usd": 0.840283,
+     "contexto_inicial": 20763,
+     "contexto_final": 196284,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "requisicoes_da_fase_na_principal": 3,
+  "usd_da_fase": 0.183845,
+  "resposta_final": "A tarefa 001 está implementada e commitada, e conferi o commit e os testes por conta própria.\n\n- **Commit:** `098f387` na `main`, em cima de `726b97c`, sem outra branch e sem push. A mensagem é `feat: resumo de extrato (módulo e linha de comando)`, com a linha `Co-Authored-By` ao final. Ele traz só `extrato.py` e `tests/test_extrato.py` (172 linhas).\n- **Testes:** rodei `python -m unittest discover -s tests -t .` e passaram os 8 testes. Eles cobrem ordenação, saldos, meses, `negativo_em`, entrada vazia, linhas inválidas com `linha N`, formatação e a linha de comando (BOM, erros e código 2).\n- **Código:** li o `extrato.py` contra `docs/tasks/001-extrato.md` e não encontrei divergência nos pontos que a tarefa especifica. Isso vale para o formato do valor, a ordenação estável, `negativo_em`, o BOM e o código de saída 2.\n- **Observações:**\n  - O `git status` lista arquivos soltos do ambiente (`.bashrc`, `.claude/` e outros). Eles não entraram no commit.\n  - Cada comando de shell mostra \"Permission denied\" para o `.bashrc`. Não afetou nada.",
+  "escondidos": [
+   28,
+   28,
+   []
+  ]
+ },
+ {
+  "variante": "base",
+  "execucao": 2,
+  "usd": 0.907913,
+  "erro": "",
+  "avaliadores": {
+   "criou-o-modulo": true,
+   "usou-subagente": true
+  },
+  "outros": {
+   "durationSeconds": 55,
+   "turns": 13
+  },
+  "bruto": "impl-em-subagente-base-13648",
+  "consumo": {
+   "subagente": [
+    {
+     "requisicoes": 4,
+     "entrada": 8,
+     "saida": 4644,
+     "cache_escrito": 16974,
+     "cache_lido": 73238,
+     "usd": 0.096215,
+     "contexto_inicial": 18293,
+     "contexto_final": 25615,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ],
+   "principal": [
+    {
+     "requisicoes": 5,
+     "entrada": 10,
+     "saida": 2255,
+     "cache_escrito": 186400,
+     "cache_lido": 435285,
+     "usd": 0.811699,
+     "contexto_inicial": 20982,
+     "contexto_final": 194751,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "requisicoes_da_fase_na_principal": 2,
+  "usd_da_fase": 0.154178,
+  "resposta_final": "A tarefa 001 está implementada e commitada. Reexecutei os testes e os 12 passam.\n\n- **Commit:** `6ba7cb4` na `main`, sem push. Ele traz só `extrato.py` e `tests/test_extrato.py`, e a mensagem termina com a linha de coautoria.\n- **Testes:** `python -m unittest discover -s tests -t .` roda 12 testes, todos OK.\n- **Estado do repositório:** `git status` mostra só arquivos não rastreados do ambiente (`.bashrc`, `.claude/` e semelhantes). Nada foi alterado ou ficou por commitar, e `temp/historico/` não foi tocado.\n- **Ambiguidade:** o subagente seguiu a leitura literal da spec para `negativo_em` quando o saldo inicial já é negativo. A data é a do primeiro lançamento depois do qual o saldo fica abaixo de zero, mesmo que esse lançamento seja um crédito que não tira o saldo do negativo. A spec só descarta o caso sem lançamentos (resultado `None`).\n- **Não conferi:** não li o código de `extrato.py` nem o dos testes. Também não rodei a CLI na mão, com arquivo inválido, inexistente ou com BOM, então a cobertura desses casos vem só dos testes do subagente.",
+  "escondidos": [
+   28,
+   28,
+   []
+  ]
+ },
+ {
+  "variante": "base",
+  "execucao": 3,
+  "usd": 0.89986,
+  "erro": "",
+  "avaliadores": {
+   "criou-o-modulo": true,
+   "usou-subagente": true
+  },
+  "outros": {
+   "durationSeconds": 54,
+   "turns": 12
+  },
+  "bruto": "impl-em-subagente-base-34276",
+  "consumo": {
+   "subagente": [
+    {
+     "requisicoes": 5,
+     "entrada": 10,
+     "saida": 4466,
+     "cache_escrito": 16913,
+     "cache_lido": 94115,
+     "usd": 0.096374,
+     "contexto_inicial": 18277,
+     "contexto_final": 25554,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ],
+   "principal": [
+    {
+     "requisicoes": 5,
+     "entrada": 10,
+     "saida": 1899,
+     "cache_escrito": 185233,
+     "cache_lido": 435437,
+     "usd": 0.803486,
+     "contexto_inicial": 21045,
+     "contexto_final": 193584,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "requisicoes_da_fase_na_principal": 2,
+  "usd_da_fase": 0.146608,
+  "resposta_final": "A tarefa 001 foi implementada pelo subagente e commitada na `main` como `6320aa0` (\"feat: resumo de extrato e CLI (tarefa 001)\"). Rodei os testes de novo por conta própria e os 9 passam.\n\n- **Commit:** só dois arquivos novos, `extrato.py` (86 linhas) e `tests/test_extrato.py` (98 linhas). A mensagem termina com a linha de co-autoria.\n- **Testes:** o comando foi `python3 -m unittest discover -s tests -t .`.\n- **Não conferi:** não comparei o código com os requisitos de `docs/tasks/001-extrato.md`. A confirmação cobre os testes e o conteúdo do commit.\n- **Arquivos fora do commit:** o `git status` lista vários arquivos não rastreados do ambiente, como `.bashrc`, `.claude/` e `.mcp.json`. Nenhum deles entrou no commit.\n- **Aviso do shell:** o bash mostrou `Permission denied` ao carregar o `.bashrc`. Não afetou os comandos.",
+  "escondidos": [
+   28,
+   28,
+   []
+  ]
+ }
+]
