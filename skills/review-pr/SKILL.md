@@ -3,6 +3,8 @@ user-invocable: false
 name: review-pr
 description: "[Gateflow] Conduz o ciclo de revisão de uma PR já aberta — lê a revisão do CI e a humana, verifica cada achado, corrige o que é real e responde — carregando só o diff, o corpo da PR e os achados."
 argument-hint: "<número da PR (ou vazio, para a PR da branch atual)>"
+context: fork
+background: false
 ---
 
 > **Antes de começar** leia `${CLAUDE_PLUGIN_ROOT}/references/rules.md`; onde divergir deste texto, valem as regras.
@@ -18,6 +20,8 @@ O ciclo pós-PR é a fase mais longa de uma issue e a que menos precisa de conte
 diff, do corpo da PR e do achado do revisor — não dos relatórios de auditoria, das leituras de
 arquivo nem das saídas de teste que produziram o código.
 
+Por isso esta skill **roda isolada**: sem o histórico da conversa e sem perguntar direto ao dev.
+
 **Projeto sem revisão por IA no CI:** os achados vêm das pessoas e dos checks; pule o diagnóstico da
 revisão do CI (passo 1) e siga o resto do ciclo.
 
@@ -30,6 +34,8 @@ revisão do CI (passo 1) e siga o resto do ciclo.
    o gate de teste (seção 5); `references/front.md` só se o achado for de front.
 4. A issue (`gh issue view`) apenas quando o achado questionar o **contrato** (critério de aceite),
    não para achado de código.
+5. `temp/plano-<issue>.md`, quando existir (aqui ou em outro worktree): o cabeçalho e `## Decisões`.
+   Atualize-o quando o estado mudar.
 
 Não releia a implementação para "se situar" — o diff é a fonte de verdade do que foi entregue.
 
@@ -61,3 +67,10 @@ Não releia a implementação para "se situar" — o diff é a fonte de verdade 
 Quando não houver achado pendente e o CI estiver verde, **pare e reporte** — resumo do que foi
 corrigido, do que foi mantido de propósito e com que justificativa, e o estado dos checks. O merge é
 decisão do dono do repositório; o fluxo do agente termina na PR pronta, nunca no merge.
+
+O que pedir decisão ou sim do dev (issue nova, mudança do contrato, ação destrutiva, etapa que não pode
+rodar) **não é executado**: siga com o resto e deixe a pergunta no relatório.
+
+O relatório termina com o bloco **Para quem chamou**: repasse as perguntas ao dev; troque o título para o
+estado indicado, com o nome da tabela de `${CLAUDE_PLUGIN_ROOT}/commands/start.md` §3 (leia-a antes); e
+repita na conversa as linhas `DECISÃO <número>: aceito|descartado` dos achados do revisor, quando ele rodou.

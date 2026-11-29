@@ -39,13 +39,13 @@ quantidade de código. Três regras valem do início ao fim:
   **Retomada** (sessão nova ou depois de um resumo): leia o plano, confira branch, git e PR contra
   ele (divergiu, vale o repositório) e siga da fase registrada, sem refazer o plano; parada pendente
   continua pendente. Plano em outro worktree: trabalhe naquela pasta. O ciclo de revisão, a fase mais
-  longa, roda na skill `/review-pr`, que carrega o diff e o achado do revisor, não o histórico da
-  implementação.
+  longa, roda na skill `/review-pr`, isolada em subagente: carrega o diff e o achado do revisor, não o
+  histórico da implementação.
 - **Subagente não herda contexto: cada chamada paga o próprio system prompt e relê tudo do zero.**
   Delegue por economia real de turnos (varredura ampla de arquivos de referência), nunca por hábito.
-  Agente de trabalho mecânico — ler e citar, montar JSON, rodar ferramenta — roda em `model: sonnet`
-  (`issue-auditor`, `ui-tester`); julgamento sobre código usa o modelo da sessão
-  (`multi-angle-reviewer`, `ux-designer`).
+  Agente roda em `model: sonnet` quando o trabalho é mecânico — ler e citar, montar JSON, rodar
+  ferramenta (`issue-auditor`, `ui-tester`) — ou quando a medição mostrou que basta
+  (`multi-angle-reviewer`); o `ux-designer` usa o modelo da sessão.
 
 Enquanto espera qualquer chamada em background (agente ou comando), **não chame ferramenta
 nenhuma** — nem agente "de preenchimento", nem `ScheduleWakeup` para conferir se terminou. O harness

@@ -10,6 +10,11 @@ Bom: o pedido que a skill `evaluate` faz a quem corrige o processo:
 Evite: seção nova que narra o caso que motivou a regra; segredo, dado pessoal ou nome de empresa ou cliente.
 Verificado por: revisão.
 
+## Skill isolada diz o que devolve a quem chamou
+Por quê: com `context: fork` ela não vê o histórico nem pergunta ao dev; o que não vier no relatório se perde.
+Bom (`skills/review-pr/SKILL.md`): `background: false` no frontmatter e o bloco final **Para quem chamou**.
+Verificado por: revisão.
+
 ## O que a máquina pode conferir vai para `tools/`
 Por quê: instrução pode ser esquecida; script dá o mesmo resultado toda vez.
 Bom: `tools/checks.py` bloqueia a PR sem evidência, e a skill só manda rodar.
@@ -86,14 +91,14 @@ Bom:
 Evite: "ajuste o que for preciso", sem dizer o quê nem quando parar.
 Verificado por: revisão.
 
-## Agente declara ferramentas e formato da resposta; modelo, só no mecânico
+## Agente declara ferramentas e formato da resposta; modelo, só no mecânico ou com medição
 Por quê: cada chamada começa do zero e a resposta é tudo o que volta.
 Bom (`agents/issue-auditor.md`), com `## Formato da resposta` no fim:
 ```yaml
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ```
-Use `model: sonnet` em trabalho mecânico (ler e citar, rodar ferramenta). Julgamento sobre código fica sem `model`, no modelo da sessão.
+Use `model: sonnet` em trabalho mecânico (ler e citar, rodar ferramenta). Julgamento sobre código fica sem `model`, no modelo da sessão, salvo medição de custo e resultado que justifique fixá-lo ([decisão 0004](../decisions/0004-fases-isoladas-modelo-e-esforco.md)). O `effort` segue a mesma regra.
 Verificado por: revisão.
 
 ## Antes da PR
