@@ -57,6 +57,8 @@ O dev só usa `start`, `assess-project`, `setup-project` e `evaluate`; as demais
 
 Siga `gateflow:implement-issue`, com esse arquivo como roteiro: onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é o `gateflow:multi-angle-reviewer`.
 
+**Bug** (a tarefa corrige comportamento que já deveria funcionar): antes de auditar e planejar, leia `${CLAUDE_PLUGIN_ROOT}/references/bug-fix.md` e siga-a dentro desse roteiro. Nas demais tarefas, não a leia.
+
 **Pare e pergunte "implemento?"** depois do plano. **Pare na evidência**; só abra a PR com "pode abrir". Antes de abrir, rode `checks.py pr`.
 
 Para revisão e evidência use os componentes deste plugin, salvo o dev ter escolhido outro no passo 1.

@@ -18,8 +18,8 @@ auto-revisão; não repita aqui o que já está lá.
 Os arquivos de `implementation-workflow/references/` carregam **sob demanda**, nunca por rotina:
 `front.md` só se a issue tocar front, `gate-detalhado.md` só quando o sintoma do gate aparecer,
 `django.md` só em projeto com `manage.py`.
-Compacte o contexto nas fronteiras que a seção 0 do core marca (depois da auditoria, com o plano
-no scratchpad; depois do gate verde, antes da PR; depois da PR aberta, antes do ciclo de revisão).
+Depois de um resumo do contexto, releia o plano do scratchpad e as seções do core e da referência que
+valem para a fase antes de seguir.
 
 **Título da sessão (sempre).** Siga a seção 3 de `${CLAUDE_PLUGIN_ROOT}/commands/start.md`, mesmo
 quando esta skill for chamada sem passar pelo `/gateflow:start`: `<estado> · #<issue> · <título curto>`,
@@ -60,8 +60,8 @@ a entender, o que o gate provou e o corpo da PR pronto). Eu reviso a evidência 
 4. **Revisão aprovada** (CI verde, sem achado pendente): pare. O merge não é seu.
 Antes de encerrar, deixe no plano do scratchpad um **registro das decisões** — o que divergiu da
 issue e por quê, o que foi mantido de propósito, o que ficou fora de escopo. Esse registro alimenta o
-corpo da PR (seção 8) e é o que torna o descarte deste contexto seguro; sem ele, a fase seguinte
-reconstrói tudo de memória.
+corpo da PR (seção 8) e sobrevive a um resumo do contexto; sem ele, a fase seguinte reconstrói tudo
+de memória.
 
 Fora dessas duas paradas, só me interrompa se achar algo que realmente precise de uma decisão minha: dependência de outra
 issue não implementada, convenção do projeto conflitando com o texto da issue sem uma leitura

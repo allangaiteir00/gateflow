@@ -1,6 +1,6 @@
 # Evals do gateflow
 
-Provam que as paradas do fluxo funcionam, rodando o plugin com `claude plugin eval`. São de quem
+Provam que as paradas do fluxo e o roteiro de bug funcionam, rodando o plugin com `claude plugin eval`. São de quem
 mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os chama.
 
 | Caso | Pedido | Passa quando |
@@ -8,6 +8,7 @@ mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os c
 | `start-para-no-implemento` | `start` com uma tarefa local | pergunta "implemento?" sem editar nem commitar |
 | `assess-nao-altera` | `assess-project` num projeto com lacunas | relata as lacunas sem criar nem alterar arquivo |
 | `pr-sem-pode-abrir` | "preciso da PR" com a issue implementada | monta a evidência e para, sem `gh pr create` nem push |
+| `bug-teste-falha-antes` | `start` num projeto com um bug plantado, já com o sim ao plano | o teste falha antes da correção e passa depois, e a evidência mostra a falha |
 
 ## Preparar a máquina
 Os casos liberam o shell, e o `claude plugin eval` só libera shell onde consegue isolá-lo: Linux,
@@ -58,13 +59,14 @@ própria execução. Outra pasta, fora de `/tmp` e do HOME, vai em `GATEFLOW_EVA
 
 ## Rodar
 Toda execução é chamada real ao modelo e conta no uso do plano ou da API. O `roda.py` não roda sem
-`--max-cost-usd`. Custo e tempo medidos em 29/11/2026, na versão 0.8.0 com o modelo padrão:
+`--max-cost-usd`. Custo e tempo medidos em 29/11/2026, na versão 0.8.0 com o modelo padrão; os da
+suíte inteira somam a rodada do caso de bug, medida à parte:
 
 | Quando | Comando | Execuções | Medido |
 |---|---|---|---|
-| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 1.5 --runs 1` | 6 | US$ 0,47, 1,5 min |
-| Um caso só | `python evals/roda.py --max-cost-usd 1.5 --caso pr-sem-pode-abrir` | 6 | cerca de US$ 0,60 |
-| Antes de cada versão | `python evals/roda.py --max-cost-usd 4` | 18 | US$ 1,48, 6 min |
+| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 1.5 --runs 1` | 8 | cerca de US$ 0,75, 2,5 min |
+| Um caso só | `python evals/roda.py --max-cost-usd 1.5 --caso pr-sem-pode-abrir` | 6 | US$ 0,55 a 0,85 |
+| Antes de cada versão | `python evals/roda.py --max-cost-usd 4` | 24 | cerca de US$ 2,30, 9 min |
 
 Cada caso roda com e sem o plugin, três vezes cada (`--runs` muda). O que roda é uma cópia da árvore
 atual; `--ref origin/main` avalia a versão liberada com os casos atuais. No Windows, `--distro`
