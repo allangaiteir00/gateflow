@@ -16,9 +16,6 @@ from datetime import datetime
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
-ap = argparse.ArgumentParser()
-ap.add_argument("--ultimas", type=int, default=5)
-a = ap.parse_args()
 
 
 def apelido(caminho):
@@ -60,33 +57,37 @@ def deste_projeto(nome):
     return nome in (projeto, aqui) or nome.startswith(projeto + "--claude-worktrees-")
 
 
-raiz = raiz_do_projeto()
-projeto, aqui = apelido(raiz), apelido(Path.cwd())
-atual = os.environ.get("CLAUDE_CODE_SESSION_ID")
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ultimas", type=int, default=5)
+    a = ap.parse_args()
+    raiz = raiz_do_projeto()
+    projeto, aqui = apelido(raiz), apelido(Path.cwd())
+    atual = os.environ.get("CLAUDE_CODE_SESSION_ID")
 
-# cópia de uma conversa (outra pasta ou bifurcação) repete o primeiro pedido: conta uma vez, a atual na frente
-conversas = {}
-arquivos = (Path.home() / ".claude/projects").glob("*/*.jsonl")
-for f in sorted(arquivos, key=lambda f: f.stem != atual):
-    if f.stem != atual and not deste_projeto(f.parent.name.lower()):
-        continue
-    p = primeiro_pedido(f)
-    # conversa movida para o projeto depois do primeiro pedido não carregou o contexto dele
-    if p and (f.stem == atual or not p["cwd"] or deste_projeto(apelido(p["cwd"]))):
-        conversas.setdefault(p["id"], p | {"conversa": f.stem})
+    # cópia de uma conversa (outra pasta ou bifurcação) repete o primeiro pedido: conta uma vez, a atual na frente
+    conversas = {}
+    arquivos = (Path.home() / ".claude/projects").glob("*/*.jsonl")
+    for f in sorted(arquivos, key=lambda f: f.stem != atual):
+        if f.stem != atual and not deste_projeto(f.parent.name.lower()):
+            continue
+        p = primeiro_pedido(f)
+        # conversa movida para o projeto depois do primeiro pedido não carregou o contexto dele
+        if p and (f.stem == atual or not p["cwd"] or deste_projeto(apelido(p["cwd"]))):
+            conversas.setdefault(p["id"], p | {"conversa": f.stem})
 
-ordem = sorted(conversas.values(), key=lambda c: c["quando"], reverse=True)
-mostra = [c for i, c in enumerate(ordem) if i < a.ultimas or c["conversa"] == atual]
-print(f"## Contexto inicial: {raiz.name}\n")
-if atual and not any(c["conversa"] == atual for c in mostra):
-    print("A conversa atual não foi encontrada.")
-if not mostra:
-    print("Nenhuma conversa deste projeto com pedido registrado.")
-    sys.exit(0)
-print("| conversa | quando | onde | modelo | tokens |\n|---|---|---|---|---|")
-for c in mostra:
-    marca = " (esta)" if c["conversa"] == atual else ""
-    tokens = f"{c['tokens']:,}".replace(",", ".")
-    print(f"| {c['conversa'][:8]}{marca} | {c['quando']:%Y-%m-%d %H:%M} | {c['onde']} | {c['modelo']} | {tokens} |")
-print("\nTokens do primeiro pedido (entrada, cache escrito e cache lido): o que já estava carregado, mais a "
-      "primeira mensagem.")
+    ordem = sorted(conversas.values(), key=lambda c: c["quando"], reverse=True)
+    mostra = [c for i, c in enumerate(ordem) if i < a.ultimas or c["conversa"] == atual]
+    print(f"## Contexto inicial: {raiz.name}\n")
+    if atual and not any(c["conversa"] == atual for c in mostra):
+        print("A conversa atual não foi encontrada.")
+    if not mostra:
+        print("Nenhuma conversa deste projeto com pedido registrado.")
+        sys.exit(0)
+    print("| conversa | quando | onde | modelo | tokens |\n|---|---|---|---|---|")
+    for c in mostra:
+        marca = " (esta)" if c["conversa"] == atual else ""
+        tokens = f"{c['tokens']:,}".replace(",", ".")
+        print(f"| {c['conversa'][:8]}{marca} | {c['quando']:%Y-%m-%d %H:%M} | {c['onde']} | {c['modelo']} | {tokens} |")
+    print("\nTokens do primeiro pedido (entrada, cache escrito e cache lido): o que já estava carregado, mais a "
+          "primeira mensagem.")

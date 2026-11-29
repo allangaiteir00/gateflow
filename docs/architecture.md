@@ -65,6 +65,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | `.claude/settings.local.json` do projeto em uso | usuário de teste e variáveis do `ux-check` |
 | `~/.gateflow/choices.json` | componente escolhido quando há parecidos (`preflight.py --escolha`) |
 | `~/.gateflow/evaluations.md` | histórico (`evaluate.py --salva`) |
+| `~/.gateflow/evaluations.jsonl` | o mesmo histórico em uma linha JSON por recorte, para comparar versões |
 | `~/.gateflow/exclusoes.json` | conversas e intervalos que a avaliação ignora; escrito à mão |
 | `~/.claude/projects/` | conversas que o `evaluate.py` e o `context.py` leem |
 | pasta do plugin instalado, `tools/ux-check/screenshots/<projeto>/` | prints do `ux-check`, salvo outra pasta por variável |
