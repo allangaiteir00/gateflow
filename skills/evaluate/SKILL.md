@@ -15,6 +15,6 @@ Argumento: `$ARGUMENTS` (vazio: a branch atual).
 1. Monte a linha do tempo com horários reais (`git reflog --date=iso-strict`, `git log`, `gh pr view --json createdAt,mergedAt,statusCheckRollup`, `gh run view`). Sem âncora, diga que é lacuna; não estime como se fosse medida.
 2. Procure repetição: mesma verificação rodada sem mudança no código, arquivo relido por vários agentes, agente sem propósito, referência carregada e não usada.
 3. Classifique os gargalos por tempo real e depois por token.
-4. Proponha a correção como texto, dizendo o arquivo e a seção, e **pare**. Aplique só com o sim, na pasta fonte do plugin, nunca na cópia instalada. Regra nova entra curta, de preferência fundida a uma que já exista, e sem agente novo.
+4. Proponha a correção como texto, dizendo o arquivo e a seção, e **pare**. Aplique só com o sim, na pasta fonte do plugin, nunca na cópia instalada. Regra nova entra curta, de preferência fundida a uma que já exista, geral (sem número de issue, medição ou nome de projeto) e sem agente novo.
 
 Diga sempre: o custo é estimativa por tabela de preço de API; a revisão do CI e sessões na nuvem ficam de fora; o número não mede a qualidade do código.

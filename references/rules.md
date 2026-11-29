@@ -10,10 +10,12 @@ Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) 
 - Rode `python <plugin>/tools/checks.py task <issue>`: responsável, estado, PR e branch já existentes.
 - Com outra pessoa, ou com PR aberta de outra pessoa: pare e avise. PR sua já aberta: é retomada; confirme com o dev.
 
-## Antes de planejar e antes de abrir PR
-- Rode `python <plugin>/tools/checks.py pr --issue <n> [--body-file <arquivo>]`.
-- Número repetido (migration, ADR) em PR aberta: avise antes de escrever código.
-- Branch sai da base do projeto atualizada (`develop` quando existir).
+## Antes de planejar
+- Número repetido (migration, ADR): veja os arquivos das PRs abertas (`gh pr list --json number,files`) e avise antes de escrever código.
+- **Base do projeto**: `develop` quando existir; sem ela, a branch principal. A branch sai dela atualizada e a PR volta para ela.
+
+## Antes de abrir PR
+- Rode `python <plugin>/tools/checks.py pr --issue <n> --body-file <arquivo>`. Antes da evidência ele sempre bloqueia.
 
 ## Paradas
 - **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.

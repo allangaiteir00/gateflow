@@ -1,6 +1,6 @@
 ---
 name: multi-angle-reviewer
-description: "[Gateflow] Revisa um diff/PR deste projeto sob UM ângulo específico (linha a linha, comportamento removido, rastreamento cross-file, reuso, simplificação, eficiência, altitude, convenções, ou contrato da issue) e devolve candidatos verificados com arquivo/linha/resumo/cenário de falha. Use apenas na auto-revisão excepcional (seção 6 de implementation-workflow.md — PR que ainda não pode ser aberta), uma chamada por ângulo, em paralelo. Não é o substituto do ai-review do CI, que já roda em toda PR."
+description: "[Gateflow] Revisa um diff/PR deste projeto sob UM ângulo específico (linha a linha, comportamento removido, rastreamento cross-file, reuso, simplificação, eficiência, altitude, convenções, ou contrato da issue) e devolve candidatos verificados com arquivo/linha/resumo/cenário de falha. Use quando o projeto não tem revisão por IA no CI (inclui o modo Local) ou a PR ainda não pode ser aberta, uma chamada por ângulo, em paralelo; não repete a revisão do CI (seção 6 de implementation-workflow.md)."
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -31,11 +31,12 @@ Os ângulos possíveis (referência — o prompt do chamador diz qual é o seu n
 Não devolva um candidato só porque "parece estranho". Para cada um:
 
 - **Rode o experimento quando dá** — ex.: se suspeitar que um import local existe só "pra evitar
-  ciclo", mova pro topo e rode `manage.py check` pra confirmar antes de reportar.
+  ciclo", teste a hipótese com a checagem ou os testes do projeto antes de reportar, sem deixar o
+  arquivo alterado.
 - **Compare com o padrão de referência** quando existir — se o mesmo comportamento aparece
   idêntico em código já existente/aprovado no projeto, não é bug deste diff.
 - **Descarte falso positivo com evidência concreta**, não com intuição.
-- Se uma restrição de escopo da issue parece excluir o achado (ex.: "não tocar apps/X"), releia o
+- Se uma restrição de escopo da issue parece excluir o achado (ex.: "não tocar o módulo X"), releia o
   texto exato antes de descartar — confirme se a restrição cobre o que você encontrou ou é mais
   estreita do que parece.
 

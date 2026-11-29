@@ -42,6 +42,7 @@ Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança 
 | 🔴 Blocked | dependência, infraestrutura ou decisão de outra pessoa |
 
 - Em 🟣 AI Review, confira `gh pr view <n> --json reviews,reviewDecision` ao retomar e a cada sinal de CI. Última revisão de `github-actions` aprovada e sem revisão humana: 🟡 Human Review.
+- Projeto sem revisão por IA no CI: não há 🟣 AI Review. Aberta a PR, com a revisão do `gateflow:multi-angle-reviewer` já sem pendência, vá direto para 🟡 Human Review; o novo push depois de 🟠 também volta para 🟡.
 - `github-actions` é a IA; outro login é pessoa. Só pessoa leva a 🟠 ou 🟢. De 🟠, um novo push volta para 🟣.
 - Modo Local usa os estados de `references/modes.md`.
 

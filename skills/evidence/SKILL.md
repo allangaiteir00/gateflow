@@ -1,7 +1,7 @@
 ---
 user-invocable: false
 name: evidence
-description: "[Gateflow] Monta a evidência de uma issue implementada — um RESUMO.md em temp/ que conta o que foi feito, mostra as telas que ajudam a entender e explica os desvios — para o arquiteto ler e decidir se a PR abre. Não abre PR, não posta nada."
+description: "[Gateflow] Monta a evidência de uma issue implementada — um RESUMO.md em temp/ que conta o que foi feito, mostra as telas que ajudam a entender e explica os desvios — para o dev ler e decidir se a PR abre. Não abre PR, não posta nada."
 argument-hint: "[número da issue — vazio usa a issue da branch atual]"
 ---
 
@@ -26,7 +26,7 @@ a entrega lendo um documento só. São três coisas, nessa ordem de importância
 critério de aceite item a item, não repita o contrato de assinaturas. Quem lê já tem a issue; o que
 falta a ele é saber o que existe agora no código e no que isso difere do que foi pedido.
 
-O que você produz é **material para o arquiteto decidir**, não uma entrega. Ele decide se a PR abre,
+O que você produz é **material para o dev decidir**, não uma entrega. Ele decide se a PR abre,
 e o que do texto vai para a PR. Você **não abre PR, não roda `gh pr create`, não
 posta comentário e não commita nada.**
 
@@ -49,8 +49,8 @@ temp/evidencia/evidencia-<issue>/01-<estado-da-tela>.png
 ```
 
 O arquivo fica na mesma pasta, então o caminho é só o nome — assim a imagem **aparece** quando o
-arquiteto abre o `RESUMO.md` no editor. Marcador em itálico com o nome do arquivo (`*01-x.png*`)
-não serve: não renderiza nada, e foi por isso que a primeira versão desta skill falhou.
+dev abre o `RESUMO.md` no editor. Marcador em itálico com o nome do arquivo (`*01-x.png*`) não
+serve: não renderiza nada.
 
 **Quantidade: o mínimo que explica a entrega.** Não é um print por estado da tela. Escolha as telas
 em que **ver** decide algo que ler não decide — um componente novo, uma coluna que mudou a largura
@@ -90,9 +90,9 @@ conscientemente fora de escopo.
 
 O gate, com os números reais — nunca "os testes passaram":
 
-- o escopo que o `bash ${CLAUDE_PLUGIN_ROOT}/tools/test-scope.sh` indicou e a rodada que saiu dele, com contagem e
-  tempo (`317 passed em 96.78s`);
-- `ruff`/`mypy`, `makemigrations --check`, `diff-cover` (percentual);
+- o escopo tirado do diff (seção 5 do `implementation-workflow`) e a rodada que saiu dele, com o
+  comando, a contagem de testes e o tempo;
+- lint, tipos, checagem de migração e cobertura do diff (percentual), os que o projeto tiver;
 - o agente `ui-tester`: fluxos rodados e achados, com o que foi verificado antes de classificar cada um;
 - **o que não foi rodado e por quê**. Omitir isso é o que faz um gate parcial parecer completo.
 
