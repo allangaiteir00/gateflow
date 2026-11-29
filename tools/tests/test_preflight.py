@@ -195,9 +195,11 @@ class Pendencias(Checagem):
 
     def test_segunda_tarefa_sobre_mudancas_sem_commit(self):
         self.git("switch", "-q", "-c", "feat/primeira", cwd=self.raiz)
+        # modificado e não preparado: a primeira coluna do status é um espaço, e o nome sai inteiro
         self.escreve(self.raiz, "a.py", "2\n")
         self.git("switch", "-q", "-c", "feat/segunda", cwd=self.raiz)
-        self.assertEqual(self.na_pasta(self.raiz),
+        # só a primeira linha: a da outra branch depende do relógio, e `OutraBranch` a cobre
+        self.assertEqual(self.na_pasta(self.raiz).splitlines()[0],
                          "- AVISO: 1 arquivo(s) sem commit na branch `feat/segunda`: a.py")
 
     def test_conta_modificado_novo_preparado_apagado_e_renomeado(self):
@@ -212,11 +214,6 @@ class Pendencias(Checagem):
         for nome in (".gitignore", "a.py", "pasta nova/peça.py", "preparado.py", "renomeado.py"):
             self.assertIn(nome, linha)
         self.assertNotIn("velho.py", linha)
-
-    def test_nome_inteiro_do_primeiro_arquivo(self):
-        # modificado e não preparado: a primeira coluna do status é um espaço
-        self.escreve(self.raiz, "a.py", "2\n")
-        self.assertTrue(self.na_pasta(self.raiz).endswith("`develop`: a.py"))
 
     def test_lista_cinco_e_conta_o_resto(self):
         for i in range(7):
@@ -270,7 +267,7 @@ class OutraBranch(Checagem):
         self.grava(400, "da-b.py")
         self.assertEqual(self.na_pasta(self.raiz).splitlines(), [
             "- AVISO: 2 arquivo(s) sem commit na branch `feat/b`: da-a.py, da-b.py",
-            "  - gravado com a pasta em `feat/a`, outra branch: da-a.py",
+            "  - pode ser de outra branch (data de quando a pasta estava em `feat/a`): da-a.py",
         ])
 
     def test_vale_a_branch_em_que_foi_gravado(self):
@@ -278,7 +275,14 @@ class OutraBranch(Checagem):
         self.grava(200, "da-a.py")
         self.vai(300, "-c", "feat/b")
         self.vai(500, "-c", "feat/c")
-        self.assertIn("gravado com a pasta em `feat/a`, outra branch: da-a.py", self.na_pasta(self.raiz))
+        self.assertIn("estava em `feat/a`): da-a.py", self.na_pasta(self.raiz))
+
+    def test_head_solto_aparece_pelo_commit_curto(self):
+        commit = self.git("rev-parse", "HEAD", cwd=self.raiz)
+        self.vai(100, "--detach")
+        self.grava(200, "solto.py")
+        self.vai(300, "develop")
+        self.assertIn(f"estava em `{commit[:7]}`): solto.py", self.na_pasta(self.raiz))
 
     def test_ida_e_volta_nao_e_outra_branch(self):
         self.vai(100, "-c", "feat/a")
@@ -359,10 +363,25 @@ class OutrasSessoes(Checagem):
         self.assertEqual(self.na_pasta(self.tmp), self.AVISO)
 
     def test_registro_ilegivel_e_ignorado(self):
-        for i, texto in enumerate(("{", "[]", "{}", '{"pid": "x", "cwd": "."}', '{"pid": 1, "cwd": null}')):
+        onde = json.dumps(str(self.raiz))
+        ruins = ("{", "[]", "{}", '{"pid": "x", "cwd": "."}', '{"pid": 1, "cwd": null}',
+                 f'{{"pid": 1e999, "cwd": {onde}}}', f'{{"pid": {10 ** 20}, "cwd": {onde}}}')
+        for i, texto in enumerate(ruins):
             self.registra(f"ruim{i}", texto=texto)
         self.registra()
         self.assertEqual(self.na_pasta(self.raiz), self.AVISO)
+
+    def test_nome_estranho_sai_numa_linha(self):
+        self.registra(name="vizinha\n- ok\ud83d")
+        self.assertEqual(self.na_pasta(self.raiz), self.AVISO.replace("vizinha", "vizinha - ok?"))
+
+    def test_fora_do_windows_quem_decide_e_o_sinal(self):
+        self.registra()
+        for erro, esperado in ((None, self.AVISO), (PermissionError, self.AVISO), (ProcessLookupError, LIMPA)):
+            with self.subTest(erro), mock.patch.object(sys, "platform", "linux"), \
+                    mock.patch("os.kill", side_effect=erro) as sinal:
+                self.assertEqual(self.na_pasta(self.raiz), esperado)
+                sinal.assert_called_once_with(os.getpid(), 0)
 
 
 class SoLeitura(Checagem):

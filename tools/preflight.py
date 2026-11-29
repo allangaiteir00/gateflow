@@ -81,17 +81,20 @@ def mudancas():
 
 
 def de_outra_branch(arquivos, atual):
-    """{branch: arquivos} gravados quando a pasta estava em outra branch, pelo reflog do HEAD."""
+    """{branch: arquivos} com data de quando a pasta estava em outra branch, pelo reflog do HEAD.
+
+    É indício: rename e cópia mantêm a data antiga, e o rebase troca de branch sem a entrada lida aqui.
+    """
     log = roda("git", "-C", str(raiz), "log", "-g", "--date=unix", "--format=%gd%x09%gs", "HEAD") or ""
     # a mais nova primeiro
     trocas = re.findall(r"^HEAD@\{(\d+)\}\tcheckout: moving from (\S+) to ", log, re.MULTILINE)
     outras = {}
     for arquivo in arquivos:
         try:
-            gravado = (raiz / arquivo).stat().st_mtime
+            gravado = (raiz / arquivo).lstat().st_mtime
         except OSError:
             continue  # apagado: não há data
-        # a primeira troca depois da gravação saiu da branch em que o arquivo foi gravado
+        # a primeira troca depois dessa data saiu da branch em que a pasta estava
         depois = [de for quando, de in trocas if int(quando) > gravado]
         if depois and depois[-1] != atual:
             outras.setdefault(depois[-1], []).append(arquivo)
@@ -102,6 +105,8 @@ def vivo(pid):
     if sys.platform != "win32":
         try:
             os.kill(pid, 0)
+        except PermissionError:
+            return True  # existe, mas não aceita o sinal
         except OSError:
             return False
         return True
@@ -140,9 +145,11 @@ def outras_sessoes():
                 continue
             if not pasta.is_dir() or raiz_de(pasta) != raiz.resolve() or not vivo(pid):
                 continue
-        except (OSError, ValueError, KeyError, TypeError):
+            texto = f"{s.get('name') or 'sem nome'} ({s.get('status') or 'estado desconhecido'})"
+        except Exception:  # formato de terceiro: nada ali derruba o preflight
             continue
-        yield f"{s.get('name') or 'sem nome'} ({s.get('status') or 'estado desconhecido'})"
+        # numa linha só e sem caractere que o print recuse
+        yield " ".join(texto.split()).encode("utf-8", "replace").decode("utf-8")
 
 
 def alguns(arquivos):
@@ -182,7 +189,9 @@ elif pendentes:
     onde = f"na branch `{atual}`" if atual else "sem branch (HEAD solto)"
     print(f"- AVISO: {len(pendentes)} arquivo(s) sem commit {onde}: {alguns(pendentes)}")
     for branch, arquivos in de_outra_branch(pendentes, atual).items():
-        print(f"  - gravado com a pasta em `{branch}`, outra branch: {alguns(arquivos)}")
+        if re.fullmatch(r"[0-9a-f]{40,}", branch):
+            branch = branch[:7]  # HEAD solto: o reflog guarda o commit inteiro
+        print(f"  - pode ser de outra branch (data de quando a pasta estava em `{branch}`): {alguns(arquivos)}")
 for sessao in sessoes:
     print(f"- AVISO: outra sessão do Claude Code aberta nesta pasta: {sessao}")
 if pendentes == [] and not sessoes:
