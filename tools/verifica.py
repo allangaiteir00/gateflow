@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
 RAIZ = Path(__file__).resolve().parents[1]
 MANIFESTO = ".claude-plugin/plugin.json"
 REGISTRO = "CHANGELOG.md"
