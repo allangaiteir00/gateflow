@@ -79,6 +79,6 @@ Todos os direitos reservados: [LICENSE](LICENSE). Mudanças por versão: [CHANGE
 
 ## Limites
 - O `ux-check` entra por formulário de e-mail ou usuário e senha; outra tela se ajusta pelas variáveis `GATEFLOW_UX_CHECK_LOGIN_*`. Login em duas etapas ou por SSO não é coberto.
-- A retomada só enxerga o que está nesta máquina: apagar o worktree da tarefa apaga o plano junto. Sem o comando `python`, o Claude Code mostra um erro do hook a cada sessão, sem bloquear.
+- A retomada só enxerga o que está nesta máquina: apagar o worktree da tarefa apaga o plano junto. Sem o comando `python`, o hook não mostra nada nem acusa erro, e a retomada automática não acontece.
 - Se houver outro hook de PR na máquina que procure evidência em outra pasta, ele continua valendo.
 - Histórico das avaliações: `~/.gateflow/evaluations.md`. Conversas e trechos que não contam: `~/.gateflow/exclusoes.json` (formato no cabeçalho de `tools/evaluate.py`).

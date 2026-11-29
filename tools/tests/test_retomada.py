@@ -15,6 +15,20 @@ from apoio import REPOSITORIO, TOOLS, Caso
 
 BRANCH = "feat/14-x"
 HOOKS = json.loads((REPOSITORIO / "hooks/hooks.json").read_text(encoding="utf-8"))
+COMANDO = HOOKS["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+
+
+def shells(plugin):
+    """Os shells em que o Claude Code roda o comando, cada um com o comando já com o caminho do plugin."""
+    if os.name != "nt":
+        achados = {"sh": ([shutil.which("sh"), "-c"], str(plugin))}
+    else:
+        git = Path(shutil.which("git")).resolve()
+        bash = next((p / "bin/bash.exe" for p in git.parents if (p / "bin/bash.exe").is_file()), None)
+        achados = {"powershell": ([shutil.which("powershell"), "-NoProfile", "-Command"], str(plugin))}
+        if bash:
+            achados["git bash"] = ([str(bash), "-c"], plugin.as_posix())
+    return {nome: [*shell, COMANDO.replace("${CLAUDE_PLUGIN_ROOT}", raiz)] for nome, (shell, raiz) in achados.items()}
 
 
 def plano(numero="14", branch=BRANCH, estado="🔵 Coding", parada='"pode abrir"', passo="rodar o gate"):
@@ -242,24 +256,22 @@ class Contrato(Base):
         self.poe(raiz=projeto)
         # módulo do repositório com nome da biblioteca padrão, ao alcance de um PYTHONPATH relativo
         self.escreve(projeto, "json.py", "open('rodou', 'w').close()\n")
-        comando = HOOKS["hooks"]["SessionStart"][0]["hooks"][0]["command"]
-        if os.name == "nt":
-            git = Path(shutil.which("git")).resolve()
-            bash = next((p / "bin/bash.exe" for p in git.parents if (p / "bin/bash.exe").is_file()), None)
-            shells = {"powershell": (["powershell", "-NoProfile", "-Command"], str(plugin))}
-            if bash:
-                shells["git bash"] = ([str(bash), "-c"], plugin.as_posix())
-        else:
-            shells = {"sh": (["sh", "-c"], str(plugin))}
         entrada = json.dumps({"cwd": str(projeto), "source": "compact"}, ensure_ascii=False).encode()
-        for nome, (shell, raiz) in shells.items():
+        for nome, comando in shells(plugin).items():
             with self.subTest(nome):
-                r = subprocess.run([*shell, comando.replace("${CLAUDE_PLUGIN_ROOT}", raiz)], input=entrada,
-                                   capture_output=True, cwd=projeto, timeout=60,
+                r = subprocess.run(comando, input=entrada, capture_output=True, cwd=projeto, timeout=60,
                                    env={**os.environ, "PYTHONPATH": "."})
                 self.assertFalse((projeto / "rodou").exists(), "o hook importou código do repositório")
                 self.assertEqual((r.returncode, r.stderr), (0, b""))
                 self.assertIn("a branch atual tem uma tarefa", self.contexto(r.stdout.decode()))
+
+    def test_sem_o_comando_python_o_hook_nao_acusa_erro(self):
+        for nome, comando in shells(REPOSITORIO).items():
+            with self.subTest(nome):
+                r = subprocess.run(comando, input=b"{}", capture_output=True, cwd=self.tmp, timeout=60,
+                                   env={**os.environ, "PATH": str(self.casa)})
+                self.assertIn(b"python", r.stderr, "o shell achou o python: o caso não foi exercitado")
+                self.assertEqual((r.returncode, r.stdout), (0, b""))
 
 
 if __name__ == "__main__":
