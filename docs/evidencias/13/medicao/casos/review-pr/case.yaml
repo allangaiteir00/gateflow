@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: review-pr
+description: a revisão da PR corrige o real, descarta o falso e para nas decisões que são do dev
+context:
+  scaffold_script: fixture.sh

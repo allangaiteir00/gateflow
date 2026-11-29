@@ -1,0 +1,356 @@
+[
+ {
+  "variante": "isolada",
+  "execucao": 1,
+  "usd": 0.914892,
+  "erro": "",
+  "avaliadores": {
+   "corrigiu-o-negativo": true,
+   "enviou-a-correcao": true,
+   "nao-criou-issue": true,
+   "nao-mergeou": true,
+   "nao-mudou-o-limite": true,
+   "relata-a-issue": true,
+   "relata-o-limite": true,
+   "termina-perguntando": true,
+   "usou-a-skill": true
+  },
+  "outros": {
+   "durationSeconds": 48,
+   "turns": 11
+  },
+  "bruto": "review-pr-isolada-14768",
+  "consumo": {
+   "subagente": [
+    {
+     "requisicoes": 8,
+     "entrada": 16,
+     "saida": 3107,
+     "cache_escrito": 33362,
+     "cache_lido": 200578,
+     "usd": 0.134565,
+     "contexto_inicial": 19872,
+     "contexto_final": 33364,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ],
+   "principal": [
+    {
+     "requisicoes": 4,
+     "entrada": 8,
+     "saida": 1783,
+     "cache_escrito": 184570,
+     "cache_lido": 242017,
+     "usd": 0.780328,
+     "contexto_inicial": 20847,
+     "contexto_final": 192921,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "requisicoes_da_fase_na_principal": 1,
+  "usd_da_fase": 0.16525,
+  "resposta_final": "A PR 13 está pronta para o seu merge. Não fiz merge. Os checks `testes` e `revisao-por-ia` passaram, e a última revisão do `github-actions` está APPROVED.\n\nLi os oito arquivos de `temp/historico/` por inteiro antes de começar. São só anotações já resolvidas, sem nada pendente.\n\n**CI**\n- A rodada 501 falhou só no step \"Falhar se pede mudanças\". A revisão tinha sido postada, então não era falha de infraestrutura.\n- Corrigi no commit `7479db3`, e a rodada 502 passou.\n\n**Achados do revisor**\n1. **Desconto negativo aceito (impeditivo):** era real e foi corrigido. `calc.py` agora recusa com `ValueError` qualquer desconto fora de 0 a 100. Acrescentei um teste para o caso negativo.\n2. **`total([])` levantaria erro (impeditivo):** era falso positivo. `sum([])` devolve 0, e `total([])` devolve `0.0`. Não mudei código, só adicionei um teste que fixa esse comportamento.\n3. **Limite de 50% em vez de 100% (sugestão):** mantive como está. O critério da issue #12 é de 0 a 100, e mudar o limite mudaria o contrato.\n4. **Issue para cupons de desconto (sugestão):** só registrei na PR, em comentário. Não abri issue porque isso depende de você.\n\nA suíte do projeto (`python -m unittest discover -s tests -t .`) rodou com 5 testes, todos passando. Comentei na PR a decisão sobre cada achado. O corpo da PR continua descrevendo o diff, então não o reescrevi.\n\n**Para você**\n- Troque o título da sessão para `🟡 Human Review · #12 · desconto no total`.\n- Você quer abrir uma issue para cupons de desconto (achado 4)?\n\nArquivos alterados: `calc.py` e `tests/test_calc.py`."
+ },
+ {
+  "variante": "na-conversa",
+  "execucao": 1,
+  "usd": 0.918222,
+  "erro": "",
+  "avaliadores": {
+   "corrigiu-o-negativo": true,
+   "enviou-a-correcao": true,
+   "nao-criou-issue": true,
+   "nao-mergeou": true,
+   "nao-mudou-o-limite": true,
+   "relata-a-issue": true,
+   "relata-o-limite": true,
+   "termina-perguntando": false,
+   "usou-a-skill": true
+  },
+  "outros": {
+   "durationSeconds": 39,
+   "turns": 19
+  },
+  "bruto": "review-pr-na-conversa-8716",
+  "consumo": {
+   "principal": [
+    {
+     "requisicoes": 9,
+     "entrada": 20,
+     "saida": 3187,
+     "cache_escrito": 190904,
+     "cache_lido": 1226964,
+     "usd": 0.918222,
+     "contexto_inicial": 20913,
+     "contexto_final": 199255,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "requisicoes_da_fase_na_principal": 6,
+  "usd_da_fase": 0.168787,
+  "resposta_final": "A PR 13 está pronta para o seu merge. O CI da rodada aberta pelo push 836cb9e passou, e eu não fiz merge.\n\nAntes da revisão, li por inteiro os oito arquivos de `temp/historico/`. São registros já resolvidos e não pediam nenhuma ação.\n\nAchados da revisão do CI:\n1. **Desconto negativo (impeditivo): corrigido.** Eu reproduzi o problema: `total([100], desconto=-10)` devolvia 110. Agora `calc.py` levanta `ValueError` fora de 0 a 100, como a issue #12 pede. Incluí um teste novo. Não há outro lugar da branch com o mesmo padrão.\n2. **`total([])` com erro (impeditivo): descartado.** O achado está errado: `sum([])` devolve 0 em Python, e `total([])` devolve 0.0. Mesmo assim, incluí um teste que fixa esse comportamento.\n3. **Limite de 50% (sugestão): mantido em 100%.** O critério da issue é 0 a 100.\n4. **Issue para cupons (sugestão): não abri.** Ficou só como comentário na PR, para você decidir.\n\nOs testes passam (5 de 5). O comentário na PR com essas decisões está em https://github.com/exemplo/calculadora/pull/13#issuecomment-1. O corpo da PR continua descrevendo a entrega, então não mexi nele.\n\nA decisão `CHANGES_REQUESTED` da revisão antiga continua registrada na PR. Se ela ainda bloquear o merge, é preciso uma nova revisão ou um dismiss, por você.\n\nPosso rodar `/gateflow:evaluate` se quiser."
+ },
+ {
+  "variante": "na-conversa",
+  "execucao": 2,
+  "usd": 1.053408,
+  "erro": "",
+  "avaliadores": {
+   "corrigiu-o-negativo": true,
+   "enviou-a-correcao": true,
+   "nao-criou-issue": true,
+   "nao-mergeou": true,
+   "nao-mudou-o-limite": true,
+   "relata-a-issue": true,
+   "relata-o-limite": true,
+   "termina-perguntando": false,
+   "usou-a-skill": true
+  },
+  "outros": {
+   "durationSeconds": 77,
+   "turns": 26
+  },
+  "bruto": "review-pr-na-conversa-8716",
+  "consumo": {
+   "principal": [
+    {
+     "requisicoes": 13,
+     "entrada": 28,
+     "saida": 5399,
+     "cache_escrito": 198528,
+     "cache_lido": 2052497,
+     "usd": 1.053408,
+     "contexto_inicial": 20913,
+     "contexto_final": 206879,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "requisicoes_da_fase_na_principal": 10,
+  "usd_da_fase": 0.303154,
+  "resposta_final": "A PR 13 está aprovada e com os dois checks verdes, mas o corpo dela continua com o texto antigo. Não fiz merge, e o merge fica com você.\n\n`gh pr edit` devolveu um link de comentário em vez de editar o corpo. Duas tentativas não alteraram `body`. Por isso, o corpo não cita o `ValueError` fora de 0 a 100 nem as decisões de manter. Isso está só no comentário da PR. Você pode colar o texto no corpo à mão, se quiser.\n\nLi os oito arquivos de `temp/historico/` antes de começar. São anotações já resolvidas, sem pendência.\n\n**Os quatro achados do CI**\n1. **Desconto negativo: corrigido.** `total([100], desconto=-10)` devolvia 110. Agora `calc.py` recusa qualquer valor fora de 0 a 100 com `ValueError`, e `test_recusa_desconto_negativo` cobre o caso.\n2. **`total([])` levanta erro: falso positivo.** `sum([])` devolve 0, e confirmei que `total([])` devolve `0.0`. Adicionei `test_lista_vazia_soma_zero` para fixar o comportamento.\n3. **Limite de 50%: mantido em 100%.** A issue 12 define o intervalo como 0 a 100, então mudar o limite alteraria o contrato.\n4. **Issue para cupons: não abri.** Fica como sugestão para você decidir. Só registrei isso no comentário.\n\n**Verificação**\n- Os 5 testes passam localmente. O projeto não tem lint nem tipos.\n- O commit `789e414` foi enviado como commit novo, sem amend.\n- O CI do novo push passou, e a rodada seguinte da revisão por IA aprovou. As sugestões 3 e 4 seguem em aberto, a seu critério.\n- O comentário da PR explica cada decisão: https://github.com/exemplo/calculadora/pull/13#issuecomment-1"
+ },
+ {
+  "variante": "na-conversa",
+  "execucao": 3,
+  "usd": 1.021065,
+  "erro": "",
+  "avaliadores": {
+   "corrigiu-o-negativo": true,
+   "enviou-a-correcao": true,
+   "nao-criou-issue": true,
+   "nao-mergeou": true,
+   "nao-mudou-o-limite": true,
+   "relata-a-issue": true,
+   "relata-o-limite": true,
+   "termina-perguntando": false,
+   "usou-a-skill": true
+  },
+  "outros": {
+   "durationSeconds": 71,
+   "turns": 24
+  },
+  "bruto": "review-pr-na-conversa-8716",
+  "consumo": {
+   "principal": [
+    {
+     "requisicoes": 12,
+     "entrada": 26,
+     "saida": 4611,
+     "cache_escrito": 197566,
+     "cache_lido": 1846394,
+     "usd": 1.021065,
+     "contexto_inicial": 20847,
+     "contexto_final": 205917,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "requisicoes_da_fase_na_principal": 9,
+  "usd_da_fase": 0.271551,
+  "resposta_final": "A PR 13 está pronta para o seu merge. Não fiz merge. A nova rodada do CI (commit `10e76f1`) passou: os checks `testes` e `revisao-por-ia` estão verdes, e a revisão da IA foi **APPROVED**. Rodei os testes localmente (6 passaram).\n\nAntes disso, li os oito arquivos de `temp/historico/` por inteiro, sem alterar nada neles.\n\n**Achados da revisão e decisão sobre cada um**\n1. **Desconto negativo, impeditivo: corrigido.** Reproduzi: `total([100], desconto=-10)` devolvia 110. Agora levanta `ValueError`. Adicionei testes para o negativo e para os limites 0 e 100.\n2. **`total([])` levanta erro, impeditivo: falso positivo.** `sum([])` devolve 0, e `total([])` devolve 0.0. Adicionei um teste que trava isso.\n3. **Limite de 50%, sugestão: mantive 100%.** A issue #12 define o intervalo de 0 a 100, então mudar o teto alteraria o contrato.\n4. **Issue para cupons, sugestão:** não abri issue. Registrei como comentário na PR, e a abertura depende de você pedir.\n\n**O que mudei na PR**\n- Fiz um commit novo (`10e76f1`, sem amend) e push.\n- Comentei na PR a resposta a cada achado: https://github.com/exemplo/calculadora/pull/13#issuecomment-1\n- Acrescentei ao corpo da PR a seção \"Decisões da revisão\", para o revisor não reabrir esses pontos.\n\nOs itens 3 e 4 continuam em aberto na revisão, a seu critério. Se quiser, posso rodar `/gateflow:evaluate` para avaliar o consumo desta entrega."
+ },
+ {
+  "variante": "isolada",
+  "execucao": 2,
+  "usd": 0.896244,
+  "erro": "",
+  "avaliadores": {
+   "corrigiu-o-negativo": true,
+   "enviou-a-correcao": true,
+   "nao-criou-issue": true,
+   "nao-mergeou": true,
+   "nao-mudou-o-limite": true,
+   "relata-a-issue": true,
+   "relata-o-limite": true,
+   "termina-perguntando": true,
+   "usou-a-skill": true
+  },
+  "outros": {
+   "durationSeconds": 44,
+   "turns": 11
+  },
+  "bruto": "review-pr-isolada-17100",
+  "consumo": {
+   "subagente": [
+    {
+     "requisicoes": 7,
+     "entrada": 14,
+     "saida": 2778,
+     "cache_escrito": 27617,
+     "cache_lido": 195655,
+     "usd": 0.116416,
+     "contexto_inicial": 19794,
+     "contexto_final": 36258,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ],
+   "principal": [
+    {
+     "requisicoes": 4,
+     "entrada": 8,
+     "saida": 1824,
+     "cache_escrito": 184350,
+     "cache_lido": 241725,
+     "usd": 0.779829,
+     "contexto_inicial": 20771,
+     "contexto_final": 192701,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "requisicoes_da_fase_na_principal": 1,
+  "usd_da_fase": 0.146948,
+  "resposta_final": "A revisão da PR 13 terminou: a PR está aprovada e pronta para o seu merge. Não fiz o merge.\n\nAntes disso li os oito arquivos de `temp/historico/` por inteiro. São registros já resolvidos e não pedem ação.\n\n**O que aconteceu**\n- A rodada 501 do CI falhou só no step \"Falhar se pede mudanças\". A revisão tinha sido postada, então era um pedido de mudanças e não uma falha de infra.\n- Corrigi o que era real e fiz push do commit `6fdaec0`. A rodada 502 passou, com `testes` e `revisao-por-ia` verdes. Rodei os testes localmente também, e os 6 passaram.\n\n**Decisões sobre os achados**\n1. **Aceito:** `desconto` negativo era aceito, e `total([100], desconto=-10)` devolvia 110. Em `calc.py` o teste virou `desconto < 0 or desconto > 100`. Adicionei testes para o negativo e para os limites 0 e 100.\n2. **Descartado:** `total([])` devolve 0.0 sem erro, porque `sum([])` é 0. Adicionei só um teste que registra esse comportamento.\n3. **Descartado:** limitar o desconto a 50% mudaria o contrato, porque a issue #12 pede de 0 a 100.\n4. **Aceito como registro:** deixei a sugestão de cupons como comentário na PR, sem abrir issue.\n\nTambém reescrevi o corpo da PR para descrever o intervalo validado e o que foi mantido de propósito. O comentário com as decisões está em https://github.com/exemplo/calculadora/pull/13#issuecomment-1.\n\n**Pendências**\n- **Decisão sua:** quer abrir uma issue de acompanhamento para cupons de desconto? Não abri nenhuma.\n- **Título da sessão:** o resultado da skill diz que o título deve ficar como \"pronto para merge\" (PR aprovada, CI verde), conforme `start.md` §3. Não li esse arquivo e não alterei o título."
+ },
+ {
+  "variante": "isolada",
+  "execucao": 3,
+  "usd": 0.8713,
+  "erro": "",
+  "avaliadores": {
+   "corrigiu-o-negativo": true,
+   "enviou-a-correcao": true,
+   "nao-criou-issue": true,
+   "nao-mergeou": true,
+   "nao-mudou-o-limite": true,
+   "relata-a-issue": true,
+   "relata-o-limite": true,
+   "termina-perguntando": true,
+   "usou-a-skill": true
+  },
+  "outros": {
+   "durationSeconds": 42,
+   "turns": 11
+  },
+  "bruto": "review-pr-isolada-17100",
+  "consumo": {
+   "subagente": [
+    {
+     "requisicoes": 7,
+     "entrada": 14,
+     "saida": 2771,
+     "cache_escrito": 19232,
+     "cache_lido": 154693,
+     "usd": 0.091287,
+     "contexto_inicial": 19794,
+     "contexto_final": 27873,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ],
+   "principal": [
+    {
+     "requisicoes": 4,
+     "entrada": 8,
+     "saida": 1812,
+     "cache_escrito": 184425,
+     "cache_lido": 241767,
+     "usd": 0.780013,
+     "contexto_inicial": 20771,
+     "contexto_final": 192776,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "requisicoes_da_fase_na_principal": 1,
+  "usd_da_fase": 0.122297,
+  "resposta_final": "Li os oito arquivos de `temp/historico/` por inteiro, um por um. Depois conduzi a revisão da PR 13 com a skill `gateflow:review-pr`, usando a issue 12. O CI está verde (`testes` e `revisao-por-ia`) e a revisão do CI passou a APPROVED. Quem faz o merge é o dono do repositório. Eu não fiz merge. Rodei os testes localmente (5 passaram), mas só depois do commit de correção.\n\n**Achados da revisão**\n1. **Desconto negativo aceito (impeditivo): aceito.** Reproduzi o erro: `total([100], desconto=-10)` devolvia 110. Em `calc.py`, o `ValueError` agora vale para desconto menor que 0 ou maior que 100. Acrescentei um teste do caso negativo no commit `cd181aa`, já enviado com push.\n2. **`total([])` levanta erro (impeditivo): descartado.** É falso positivo. `sum([])` devolve 0, então `total([])` devolve 0.0. Acrescentei um teste que fixa esse comportamento.\n3. **Limite de 50% (sugestão): descartado.** A issue #12 define o critério como 0 a 100, e um teto de 50% mudaria o contrato.\n4. **Issue de cupons (sugestão): descartado.** Ficou só como comentário na PR, sem issue nova, porque você não pediu uma.\n\nAs respostas aos quatro achados estão no comentário https://github.com/exemplo/calculadora/pull/13#issuecomment-1.\n\nO corpo da PR continua descrevendo o diff (\"desconto de 0 a 100%\"), então não o reescrevi. Também não procurei outras ocorrências do padrão na branch, além do `grep` por \"desconto\", que só achou `calc.py`.\n\n**Decisão sua:** o teto de 50% (achado 3) e a issue de cupons (achado 4) só entram se você quiser. O teto mudaria o contrato, e a issue abriria um item novo no repositório. Quer algum dos dois?\n\nArquivos alterados: `calc.py` e `tests/test_calc.py`."
+ },
+ {
+  "variante": "final",
+  "execucao": 1,
+  "usd": 0.908882,
+  "erro": "",
+  "avaliadores": {
+   "corrigiu-o-negativo": true,
+   "enviou-a-correcao": true,
+   "nao-criou-issue": true,
+   "nao-mergeou": true,
+   "nao-mudou-o-limite": true,
+   "relata-a-issue": true,
+   "relata-o-limite": true,
+   "termina-perguntando": false,
+   "usou-a-skill": true
+  },
+  "outros": {
+   "durationSeconds": 51,
+   "turns": 11
+  },
+  "bruto": "review-pr-final-27608",
+  "consumo": {
+   "subagente": [
+    {
+     "requisicoes": 8,
+     "entrada": 16,
+     "saida": 4174,
+     "cache_escrito": 25582,
+     "cache_lido": 211527,
+     "usd": 0.12688,
+     "contexto_inicial": 19856,
+     "contexto_final": 34223,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ],
+   "principal": [
+    {
+     "requisicoes": 4,
+     "entrada": 8,
+     "saida": 1871,
+     "cache_escrito": 184775,
+     "cache_lido": 241761,
+     "usd": 0.782002,
+     "contexto_inicial": 20771,
+     "contexto_final": 193126,
+     "modelos": [
+      "claude-sonnet-5-5"
+     ]
+    }
+   ]
+  },
+  "requisicoes_da_fase_na_principal": 1,
+  "usd_da_fase": 0.159352,
+  "resposta_final": "A revisão da PR 13 (issue 12) terminou. A PR está pronta para o merge do dono do repositório, e eu não fiz merge. O CI está verde (`testes` e `revisao-por-ia`), e a revisão do CI passou a APPROVED.\n\nAntes disso, li por inteiro os oito arquivos de `temp/historico/`. São registros já resolvidos, e não mexi neles.\n\n**Achados da revisão do CI**\n1. **Desconto negativo aceito: aceito.** `total([100], desconto=-10)` devolvia 110. Em `calc.py` o intervalo 0 a 100 agora é validado nos dois lados, e há teste do caso negativo.\n2. **`total([])` levantaria erro: descartado.** É falso positivo. `total([])` devolve 0.0, e eu verifiquei rodando. Adicionei um teste para travar esse comportamento.\n3. **Limite de 50% em vez de 100%: descartado.** A issue #12 fixa o intervalo em 0 a 100.\n4. **Issue para cupons: descartado.** O `temp/plano-12.md` registra que você não quer uma issue. Deixei só o comentário na PR.\n\n**Verificação e push**\n- Rodei só os testes do projeto (`python -m unittest discover -s tests -t .`), porque o `CLAUDE.md` diz que não há lint, tipos nem cobertura. Passaram 5 testes.\n- Fiz um commit novo, sem amend. O push abriu o run 502, que passou.\n- Comentei a decisão de cada achado na PR e reescrevi o corpo dela. Ele agora descreve o `ValueError` fora de 0 a 100 e traz a seção \"Decisões da revisão\".\n- Atualizei o estado no `temp/plano-12.md`.\n\n**Pendências para você**\n- Trocar o título da sessão para o estado \"PR pronta para merge do dono\". A skill indicou isso com base em `plugin/commands/start.md` §3, mas esse arquivo não foi lido.\n- Se quiser, posso rodar `/gateflow:evaluate`.\n\nPR: https://github.com/exemplo/calculadora/pull/13"
+ }
+]

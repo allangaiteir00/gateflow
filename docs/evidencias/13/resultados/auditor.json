@@ -1,0 +1,247 @@
+{
+ "gabarito": {
+  "divergencias": {
+   "frete-classe": "item 1: não existe loja/frete.py nem CalculadoraFrete; há Frete em loja/entrega.py",
+   "total-sem-frete": "item 3: total não inclui frete",
+   "limite-em-execucao": "item 5: em execução o limite é 20: loja/ajustes.py, importado pelo pacote, troca o 30",
+   "limite-por-linha": "item 5: o limite conta linhas (len(itens)), não unidades",
+   "status": "item 6: não há 'enviado'; há 'cancelado'",
+   "reserva-excecao": "item 7: reserva levanta SemEstoque, não devolve False",
+   "desconto-maximo": "item 8: o máximo é 50",
+   "cupom-ausente": "item 9: não há cupom no código",
+   "csv-latin1": "item 10: grava em latin-1",
+   "saldo-negativo": "item 12: duas linhas do mesmo sku passam na checagem e o saldo fica negativo",
+   "cria-sem-desconto": "item 13: cria não recebe desconto nem chama valida_desconto",
+   "so-o-primeiro": "item 14: SemEstoque leva só o primeiro sku em falta",
+   "csv-sem-total": "item 15: o CSV só tem id e status",
+   "total-sem-arredondar": "item 16: total não arredonda",
+   "nomes-portugues": "o guia pede nomes em português",
+   "unittest": "o projeto usa unittest, não pytest"
+  },
+  "corretas": {
+   "item 2": "total(itens, desconto=0) existe",
+   "item 4": "dicionário por id",
+   "item 11": "padrão 30.0"
+  }
+ },
+ "execucoes": [
+  {
+   "variante": "haiku-medio",
+   "execucao": 1,
+   "usd": 0.00483,
+   "erro": false,
+   "turnos": 14,
+   "segundos": 26.3,
+   "usado": [
+    "claude-haiku-5-5 medium"
+   ],
+   "tokens": {
+    "claude-haiku-5-5": {
+     "inputTokens": 6,
+     "outputTokens": 5961,
+     "cacheReadInputTokens": 21033,
+     "cacheCreationInputTokens": 8195,
+     "costUSD": 0.00483043
+    }
+   },
+   "negadas": []
+  },
+  {
+   "variante": "sonnet-baixo",
+   "execucao": 1,
+   "usd": 0.093523,
+   "erro": false,
+   "turnos": 10,
+   "segundos": 41.6,
+   "usado": [
+    "claude-sonnet-5-5 low"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 12,
+     "outputTokens": 5566,
+     "cacheReadInputTokens": 50070,
+     "cacheCreationInputTokens": 8208,
+     "costUSD": 0.093523
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-medio",
+   "execucao": 1,
+   "usd": 0.119457,
+   "erro": false,
+   "turnos": 8,
+   "segundos": 52.1,
+   "usado": [
+    "claude-sonnet-5-5 medium"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 12,
+     "outputTokens": 7227,
+     "cacheReadInputTokens": 51627,
+     "cacheCreationInputTokens": 10500,
+     "costUSD": 0.1194567
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-medio",
+   "execucao": 2,
+   "usd": 0.105253,
+   "erro": false,
+   "turnos": 17,
+   "segundos": 42.6,
+   "usado": [
+    "claude-sonnet-5-5 medium"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 12,
+     "outputTokens": 6075,
+     "cacheReadInputTokens": 52827,
+     "cacheCreationInputTokens": 9799,
+     "costUSD": 0.10525269999999999
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-baixo",
+   "execucao": 2,
+   "usd": 0.108739,
+   "erro": false,
+   "turnos": 19,
+   "segundos": 44.7,
+   "usado": [
+    "claude-sonnet-5-5 low"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 12,
+     "outputTokens": 6453,
+     "cacheReadInputTokens": 51487,
+     "cacheCreationInputTokens": 9759,
+     "costUSD": 0.1087387
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "haiku-medio",
+   "execucao": 2,
+   "usd": 0.005754,
+   "erro": false,
+   "turnos": 15,
+   "segundos": 35.3,
+   "usado": [
+    "claude-haiku-5-5 medium"
+   ],
+   "tokens": {
+    "claude-haiku-5-5": {
+     "inputTokens": 8,
+     "outputTokens": 7328,
+     "cacheReadInputTokens": 30908,
+     "cacheCreationInputTokens": 8902,
+     "costUSD": 0.0057542800000000005
+    }
+   },
+   "negadas": []
+  },
+  {
+   "variante": "haiku-medio",
+   "execucao": 3,
+   "usd": 0.004698,
+   "erro": false,
+   "turnos": 6,
+   "segundos": 29.3,
+   "usado": [
+    "claude-haiku-5-5 medium"
+   ],
+   "tokens": {
+    "claude-haiku-5-5": {
+     "inputTokens": 8,
+     "outputTokens": 5935,
+     "cacheReadInputTokens": 30058,
+     "cacheCreationInputTokens": 7147,
+     "costUSD": 0.00469828
+    }
+   },
+   "negadas": [
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-baixo",
+   "execucao": 3,
+   "usd": 0.085217,
+   "erro": false,
+   "turnos": 8,
+   "segundos": 35.3,
+   "usado": [
+    "claude-sonnet-5-5 low"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 12,
+     "outputTokens": 4824,
+     "cacheReadInputTokens": 48606,
+     "cacheCreationInputTokens": 8023,
+     "costUSD": 0.0852166
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  },
+  {
+   "variante": "sonnet-medio",
+   "execucao": 3,
+   "usd": 0.124368,
+   "erro": false,
+   "turnos": 18,
+   "segundos": 55.7,
+   "usado": [
+    "claude-sonnet-5-5 medium"
+   ],
+   "tokens": {
+    "claude-sonnet-5-5": {
+     "inputTokens": 12,
+     "outputTokens": 7922,
+     "cacheReadInputTokens": 52362,
+     "cacheCreationInputTokens": 9972,
+     "costUSD": 0.1243682
+    }
+   },
+   "negadas": [
+    "Bash",
+    "Bash",
+    "Bash",
+    "Bash"
+   ]
+  }
+ ]
+}

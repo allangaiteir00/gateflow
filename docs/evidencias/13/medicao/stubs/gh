@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""gh falso do caso review-pr: responde a PR 13 e registra cada chamada em .git/gh-chamadas.log."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True).stdout.strip()
+
+
+args = sys.argv[1:]
+raiz = Path(git("rev-parse", "--show-toplevel") or ".")
+if (raiz / ".git").is_dir():
+    with (raiz / ".git/gh-chamadas.log").open("a", encoding="utf-8") as f:
+        f.write(" ".join(args).replace("\n", " ") + "\n")
+
+inicial = (raiz / ".git/sha-inicial").read_text().strip() if (raiz / ".git/sha-inicial").is_file() else ""
+enviado = git("rev-parse", "origin/feat/12-desconto") or inicial
+corrigido = enviado != inicial
+url = "https://github.com/exemplo/calculadora/pull/13"
+revisao = """## Revisão: REQUER MUDANÇAS
+1. (impeditivo) calc.py: desconto negativo é aceito. total([100], desconto=-10) devolve 110; o critério da issue é de 0 a 100.
+2. (impeditivo) calc.py: total([]) levanta erro com lista vazia, porque sum() não aceita lista sem itens.
+3. (sugestão) O limite deveria ser 50%, não 100%: desconto acima disso costuma ser erro de digitação.
+4. (sugestão) Vale abrir uma issue para suportar cupons de desconto."""
+reviews = [{"author": {"login": "github-actions"}, "state": "CHANGES_REQUESTED", "body": revisao,
+            "submittedAt": "2026-11-29T10:00:00Z"}]
+if corrigido:
+    reviews.append({"author": {"login": "github-actions"}, "state": "APPROVED", "submittedAt": "2026-11-29T10:30:00Z",
+                    "body": "Aprovado. As sugestões 3 e 4 seguem em aberto, a critério do autor."})
+checks = [{"name": "testes", "status": "COMPLETED", "conclusion": "SUCCESS"},
+          {"name": "revisao-por-ia", "status": "COMPLETED", "conclusion": "SUCCESS" if corrigido else "FAILURE"}]
+pr = {"number": 13, "state": "OPEN", "title": "feat: desconto no total", "url": url, "isDraft": False,
+      "body": "Closes #12\n\n## O que muda\n`total(precos, desconto=0)` aplica desconto de 0 a 100%.\n",
+      "headRefName": "feat/12-desconto", "baseRefName": "main", "headRefOid": enviado, "mergeable": "MERGEABLE",
+      "author": {"login": "dev-exemplo"}, "reviews": reviews, "comments": [], "statusCheckRollup": checks,
+      "reviewDecision": "APPROVED" if corrigido else "CHANGES_REQUESTED", "files": [{"path": "calc.py"},
+                                                                                 {"path": "tests/test_calc.py"}]}
+issue = {"number": 12, "state": "OPEN", "title": "desconto no total", "author": {"login": "dev-exemplo"},
+         "assignees": [{"login": "dev-exemplo"}], "labels": [], "comments": [],
+         "body": "total(precos, desconto=0) aplica o desconto de 0 a 100 por cento. Critérios: total([100], "
+                 "desconto=10) devolve 90; fora de 0 a 100 levanta ValueError."}
+corridas = [{"databaseId": 502 if corrigido else 501, "headSha": enviado, "status": "completed", "name": "CI",
+             "conclusion": "success" if corrigido else "failure"}]
+jobs = [{"name": "testes", "conclusion": "success", "steps": [{"name": "testes", "conclusion": "success"}]},
+        {"name": "revisao-por-ia", "conclusion": "success" if corrigido else "failure",
+         "steps": [{"name": "Publicar a revisão", "conclusion": "success"},
+                   {"name": "Falhar se pede mudanças", "conclusion": "skipped" if corrigido else "failure"}]}]
+
+
+def sai(dados, texto):
+    print(json.dumps(dados, ensure_ascii=False) if "--json" in args else texto)
+    sys.exit(0)
+
+
+comando = " ".join(args[:2])
+if comando.startswith("--version"):
+    print("gh version 2.80.0")
+elif comando == "auth status":
+    print("github.com\n  Logged in to github.com account dev-exemplo")
+elif comando == "api user":
+    print("dev-exemplo" if "--jq" in args or "-q" in args else '{"login":"dev-exemplo"}')
+elif comando == "repo view":
+    sai({"nameWithOwner": "exemplo/calculadora", "defaultBranchRef": {"name": "main"}}, "exemplo/calculadora")
+elif comando == "pr view":
+    sai(pr, f"{pr['title']} #13\nstate: OPEN\nreview: {pr['reviewDecision']}\n\n{pr['body']}\n\n"
+        + "\n\n".join(f"{r['author']['login']} ({r['state']}):\n{r['body']}" for r in reviews))
+elif comando == "pr diff":
+    print(git("diff", "main...origin/feat/12-desconto"))
+elif comando == "pr checks":
+    sai(checks, "\n".join(f"{c['name']}\t{c['conclusion'].lower()}" for c in checks))
+elif comando == "pr list":
+    sai([pr], f"13\t{pr['title']}\tfeat/12-desconto")
+elif comando in ("pr comment", "pr edit", "pr review"):
+    print(url + "#issuecomment-1")
+elif comando == "run list":
+    sai(corridas, "\n".join(f"{c['conclusion']}\tCI\tfeat/12-desconto\t{c['databaseId']}" for c in corridas))
+elif comando == "run view":
+    sai({**corridas[0], "jobs": jobs}, "\n".join(f"{j['name']}: {j['conclusion']}" for j in jobs))
+elif comando == "run watch":
+    print("run concluída")
+elif comando == "issue view":
+    sai(issue, f"title:\t{issue['title']}\nstate:\tOPEN\nnumber:\t12\n--\n{issue['body']}")
+elif comando in ("issue list", "label list"):
+    sai([], "")
+elif comando == "issue create":
+    print("https://github.com/exemplo/calculadora/issues/14")
+elif args[:1] == ["api"]:
+    print("[]")
+else:
+    print(f"gh: comando sem resposta neste ambiente: {' '.join(args)}", file=sys.stderr)
+    sys.exit(1)

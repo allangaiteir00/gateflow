@@ -2,6 +2,7 @@
 name: multi-angle-reviewer
 description: "[Gateflow] Revisa um diff/PR sob UM ângulo (linha a linha, comportamento removido, cross-file, reuso, simplificação, eficiência, altitude, convenções ou contrato da issue) e devolve achados verificados e numerados. Use sem revisão por IA no CI (inclui o modo Local) ou com a PR ainda sem poder abrir, uma chamada por ângulo, em paralelo; não repete a do CI (seção 6 de implementation-workflow.md). Ao verificar os achados, escreva uma linha para cada um: `DECISÃO 1.1: aceito` ou `DECISÃO 1.1: descartado (motivo)`."
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 > **Plugin gateflow.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `gateflow:` (ex.: `/gateflow:evidence`, agente `gateflow:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
