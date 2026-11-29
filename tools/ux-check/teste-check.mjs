@@ -13,8 +13,20 @@ const pagina = (corpo) => `<!doctype html><html lang="pt-BR"><head><meta charset
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Teste</title></head>
 <body><main><h1>Teste</h1>${corpo}</main></body></html>`;
 
+// Cada botão muda a tela um pouco depois do clique, como uma resposta que ainda vem do servidor.
+const depois = (nome, mudanca) =>
+  `<button id="muda-${nome}" onclick="setTimeout(() => { ${mudanca} }, 800)">muda ${nome}</button>`;
+const el = (id) => `document.getElementById('${id}')`;
+
 const PAGINAS = {
   '/ok/': pagina('<p>ok</p>'),
+  '/atrasado/': pagina(`<p id="aparece" hidden>chegou</p><p id="some">carregando</p><p id="fixo">antes</p>
+<button id="trava">Salvar</button><button id="libera" disabled>Enviar</button>
+${depois('aparece', `${el('aparece')}.hidden = false`)}
+${depois('some', `${el('some')}.remove()`)}
+${depois('texto', `document.querySelector('main').insertAdjacentHTML('beforeend', '<p id=novo>depois</p>')`)}
+${depois('trava', `${el('trava')}.disabled = true`)}
+${depois('libera', `${el('libera')}.disabled = false`)}`),
   '/largo/': pagina('<div style="width:800px">largo</div>'),
   '/erro/': pagina('<script>console.error("falha proposital")</script>'),
   '/excecao/': pagina('<script>throw new Error("excecao proposital")</script>'),
@@ -55,7 +67,6 @@ function rodar(args, env) {
       env: {
         ...base,
         GATEFLOW_UX_CHECK_BASE_URL: `http://127.0.0.1:${servidor.address().port}`,
-        GATEFLOW_UX_CHECK_HEADLESS: 'true',
         GATEFLOW_UX_CHECK_SCREENSHOT_DIR: temp,
         ...env,
       },
@@ -78,15 +89,42 @@ const semRolagem = { action: 'expectNoHorizontalScroll' };
 const semErro = { action: 'expectNoConsoleErrors' };
 const semLogin = { GATEFLOW_UX_CHECK_NO_LOGIN: 'true' };
 const estreita = { width: 360, height: 800 };
+const limiteCurto = { ...semLogin, GATEFLOW_UX_CHECK_STEP_TIMEOUT: '500' };
+const clicar = (nome) => ({ action: 'click', selector: `#muda-${nome}` });
+
+// Sem clique a tela não muda: a asserção tem de falhar quando o limite do passo acaba.
+const nuncaMuda = [
+  [{ action: 'expectVisible', selector: '#aparece' }, 'esperava "#aparece" visível'],
+  [{ action: 'expectHidden', selector: '#some' }, 'esperava "#some" escondido'],
+  [{ action: 'expectText', selector: '#fixo', text: 'depois' }, 'achou "antes"'],
+  [{ action: 'expectText', selector: '#novo', text: 'depois' }, 'o elemento não apareceu'],
+  [{ action: 'expectDisabled', selector: '#trava' }, 'esperava "#trava" desabilitado'],
+  [{ action: 'expectDisabled', selector: '#nao-existe' }, 'esperava "#nao-existe" desabilitado'],
+  [{ action: 'expectEnabled', selector: '#libera' }, 'esperava "#libera" habilitado'],
+  [{ action: 'expectHidden', selector: 'p[' }, 'passo 0 (expectHidden p[)'],
+].map(([passo, trecho]) => [`${passo.action} em ${passo.selector} falha`,
+  fluxo({ path: '/atrasado/', steps: [passo] }), limiteCurto, 1, [trecho]]);
 
 const casos = [
+  ...nuncaMuda,
+  ['as asserções esperam o conteúdo atrasado', fluxo({ path: '/atrasado/', steps: [
+    clicar('aparece'), { action: 'expectVisible', selector: '#aparece' },
+    clicar('some'), { action: 'expectHidden', selector: '#some' },
+    clicar('texto'), { action: 'expectText', selector: '#novo', text: 'depois' },
+    clicar('trava'), { action: 'expectDisabled', selector: '#trava' },
+    clicar('libera'), { action: 'expectEnabled', selector: '#libera' },
+  ] }), semLogin, 0, ['10 passo(s) concluído(s)']],
+  ['pedir a janela aberta sem janela não prende o teste', ['/ok/'],
+    { ...semLogin, GATEFLOW_UX_CHECK_HEADLESS: 'true', GATEFLOW_UX_CHECK_KEEP_OPEN: 'true' }, 0,
+    ['navegador: sem janela']],
   ['sem credenciais e sem a opção, continua exigindo', ['/ok/'], {}, 2, ['Faltam GATEFLOW_TEST_USER_EMAIL']],
   ['com credenciais, continua fazendo login', ['/painel/'],
     { GATEFLOW_TEST_USER_EMAIL: 'teste@exemplo.test', GATEFLOW_TEST_USER_PASSWORD: 'valor-de-teste' }, 0, ['Login OK']],
   ['login recusado em outro caminho é erro', ['/painel/'],
     { GATEFLOW_TEST_USER_EMAIL: 'teste@exemplo.test', GATEFLOW_TEST_USER_PASSWORD: 'valor-de-teste',
       GATEFLOW_UX_CHECK_LOGIN_PATH: '/contas/entrar/' }, 1, ['continuou em /contas/entrar/']],
-  ['sem login, por caminhos', ['/ok/'], semLogin, 0, ['Sem login', 'janela: 1280x720', 'console: 0 erro(s)']],
+  ['sem login, por caminhos e sem abrir janela', ['/ok/'], semLogin, 0,
+    ['navegador: sem janela', 'Sem login', 'janela: 1280x720', 'console: 0 erro(s)']],
   ['sem login, duas larguras com nomes', fluxo([
     { path: '/ok/', name: 'ok-360', viewport: estreita, steps: [semRolagem, semErro] },
     { path: '/ok/', name: 'ok-1440', viewport: { width: 1440, height: 900 }, steps: [semRolagem, semErro] },

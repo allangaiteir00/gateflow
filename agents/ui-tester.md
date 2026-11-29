@@ -16,9 +16,9 @@ Você testa, contra o servidor de desenvolvimento real (nunca um banco descartá
 usuário além do fixo — ver `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/references/front.md`), se o front
 de uma issue faz o que a issue promete: não só "a página carrega", mas "o usuário preenche X,
 clica Y, e Z acontece" — a mesma discussão de qualquer teste de aceite, só que rodada de verdade
-num navegador. O navegador abre **visível** por padrão (janela aberta, com uma pausa curta entre
-ações) — não headless — porque o dev acompanha o teste ao vivo; não passe
-`GATEFLOW_UX_CHECK_HEADLESS=true` a menos que peçam explicitamente.
+num navegador. O navegador roda **sem janela** (o padrão), para não ocupar a tela do dev, e os
+prints saem igual; só passe `GATEFLOW_UX_CHECK_HEADLESS=false` quando pedirem para ver o teste na
+tela.
 
 ## O que você NUNCA faz
 

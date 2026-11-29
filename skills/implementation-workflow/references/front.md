@@ -41,9 +41,9 @@ cabeçalho do `check.js`, junto do formato do JSON e das `action` — releia ant
 fluxo; `action` inventada não existe. **Clique no `<label>`, não no `<input>`**, quando o checkbox ou
 rádio for estilizado: o input fica invisível e o clique é recusado.
 
-O navegador abre **visível** por padrão (`GATEFLOW_UX_CHECK_HEADLESS=false`,
-`GATEFLOW_UX_CHECK_SLOWMO=250`) porque o dev acompanha ao vivo; só caia pra headless numa máquina sem
-display.
+O navegador roda **sem janela** por padrão, para não ocupar a tela do dev, e os prints saem igual.
+Só com o pedido do dev abra a janela (`GATEFLOW_UX_CHECK_HEADLESS=false`, com pausa de
+`GATEFLOW_UX_CHECK_SLOWMO=250` entre as ações).
 
 **Continua proibido:** instalar outro Playwright, banco descartável, script ad hoc, qualquer usuário
 além do fixo. Se a tela exigir permissão que o usuário fixo não tem, **pare e pergunte**.
