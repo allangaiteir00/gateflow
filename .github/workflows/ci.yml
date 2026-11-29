@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
 
 permissions:
   contents: read
@@ -23,7 +23,8 @@ jobs:
         with:
           node-version: 22
       - name: Plugin (sintaxe, manifestos, caminhos e versão)
-        run: python tools/verifica.py ${{ github.event_name == 'pull_request' && format('--base origin/{0}', github.base_ref) || '' }}
+        # a versão só é cobrada na liberação: PR para a main
+        run: python tools/verifica.py ${{ github.base_ref == 'main' && '--base origin/main' || '' }}
       - name: Sintaxe de JavaScript
         run: |
           node --check tools/ux-check/check.js
