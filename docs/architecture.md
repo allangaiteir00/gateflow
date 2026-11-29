@@ -1,0 +1,95 @@
+# Arquitetura
+
+Como as peças do plugin se ligam e o que vale quando duas dizem coisas diferentes. O repositório é o plugin e o marketplace que o distribui ([ADR 0001](decisions/0001-repositorio-como-marketplace.md)); branches e versão estão no [guia de PR](conventions/pr_guide.md) e no [ADR 0002](decisions/0002-develop-e-versao-na-liberacao.md).
+
+Quase tudo é instrução em Markdown, que o modelo lê e segue. Só `tools/` é código.
+
+## Peças
+| Peça | Onde | Quem aciona |
+|---|---|---|
+| comando `start` | `commands/start.md` | o dev: é a entrada do fluxo |
+| skills do dev: `assess-project`, `setup-project`, `evaluate` | `skills/<nome>/SKILL.md` | o dev |
+| skills internas: `implement-issue`, `evidence`, `review-pr` | `skills/<nome>/SKILL.md` | o fluxo (`user-invocable: false`) |
+| `implementation-workflow` | `skills/implementation-workflow/` | ninguém invoca: o comando e as skills internas mandam lê-la |
+| agentes | `agents/` | o fluxo, quando o caso aparece |
+| referências comuns | `references/` | comando e skills, que mandam ler |
+| ferramentas | `tools/` | o fluxo manda rodar; `verifica.py` é do CI e de quem desenvolve o plugin |
+
+| Agente | Quando | Modelo |
+|---|---|---|
+| `issue-auditor` | antes do plano, se a issue citar dependências ou mais de 6 arquivos de referência | `sonnet` |
+| `ux-designer` | superfície nova (tela, documento, e-mail), antes do front | o da sessão |
+| `ui-tester` | front alterado, antes da evidência | `sonnet` |
+| `multi-angle-reviewer` | revisão local do diff | o da sessão |
+
+## O caminho de uma tarefa
+```mermaid
+flowchart TD
+    S["/gateflow:start"] --> P["rules.md, preflight.py<br/>modes.md, checks.py task"]
+    P --> I["implement-issue<br/>lê implementation-workflow"]
+    I --> A["auditoria e plano<br/>issue-auditor"]
+    A -->|implemento?| C["branch e código<br/>ux-designer antes do front"]
+    C --> G["gate local<br/>ui-tester se houver front"]
+    G --> R["revisão local<br/>multi-angle-reviewer"]
+    R --> E["evidence"]
+    E -->|pode abrir| V["evidência versionada e enviada<br/>evidencia_pr.py, checks.py pr"]
+    V --> PR["PR e comentário"]
+    PR --> RP["review-pr até não haver pendência"]
+```
+
+- **Duas paradas:** "implemento?" depois do plano e "pode abrir" depois da evidência. O merge nunca é do fluxo.
+- **Modo Local (MVP):** a tarefa é um arquivo, não há PR e a entrega é um commit ([modos](../references/modes.md)).
+- **Revisão local:** quando o projeto não tem revisão por IA no CI, quando a PR ainda não pode ser aberta ou a pedido do dev.
+- **Sob demanda:** dentro de `implementation-workflow`, `references/front.md` entra se a issue tocar front, `references/django.md` se houver `manage.py`, `references/gate-detalhado.md` quando o sintoma aparecer e `ux-qa-flow.md` quando se quiser o diagrama.
+- **Fora do caminho:** `assess-project` só lê e encaminha para `setup-project`, que cria o que o dev aprovar a partir de `references/doc-templates.md`. Os dois rodam `preflight.py`. `evaluate` roda `evaluate.py` e, a pedido, audita o processo.
+
+## Contratos entre peças
+Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do plugin é conferida.
+
+| Contrato | Quem escreve | Quem depende |
+|---|---|---|
+| Título `<estado> · #<issue> · <título curto>` (no modo Local, `T<nnn>`) | `start.md` §3, via `set_session_title` | `evaluate.py`: o tempo e os tokens por estado saem das trocas de título; precisa de um dos emojis conhecidos, do nome do estado e do `·` |
+| `temp/evidencia/evidencia-<n>/RESUMO.md` | `evidence` | `checks.py pr` bloqueia sem o arquivo |
+| Corpo da PR com `Closes #<n>` e link do `RESUMO.md` num commit | `evidencia_pr.py` gera a seção `## Evidência`; o link exige pasta commitada e enviada | `checks.py pr --body-file` confere os dois |
+| Número de migration ou ADR (`migrations/`, `decisions/`, `adr/`) | a tarefa | `checks.py pr` bloqueia número já usado por PR aberta |
+| Base do projeto: `develop` quando existir | `rules.md` | `checks.py pr` escolhe `develop`, `main` ou `master`, nessa ordem |
+| Formato do JSON de fluxo e as `action` de `tools/ux-check/check.js` | o cabeçalho do `check.js` | `ui-tester` e `references/front.md` mandam rodar `check.js --flow` |
+| Nome e pasta de cada guia do projeto em uso | `setup-project`, ou o dev | `preflight.py` (`GUIAS`) só dá "ok" ao que casa com os padrões; `start` e `assess-project` partem disso |
+| Caminhos com `${CLAUDE_PLUGIN_ROOT}`, `<plugin>` ou `<RAIZ>` | todo Markdown | `verifica.py` falha se o arquivo citado não existir |
+
+## O que fica fora do repositório do plugin
+| Onde | O quê |
+|---|---|
+| `temp/` do projeto em uso | evidência antes do "pode abrir" |
+| `docs/evidencias/<n>/` do projeto em uso | evidência versionada, se o projeto não definir outra pasta |
+| `.claude/settings.local.json` do projeto em uso | usuário de teste e variáveis do `ux-check` |
+| `~/.gateflow/choices.json` | componente escolhido quando há parecidos (`preflight.py --escolha`) |
+| `~/.gateflow/evaluations.md` | histórico (`evaluate.py --salva`) |
+| `~/.gateflow/exclusoes.json` | conversas e intervalos que a avaliação ignora; escrito à mão |
+| `~/.claude/projects/` | conversas que o `evaluate.py` lê |
+| pasta do plugin instalado, `tools/ux-check/screenshots/<projeto>/` | prints do `ux-check`, salvo outra pasta por variável |
+
+## O que prevalece
+| Conflito | Vale | Escrito em |
+|---|---|---|
+| regra do repositório em uso × regra do gateflow | a do repositório, avisando o dev | `references/rules.md` |
+| texto de uma skill × `rules.md` | `rules.md` | abertura de `implement-issue`, `implementation-workflow`, `evidence` e `review-pr` |
+| trecho ilustrativo da issue × guia do projeto | o guia, com o desvio documentado | `implementation-workflow` §4 |
+| issue × código, dependência ou convenção, sem leitura óbvia | parar e perguntar ao dev | `implementation-workflow` §1, `implement-issue` |
+| arquivo ou comando citado pelo fluxo que o projeto não tem | o equivalente do projeto, ou dizer que a etapa não se aplica | `start.md` §4 |
+| projeto sem guia para o assunto | o código vizinho, dizendo isso | `start.md` §1 |
+| skill, agente ou comando parecido no repositório ou na máquina | a escolha registrada; em revisão e evidência, os do plugin, salvo escolha por outro | `start.md` §1 e §4 |
+| etapa prevista que não pode rodar | decisão do dev | `implementation-workflow` §1, `implement-issue` |
+| fonte do plugin × cópia instalada | correção de processo vai na fonte | abertura das skills internas e dos agentes |
+
+Pelas duas primeiras linhas, a ordem é: repositório em uso, `rules.md`, texto da skill.
+
+Pontos em aberto no texto atual:
+- Não há regra para conflito entre `start.md` e uma skill.
+- `rules.md` diz valer para toda skill e agente, mas só `start`, `implement-issue`, `implementation-workflow`, `evidence` e `review-pr` mandam lê-lo.
+- O §1 do `implementation-workflow` manda parar quando uma convenção conflita com um trecho da issue, o §4 manda seguir o guia, e o `implement-issue` limita a pergunta ao caso sem leitura óbvia.
+
+Onde há diagrama e regra, vale a regra: `references/session-states.md` remete a `commands/start.md`; em `skills/implementation-workflow/`, `ux-qa-flow.md` remete a `references/front.md`.
+
+## Limites
+As paradas e as ferramentas são passos que o fluxo manda seguir, não hooks: nada é barrado automaticamente. O CI deste repositório roda `verifica.py`, a sintaxe do JavaScript e o teste do `ux-check`.
