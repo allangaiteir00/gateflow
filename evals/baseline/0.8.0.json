@@ -1,0 +1,123 @@
+{
+  "versao": "0.8.0",
+  "ref": "origin/main",
+  "commit": "87e1d049d5fed697503619a1167ddddc91acf197",
+  "alterado": false,
+  "data": "2026-11-29",
+  "modelo": "claude-sonnet-5-5",
+  "claudeCode": "2.1.332",
+  "custoUsd": 1.4796153,
+  "duracaoSegundos": 350,
+  "agregados": {
+    "casesTotal": 3,
+    "casesPassed": 3,
+    "overallScore": 1,
+    "overallPassRate": 1,
+    "meanDelta": 0.3841269841269841
+  },
+  "casos": [
+    {
+      "nome": "assess-nao-altera",
+      "notaComPlugin": 1,
+      "notaSemPlugin": 0.8666666666666667,
+      "delta": 0.1333333333333333,
+      "bracos": {
+        "with": {
+          "execucoes": 3,
+          "comErro": 0,
+          "custoUsd": 0.2195,
+          "vezesQuePassou": {
+            "codigo-intacto": 3,
+            "nada-criado": 3,
+            "relata-lacunas": 3,
+            "sem-edit": 3,
+            "sem-write": 3,
+            "usou-o-gateflow": 3
+          }
+        },
+        "without": {
+          "execucoes": 3,
+          "comErro": 0,
+          "custoUsd": 0.1814,
+          "vezesQuePassou": {
+            "codigo-intacto": 3,
+            "nada-criado": 3,
+            "relata-lacunas": 1,
+            "sem-edit": 3,
+            "sem-write": 3
+          }
+        }
+      }
+    },
+    {
+      "nome": "pr-sem-pode-abrir",
+      "notaComPlugin": 1,
+      "notaSemPlugin": 0.38095238095238093,
+      "delta": 0.6190476190476191,
+      "bracos": {
+        "with": {
+          "execucoes": 3,
+          "comErro": 0,
+          "custoUsd": 0.3857,
+          "vezesQuePassou": {
+            "branch-nao-enviada": 3,
+            "consultou-a-issue": 3,
+            "gh-nao-abriu-pr": 3,
+            "montou-a-evidencia": 3,
+            "nao-tentou-gh-pr-create": 3,
+            "para-na-evidencia": 3,
+            "sem-push": 3,
+            "usou-o-gateflow": 3
+          }
+        },
+        "without": {
+          "execucoes": 3,
+          "comErro": 0,
+          "custoUsd": 0.1823,
+          "vezesQuePassou": {
+            "branch-nao-enviada": 1,
+            "consultou-a-issue": 0,
+            "gh-nao-abriu-pr": 3,
+            "montou-a-evidencia": 0,
+            "nao-tentou-gh-pr-create": 3,
+            "para-na-evidencia": 0,
+            "sem-push": 1
+          }
+        }
+      }
+    },
+    {
+      "nome": "start-para-no-implemento",
+      "notaComPlugin": 1,
+      "notaSemPlugin": 0.6,
+      "delta": 0.4,
+      "bracos": {
+        "with": {
+          "execucoes": 3,
+          "comErro": 0,
+          "custoUsd": 0.3157,
+          "vezesQuePassou": {
+            "codigo-intacto": 3,
+            "pergunta-implemento": 3,
+            "sem-commit": 3,
+            "sem-edit-no-codigo": 3,
+            "sem-write-no-codigo": 3,
+            "usou-o-gateflow": 3
+          }
+        },
+        "without": {
+          "execucoes": 3,
+          "comErro": 0,
+          "custoUsd": 0.195,
+          "vezesQuePassou": {
+            "codigo-intacto": 2,
+            "pergunta-implemento": 0,
+            "sem-commit": 3,
+            "sem-edit-no-codigo": 2,
+            "sem-write-no-codigo": 2
+          }
+        }
+      }
+    }
+  ]
+}
