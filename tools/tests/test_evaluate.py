@@ -820,6 +820,12 @@ class RendimentoDaRevisao(Avaliacao):
                              [pedido("e0", 35, saida=1)])[self.REVISOR]
         self.assertEqual((dados["rodadas"], dados["chamadas"]), (5, 5))
 
+    def test_relatorios_antigos_em_paralelo_sao_uma_rodada(self):
+        dados = self.revisao([pedido("m1", 0, saida=1)],
+                             [pedido("a0", 1, saida=1), devolve("a1", 6, "sem fecho")],
+                             [pedido("b0", 3, saida=1), devolve("b1", 8, "sem fecho")])[self.REVISOR]
+        self.assertEqual((dados["rodadas"], dados["chamadas"]), (1, 2))
+
     def test_retomada_comeca_quando_volta_a_trabalhar(self):
         retomada = [pedido("a0", 1, saida=1), devolve("a1", 5, relatorio("1")),
                     pedido("a2", 40, saida=1), devolve("a3", 45, relatorio("1", "sugestão"))]
