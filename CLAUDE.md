@@ -19,3 +19,6 @@ Plugin do Claude Code que conduz uma tarefa até a entrega. Este repositório é
 - `docs/conventions/pr_guide.md`: ao abrir branch, PR ou versão.
 - `docs/decisions/`: antes de mudar como o plugin é distribuído.
 - `references/rules.md`: regras que valem para quem usa o plugin.
+
+# Compact instructions
+Ao resumir a conversa, mantenha: a tarefa (número e objetivo), o caminho do plano, a branch, o estado do título da sessão, a parada pendente, as decisões do dev, o que já foi verificado e o que falta.

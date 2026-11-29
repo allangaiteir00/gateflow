@@ -1,4 +1,4 @@
-"""Checa o projeto da pasta atual: modo, guias, skills parecidas e ambiente. Só lê."""
+"""Checa o projeto da pasta atual: modo, trabalho pendente, guias, skills parecidas e ambiente. Só lê."""
 
 import json
 import os
@@ -18,7 +18,8 @@ def roda(*cmd):
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
     except (OSError, subprocess.TimeoutExpired):
         return None
-    return r.stdout.strip() if r.returncode == 0 else None
+    # só o fim: o espaço inicial é uma coluna do `git status`
+    return r.stdout.rstrip() if r.returncode == 0 else None
 
 
 raiz = Path(roda("git", "rev-parse", "--show-toplevel") or Path.cwd())
@@ -64,6 +65,98 @@ def acha(*padroes):
     return None
 
 
+def mudancas():
+    """Arquivos sem commit desta pasta, ou None se o git não respondeu. Worktree aninhado não conta."""
+    # sem `--no-optional-locks`, o status regrava o índice
+    saida = roda("git", "--no-optional-locks", "-C", str(raiz), "status", "--porcelain", "-z", "-uall",
+                 "--", ".", ":(exclude).claude/worktrees")
+    if saida is None:
+        return None
+    campos, arquivos = iter(saida.split("\0")), []
+    for campo in filter(None, campos):
+        arquivos.append(campo[3:])
+        if set("RC") & set(campo[:2]):
+            next(campos, None)  # o nome antigo
+    return arquivos
+
+
+def de_outra_branch(arquivos, atual):
+    """{branch: arquivos} com data de quando a pasta estava em outra branch, pelo reflog do HEAD.
+
+    É indício: rename e cópia mantêm a data antiga, e o rebase troca de branch sem a entrada lida aqui.
+    """
+    log = roda("git", "-C", str(raiz), "log", "-g", "--date=unix", "--format=%gd%x09%gs", "HEAD") or ""
+    # a mais nova primeiro
+    trocas = re.findall(r"^HEAD@\{(\d+)\}\tcheckout: moving from (\S+) to ", log, re.MULTILINE)
+    outras = {}
+    for arquivo in arquivos:
+        try:
+            gravado = (raiz / arquivo).lstat().st_mtime
+        except OSError:
+            continue  # apagado: não há data
+        # a primeira troca depois dessa data saiu da branch em que a pasta estava
+        depois = [de for quando, de in trocas if int(quando) > gravado]
+        if depois and depois[-1] != atual:
+            outras.setdefault(depois[-1], []).append(arquivo)
+    return outras
+
+
+def vivo(pid):
+    if sys.platform != "win32":
+        try:
+            os.kill(pid, 0)
+        except PermissionError:
+            return True  # existe, mas não aceita o sinal
+        except OSError:
+            return False
+        return True
+    # no Windows, `os.kill(pid, 0)` manda Ctrl+C em vez de só conferir
+    import ctypes
+    from ctypes import wintypes
+
+    k = ctypes.WinDLL("kernel32")
+    k.OpenProcess.restype = wintypes.HANDLE
+    processo = wintypes.HANDLE(k.OpenProcess(0x1000, False, pid))  # consulta limitada
+    if not processo:
+        return False
+    codigo = wintypes.DWORD()
+    leu = k.GetExitCodeProcess(processo, ctypes.byref(codigo))
+    k.CloseHandle(processo)
+    return bool(leu) and codigo.value == 259  # ainda rodando
+
+
+def raiz_de(pasta):
+    return next((p for p in (pasta, *pasta.parents) if (p / ".git").exists()), pasta)
+
+
+def outras_sessoes():
+    """Sessões vivas do Claude Code nesta pasta, fora a atual.
+
+    O registro é interno do Claude Code: o que não der para ler fica de fora.
+    """
+    meu_id, meu_pid = os.environ.get("CLAUDE_CODE_SESSION_ID"), os.environ.get("CLAUDE_PID")
+    if os.environ.get("CLAUDECODE") and not (meu_id or meu_pid):
+        return  # sem como separar a sessão atual das outras
+    for registro in sorted((HOME / "sessions").glob("*.json")):
+        try:
+            s = json.loads(registro.read_text(encoding="utf-8"))
+            pid, pasta = int(s["pid"]), Path(s["cwd"]).resolve()
+            if str(pid) == meu_pid or (meu_id and s.get("sessionId") == meu_id):
+                continue
+            if not pasta.is_dir() or raiz_de(pasta) != raiz.resolve() or not vivo(pid):
+                continue
+            texto = f"{s.get('name') or 'sem nome'} ({s.get('status') or 'estado desconhecido'})"
+        except Exception:  # formato de terceiro: nada ali derruba o preflight
+            continue
+        # numa linha só e sem caractere que o print recuse
+        yield " ".join(texto.split()).encode("utf-8", "replace").decode("utf-8")
+
+
+def alguns(arquivos):
+    resto = len(arquivos) - 5
+    return ", ".join(arquivos[:5]) + (f" (+{resto})" if resto > 0 else "")
+
+
 # (nome, essencial no MVP, essencial no produto, padrões)
 GUIAS = [
     ("README", 1, 1, ["README*"]),
@@ -86,6 +179,23 @@ estagio = "produto" if remoto else "mvp"
 print(f"# Checagem do projeto: {raiz}")
 print(f"Git: {'sim' if tem_git else 'não'} | remoto: {remoto or 'não'}")
 print(f"Modo sugerido: {'GitHub' if remoto else 'Local (MVP)'}")
+print("\n## Trabalho na pasta")
+pendentes = mudancas() if tem_git else []
+sessoes = list(outras_sessoes())
+if pendentes is None:
+    print("- não consegui conferir mudanças sem commit; rode `git status`")
+elif pendentes:
+    atual = roda("git", "branch", "--show-current")
+    onde = f"na branch `{atual}`" if atual else "sem branch (HEAD solto)"
+    print(f"- AVISO: {len(pendentes)} arquivo(s) sem commit {onde}: {alguns(pendentes)}")
+    for branch, arquivos in de_outra_branch(pendentes, atual).items():
+        if re.fullmatch(r"[0-9a-f]{40,}", branch):
+            branch = branch[:7]  # HEAD solto: o reflog guarda o commit inteiro
+        print(f"  - pode ser de outra branch (data de quando a pasta estava em `{branch}`): {alguns(arquivos)}")
+for sessao in sessoes:
+    print(f"- AVISO: outra sessão do Claude Code aberta nesta pasta: {sessao}")
+if pendentes == [] and not sessoes:
+    print("- sem mudança pendente nem outra sessão detectada")
 print(f"\n## Guias (estágio considerado: {estagio})")
 faltam = []
 for nome, mvp, prod, padroes in GUIAS:

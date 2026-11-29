@@ -9,6 +9,7 @@ Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) 
 - Consulte **na hora**; não reaproveite lista de antes.
 - Rode `python <plugin>/tools/checks.py task <issue>`: responsável, estado, PR e branch já existentes.
 - Com outra pessoa, ou com PR aberta de outra pessoa: pare e avise. PR sua já aberta: é retomada; confirme com o dev.
+- **Uma tarefa por pasta**: rode `python <plugin>/tools/preflight.py`; com aviso de mudança sem commit ou de outra sessão na pasta, mostre ao dev antes de seguir. Se for de outra tarefa, trabalhe num worktree próprio (`git worktree add ../<nome> -b <branch> <base>`) e não leve, commite nem descarte o que é dela.
 
 ## Antes de planejar
 - Número repetido (migration, ADR): veja os arquivos das PRs abertas (`gh pr list --json number,files`) e avise antes de escrever código.
