@@ -14,6 +14,9 @@ uma vez, e o histórico que uma bifurcação copia fica só com a original.
 Tempo: o ativo soma os intervalos de menos de 5 min da conversa principal; o corrido vai do primeiro ao
 último evento; a espera pelo dev vai da última atividade do agente até a mensagem ou a resposta dele.
 A versão do plugin é a do caminho do texto que ele carregou na conversa; sem esse caminho, "desconhecida".
+Rendimento da revisão: os achados saem das linhas ACHADO e REVISÃO do relatório do multi-angle-reviewer; aceito e
+descartado, das linhas "DECISÃO <número>: aceito|descartado" da conversa principal, ligadas ao relatório mais recente
+já entregue com aquele número. Rodada é um lote: abre outra a chamada que começa depois de um relatório dele chegar.
 --salva grava o texto em ~/.gateflow/evaluations.md e uma linha JSON em ~/.gateflow/evaluations.jsonl;
 reavaliar o mesmo recorte do mesmo projeto substitui a linha.
 """
@@ -62,6 +65,12 @@ INTERRUPCAO = "[Request interrupted"
 # ferramentas que param o agente até o dev responder
 PERGUNTAS = {"AskUserQuestion", "ExitPlanMode"}
 MAIORES = 5
+REVISOR = "multi-angle-reviewer"
+# linhas fixas do formato de agents/multi-angle-reviewer.md
+ACHADO = re.compile(r"ACHADO (\d+\.\d+)\s*·\s*(impeditivo|sugestão)\b", re.I)
+FECHO = re.compile(r"REVISÃO\s*·\s*ângulo\s+(\d+(?:\s*\+\s*\d+)*)\s*·\s*achados:\s*(\d+)", re.I)
+DECISAO = re.compile(r"DECISÃO (\d+\.\d+)\s*:\s*(aceito|descartado)\b", re.I)
+MARCACAO = re.compile(r"^(?:\s|[>#-]|\d+[.)]\s)+")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--branch")
@@ -279,6 +288,86 @@ def vigente(marcos, t, antes):
     return marcos[i][1] if i >= 0 else antes
 
 
+def linhas_fixas(texto, padrao):
+    """Linhas que começam pelo padrão, sem a marcação do Markdown."""
+    for linha in texto.split("\n"):
+        r = padrao.match(MARCACAO.sub("", re.sub(r"[*`]", "", linha)))
+        if r:
+            yield r
+
+
+def le_relatorio(texto):
+    """Ângulo e achados de um relatório com fecho; achados é None se a quantidade declarada não bate."""
+    fechos = list(linhas_fixas(texto, FECHO))
+    if not fechos:
+        return None
+    linhas = [(r[1], r[2].lower()) for r in linhas_fixas(texto, ACHADO)]
+    achados = dict(linhas)
+    confere = len(achados) == len(linhas) == int(fechos[-1][2])
+    return {"angulo": re.sub(r"\s", "", fechos[-1][1]), "achados": achados if confere else None}
+
+
+def entregas(eventos):
+    """Relatórios que um subagente entregou: pelo SubagentHandback; sem ele, nas próprias respostas."""
+    devolvidos = [(e, str((x.get("input") or {}).get("message") or "")) for e in eventos for x in blocos(e)
+                  if x.get("type") == "tool_use" and x.get("name") == "SubagentHandback"]
+    respostas = [(e, texto_de(e)) for e in eventos]
+    for candidatos in (devolvidos, respostas):
+        # o mesmo texto repetido é o mesmo relatório
+        lidos = {texto: (e, r) for e, texto in reversed(candidatos) if (r := le_relatorio(texto))}
+        if lidos:
+            return sorted(lidos.values(), key=lambda x: x[0]["timestamp"])
+    return []
+
+
+def chamadas_do_revisor(execucoes, custos):
+    """Uma chamada por relatório entregue; execução sem relatório legível vale uma, sem contagem."""
+    chamadas = []
+    for (revisor, execucao), eventos in execucoes.items():
+        inicio, usd = hora(eventos[0]["timestamp"]), custos[execucao]
+        for e, relatorio in entregas(eventos) or [(None, {"angulo": "-", "achados": None})]:
+            fim = hora(e["timestamp"]) if e else None
+            chamadas.append({"revisor": revisor, "inicio": inicio, "fim": fim, "usd": usd, "decisoes": {}, **relatorio})
+            # execução retomada: o relatório seguinte é outra chamada, e o custo fica na primeira
+            inicio, usd = fim, 0
+    return sorted(chamadas, key=lambda c: c["inicio"])
+
+
+def numera_rodadas(chamadas, sessao):
+    """Nas chamadas em ordem de início, abre rodada a que começa depois de um relatório da rodada chegar."""
+    rodada, entregues = 0, []
+    for c in chamadas:
+        if not rodada or any(fim <= c["inicio"] for fim in entregues):
+            rodada, entregues = rodada + 1, []
+        if c["fim"]:
+            entregues.append(c["fim"])
+        c["rodada"] = (sessao, rodada)
+
+
+def decide(chamadas, texto, quando):
+    """Liga cada linha DECISÃO ao relatório mais recente, já entregue, que tem o número; a última vale."""
+    for r in linhas_fixas(texto, DECISAO):
+        com_o_numero = [c for c in chamadas if c["fim"] and c["fim"] <= quando and r[1] in (c["achados"] or {})]
+        if com_o_numero:
+            max(com_o_numero, key=lambda c: c["fim"])["decisoes"][r[1]] = r[2].lower()
+
+
+def rendimento(chamadas):
+    """Contagem de um conjunto de chamadas; sem nenhum relatório contável, os achados ficam sem número."""
+    contaveis = [c for c in chamadas if c["achados"] is not None]
+    achados = [(classe, c["decisoes"].get(n)) for c in contaveis for n, classe in c["achados"].items()]
+    contagem = {"achados": len(achados),
+                "impeditivos": sum(classe == "impeditivo" for classe, _ in achados),
+                "aceitos": sum(d == "aceito" for _, d in achados),
+                "descartados": sum(d == "descartado" for _, d in achados),
+                "sem_decisao": sum(d is None for _, d in achados)}
+    if not contaveis:
+        contagem = dict.fromkeys(contagem)
+    return {"rodadas": len({c["rodada"] for c in chamadas}), "chamadas": len(chamadas),
+            "sem_contagem": len(chamadas) - len(contaveis), **contagem,
+            "usd": round(sum(c["usd"] for c in chamadas), 6)}
+
+
 # conversas do recorte, agrupadas pelo id (uma conversa pode ter cópia em mais de uma pasta)
 grupos, ignoradas = collections.defaultdict(list), set()
 for f in ARQUIVOS:
@@ -308,6 +397,7 @@ vistos, copiados = set(), set()
 registrado, alheias = collections.defaultdict(set), set()
 por_agente, usd_tipo = collections.defaultdict(collections.Counter), collections.Counter()
 saidas, por_conversa = collections.defaultdict(collections.Counter), []
+revisoes = []
 for sessao, arquivos in sorted(grupos.items(), key=ordem):
     principal, subagentes = [], {}
     for f in arquivos:
@@ -359,6 +449,7 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
     ferramentas, execucoes = collections.defaultdict(collections.Counter), collections.defaultdict(set)
     chamadas = {x.get("id"): str(x.get("name")) for _, _, e in eventos for x in blocos(e) if x.get("type") == "tool_use"}
     devolvidos, compactacoes, horarios, contados = set(), {}, [], set()
+    do_revisor, custo_execucao, falas = collections.defaultdict(list), collections.Counter(), []
     for agente, execucao, ev in eventos:
         sec = execucao is not None
         if not vale(ev):
@@ -370,6 +461,10 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
         if ev.get("uuid"):
             contados.add(ev["uuid"])
         estado = vigente(marcos, t, "sem estado")
+        if sec and agente.split(":")[-1] == REVISOR and ev.get("type") == "assistant":
+            do_revisor[agente, execucao].append(ev)
+        elif agente == "principal" and ev.get("type") == "assistant":
+            falas.append((texto_de(ev), t))
         if not sec:
             if anterior and (t - anterior).total_seconds() < 300:
                 s["ativo"] += (t - anterior).total_seconds()
@@ -428,6 +523,8 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             alvo["usd"] += sum(parcelas)
         if agente == "principal":
             s["contexto"] = max(s["contexto"], v[0] + v[2] + v[3])
+        if execucao:
+            custo_execucao[execucao] += sum(parcelas)
 
     # espera pelo dev: do último sinal do agente até a mensagem ou a resposta dele, as duas pontas no recorte
     ultima = None
@@ -455,6 +552,11 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             por_agente[agente].update(custos[agente])
             por_agente[agente]["execucoes"] += len(quais)
         usd_tipo.update(tipos)
+        chamadas_revisao = chamadas_do_revisor(do_revisor, custo_execucao)
+        numera_rodadas(chamadas_revisao, sessao)
+        for texto_dito, quando in falas:
+            decide(chamadas_revisao, texto_dito, quando)
+        revisoes += chamadas_revisao
         for nome, valores in ferramentas.items():
             saidas[nome].update(valores)
         pedidos = [x for f in arquivos if (x := primeiro_pedido(f))]
@@ -527,6 +629,24 @@ saida += tabela("Custo por agente", ("agente", "execuções", *CAMPOS, "US$", "%
     for nome, s in sorted(por_agente.items(), key=lambda x: -x[1]["usd"])])
 saida += tabela("Custo por tipo de token", ("tipo", "tokens", "US$", "% do US$"), [
     (c, fmt(total[c]), f"{usd_tipo[c]:.2f}", parte(usd_tipo[c], total["usd"])) for c in CAMPOS])
+revisao = {}
+for nome in sorted({c["revisor"] for c in revisoes}):
+    dele = [c for c in revisoes if c["revisor"] == nome]
+    revisao[nome] = {**rendimento(dele), "por_angulo": {
+        angulo: rendimento([c for c in dele if c["angulo"] == angulo])
+        for angulo in sorted({c["angulo"] for c in dele})}}
+if revisao:
+    saida += tabela("Rendimento da revisão",
+                    ("revisor", "ângulo", "rodadas", "chamadas", "sem contagem", "achados", "impeditivos", "aceitos",
+                     "descartados", "sem decisão", "US$"),
+                    [(nome, angulo, *("-" if r[k] is None else r[k] for k in (
+                        "rodadas", "chamadas", "sem_contagem", "achados", "impeditivos", "aceitos", "descartados",
+                        "sem_decisao")), f"{r['usd']:.2f}")
+                     for nome, dele in revisao.items()
+                     for angulo, r in (*dele["por_angulo"].items(), ("total", dele))])
+    saida += ["", "Aceito e descartado são o que a conversa principal anotou, não prova de que o achado procede. "
+              "Sem contagem: relatório sem o fecho (formato antigo ou interrompido) ou com a quantidade que não bate; "
+              "os achados dele não entram."]
 saida += tabela("Contexto (conversa principal)", ("conversa", "inicial", "máximo", "compactações"), [
     (c["titulo"], fmt(c["inicial"]) if c["inicial"] else "-", fmt(c["s"]["contexto"]),
      resumo_compactacoes(c["compactacoes"])) for c in por_conversa])
@@ -628,6 +748,7 @@ if a.salva:
             "caracteres": escritos, "imagens": sum(s["imagens"] for _, s in ordenadas),
             "maiores": [{"ferramenta": nome, "resultados": s["resultados"], "caracteres": s["caracteres"],
                          "imagens": s["imagens"]} for nome, s in ordenadas[:MAIORES]]},
+        "revisao": revisao,
         "agentes": dict(agentes),
         "barrados": total["barrados"],
     })

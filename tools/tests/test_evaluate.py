@@ -669,5 +669,166 @@ class PrecoPorModelo(Avaliacao):
                 self.assertIn(f"Sem preço na tabela (custo não somado): {modelo}", r.stdout)
 
 
+def fala(ident, minuto, texto, branch=BRANCH, **consumo):
+    """Uma resposta em texto."""
+    evento = pedido(ident, minuto, branch=branch, **{"saida": 1, **consumo})
+    evento["message"]["content"] = [{"type": "text", "text": texto}]
+    return evento
+
+
+def devolve(ident, minuto, texto, **consumo):
+    """O relatório entregue pelo subagente ao chamar SubagentHandback."""
+    evento = pedido(ident, minuto, **{"saida": 1, **consumo})
+    evento["message"]["content"] = [{"type": "tool_use", "id": f"h-{ident}", "name": "SubagentHandback",
+                                     "input": {"message": texto}}]
+    return evento
+
+
+def relatorio(angulo, *classes, declara=None):
+    """Relatório no formato do agente, com um achado por classe."""
+    primeiro = angulo.split("+")[0]
+    achados = [f"ACHADO {primeiro}.{i} · {c} · app.py:{i}\n- **Resumo** problema." for i, c in enumerate(classes, 1)]
+    quantos = len(classes) if declara is None else declara
+    return "\n\n".join([*achados, f"REVISÃO · ângulo {angulo} · achados: {quantos} · OK"])
+
+
+class RendimentoDaRevisao(Avaliacao):
+    REVISOR = "gateflow:multi-angle-reviewer"
+
+    def revisao(self, principal, *execucoes, agente=REVISOR, sessao="aaaa1111"):
+        """Grava a conversa com uma execução do revisor por lista de eventos e devolve o registro."""
+        self.grava(principal, *execucoes, agente=agente, sessao=sessao)
+        return self.avalia_loja()["revisao"]
+
+    def grava(self, principal, *execucoes, agente=REVISOR, sessao="aaaa1111"):
+        self.conversa(sessao, *principal)
+        pasta = self.casa / ".claude/projects/exemplo" / sessao / "subagents"
+        pasta.mkdir(parents=True, exist_ok=True)
+        for n, eventos in enumerate(execucoes):
+            arquivo = pasta / f"agent-{n}.jsonl"
+            arquivo.write_text("".join(json.dumps(e, separators=(",", ":")) + "\n" for e in eventos), encoding="utf-8")
+            arquivo.with_suffix(".meta.json").write_text(json.dumps({"agentType": agente}), encoding="utf-8")
+
+    def contagem(self, dados):
+        return tuple(dados[k] for k in ("achados", "impeditivos", "aceitos", "descartados", "sem_decisao"))
+
+    def duas_rodadas(self):
+        """Dois ângulos em paralelo e, depois das decisões, o primeiro de novo."""
+        principal = [pedido("m1", 0, saida=1),
+                     fala("m2", 10, "DECISÃO 1.1: aceito\nDECISÃO 1.2: descartado (não reproduz)\n"
+                                    "DECISÃO 2.1: aceito"),
+                     fala("m3", 30, "DECISÃO 1.1: descartado (já coberto)")]
+        return principal, (
+            [pedido("a1", 1, entrada=100_000), devolve("a2", 5, relatorio("1", "impeditivo", "sugestão"))],
+            [pedido("b1", 2, entrada=200_000), devolve("b2", 6, relatorio("2", "sugestão", "sugestão"))],
+            [pedido("c1", 20, entrada=300_000), devolve("c2", 25, relatorio("1", "impeditivo"))])
+
+    def test_conta_por_revisor_e_por_angulo(self):
+        principal, execucoes = self.duas_rodadas()
+        dados = self.revisao(principal, *execucoes)[self.REVISOR]
+        self.assertEqual((dados["rodadas"], dados["chamadas"], dados["sem_contagem"]), (2, 3, 0))
+        self.assertEqual(self.contagem(dados), (5, 2, 2, 2, 1))
+        um, dois = dados["por_angulo"]["1"], dados["por_angulo"]["2"]
+        self.assertEqual((um["rodadas"], um["chamadas"], *self.contagem(um)), (2, 2, 3, 2, 1, 2, 0))
+        self.assertEqual((dois["rodadas"], dois["chamadas"], *self.contagem(dois)), (1, 1, 2, 0, 1, 0, 1))
+
+    def test_custo_por_angulo_soma_o_do_revisor(self):
+        principal, execucoes = self.duas_rodadas()
+        self.grava(principal, *execucoes)
+        registro = self.avalia_loja()
+        dados = registro["revisao"][self.REVISOR]
+        self.assertAlmostEqual(dados["por_angulo"]["2"]["usd"], (200_000 * 4 + 20) / 1e6, places=5)
+        self.assertAlmostEqual(dados["usd"], registro["por_agente"][self.REVISOR]["usd"], places=5)
+
+    def test_tabela_no_relatorio(self):
+        principal, execucoes = self.duas_rodadas()
+        self.grava(principal, *execucoes)
+        r = self.roda("--branch", BRANCH, "--projeto", "loja")
+        self.assertIn("| revisor | ângulo | rodadas | chamadas | sem contagem | achados | impeditivos | aceitos | "
+                      "descartados | sem decisão | US$ |", r.stdout)
+        self.assertIn(f"| {self.REVISOR} | 2 | 1 | 1 | 0 | 2 | 0 | 1 | 0 | 1 | 0.80 |", r.stdout)
+        self.assertIn(f"| {self.REVISOR} | total | 2 | 3 | 0 | 5 | 2 | 2 | 2 | 1 | 2.40 |", r.stdout)
+
+    def test_relatorio_sem_fecho_ou_com_a_quantidade_errada_nao_conta(self):
+        antigo = "- **Arquivo:linha** app.py:1\n- **Classificação** impeditivo\n\nREQUER MUDANÇAS"
+        dados = self.revisao(
+            [pedido("m1", 0, saida=1), fala("m2", 10, "DECISÃO 2.1: aceito\nDECISÃO 3.1: aceito")],
+            [devolve("a1", 1, antigo)], [devolve("b1", 2, relatorio("2", "sugestão", declara=2))],
+            [devolve("c1", 3, relatorio("3", "sugestão", "sugestão").replace("3.2", "3.1"))],
+            [devolve("d1", 4, relatorio("4", "sugestão"))],
+            # interrompido antes de entregar
+            [pedido("e1", 5, saida=1)])[self.REVISOR]
+        self.assertEqual((dados["chamadas"], dados["sem_contagem"]), (5, 4))
+        self.assertEqual(self.contagem(dados), (1, 0, 0, 0, 1))
+        self.assertEqual(self.contagem(dados["por_angulo"]["2"]), (None,) * 5)
+        self.assertEqual(dados["por_angulo"]["-"]["chamadas"], 2)
+
+    def test_sem_nenhum_relatorio_contavel_a_tabela_mostra_traco(self):
+        self.grava([pedido("m1", 0, saida=1)], [pedido("a1", 1, saida=1)])
+        r = self.roda("--branch", BRANCH, "--projeto", "loja")
+        self.assertIn(f"| {self.REVISOR} | total | 1 | 1 | 1 | - | - | - | - | - |", r.stdout)
+
+    def test_zero_achados_e_contagem(self):
+        dados = self.revisao([pedido("m1", 0, saida=1)], [devolve("a1", 1, "nada encontrado\n" + relatorio("5"))])
+        self.assertEqual((dados[self.REVISOR]["sem_contagem"], *self.contagem(dados[self.REVISOR])), (0,) * 6)
+
+    def test_relatorio_no_texto_final_e_com_marcacao(self):
+        texto = ("## **ACHADO 1.1** · **impeditivo** · `app.py:3`\n- ACHADO 1.9 no meio da linha não conta: ver\n"
+                 "- ACHADO 1.2 · Sugestão · app.py:9\n\n**REVISÃO · ângulo 1 + 3 · achados: 2 · OK**\n"
+                 "Quem chamou: DECISÃO <número>: aceito")
+        decisoes = "Verifiquei:\n\n1. **DECISÃO 1.1: aceito**\n- `DECISÃO 1.2: descartado` (não procede)"
+        dados = self.revisao([pedido("m1", 0, saida=1), fala("m2", 5, decisoes)],
+                             [fala("a1", 1, texto.replace("- ACHADO 1.9", "Ver ACHADO 1.9"))])[self.REVISOR]
+        self.assertEqual(self.contagem(dados), (2, 1, 1, 1, 0))
+        self.assertEqual(list(dados["por_angulo"]), ["1+3"])
+
+    def test_decisao_so_vale_da_conversa_principal_depois_do_relatorio(self):
+        principal = [pedido("m1", 0, saida=1), fala("m2", 1, "DECISÃO 1.1: aceito"),
+                     mensagem("d1", 6, "DECISÃO 1.1: aceito"),
+                     fala("m3", 7, "Vou escrever DECISÃO 1.1: aceito depois. DECISÃO 9.9: aceito\nDECISÃO 9.9: aceito")]
+        dados = self.revisao(principal, [devolve("a1", 5, relatorio("1", "sugestão")),
+                                         fala("a2", 8, "DECISÃO 1.1: aceito")])[self.REVISOR]
+        self.assertEqual(self.contagem(dados), (1, 0, 0, 0, 1))
+
+    def test_decisao_revista_vale_a_ultima(self):
+        principal = [pedido("m1", 0, saida=1), fala("m2", 3, "DECISÃO 1.1: aceito"),
+                     fala("m3", 4, "Reli o código.\nDECISÃO 1.1: descartado (não procede)")]
+        dados = self.revisao(principal, [devolve("a1", 1, relatorio("1", "sugestão"))])[self.REVISOR]
+        self.assertEqual(self.contagem(dados), (1, 0, 0, 1, 0))
+
+    def test_mesmo_relatorio_no_texto_e_na_entrega_conta_uma_vez(self):
+        texto = relatorio("1", "sugestão")
+        dados = self.revisao([pedido("m1", 0, saida=1)], [fala("a1", 1, texto), devolve("a2", 2, texto),
+                                                          devolve("a3", 3, texto)])[self.REVISOR]
+        self.assertEqual((dados["chamadas"], dados["achados"]), (1, 1))
+
+    def test_execucao_retomada_vale_outra_chamada_e_o_custo_conta_uma_vez(self):
+        principal = [pedido("m1", 0, saida=1), fala("m2", 3, "DECISÃO 1.1: aceito"),
+                     fala("m3", 9, "DECISÃO 1.1: descartado")]
+        dados = self.revisao(principal, [pedido("a0", 1, entrada=100_000),
+                                         devolve("a1", 2, relatorio("1", "impeditivo")),
+                                         devolve("a2", 8, relatorio("1", "sugestão"))])[self.REVISOR]
+        self.assertEqual((dados["rodadas"], dados["chamadas"], *self.contagem(dados)), (2, 2, 2, 1, 1, 1, 0))
+        self.assertAlmostEqual(dados["usd"], (100_000 * 4 + 2 * 20) / 1e6, places=5)
+
+    def test_rodadas_somam_as_conversas(self):
+        self.grava([pedido("m1", 0, saida=1)], [devolve("a1", 1, relatorio("1"))])
+        self.grava([pedido("n1", 0, saida=1)], [devolve("b1", 1, relatorio("1"))], sessao="bbbb2222")
+        self.assertEqual(self.avalia_loja()["revisao"][self.REVISOR]["rodadas"], 2)
+
+    def test_outro_agente_nao_e_revisor(self):
+        self.grava([pedido("m1", 0, saida=1)], [devolve("a1", 1, relatorio("1", "sugestão"))],
+                   agente="gateflow:issue-auditor")
+        r = self.roda("--branch", BRANCH, "--projeto", "loja", "--salva")
+        self.assertNotIn("Rendimento da revisão", r.stdout)
+        self.assertEqual(self.registros()[-1]["revisao"], {})
+
+    def test_revisao_de_outra_branch_fica_de_fora(self):
+        fora = {**devolve("b1", 2, relatorio("2", "sugestão")), "gitBranch": "feat/outra"}
+        dados = self.revisao([pedido("m1", 0, saida=1), fala("m2", 9, "DECISÃO 1.1: aceito", branch="feat/outra")],
+                             [devolve("a1", 1, relatorio("1", "sugestão"))], [fora])[self.REVISOR]
+        self.assertEqual((dados["chamadas"], *self.contagem(dados)), (1, 1, 0, 0, 0, 1))
+
+
 if __name__ == "__main__":
     unittest.main()
