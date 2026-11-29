@@ -117,7 +117,9 @@ Compare a rodada de antes de uma versão com a linha de base da anterior. Não �
 parcial, com erro em execução com o plugin ou com erro de API.
 
 ## Escrever um caso
-Uma pasta com `prompt.md`, `case.yaml`, `fixture.sh` (monta o projeto de teste) e `graders/`
+A suíte são os casos de `evals/`. O `claude plugin eval` também roda casos de outras pastas do
+repositório, como os guardados em `docs/evidencias/`; o `roda.py` os tira da cópia, para não gastar com
+eles. Um caso é uma pasta com `prompt.md`, `case.yaml`, `fixture.sh` (monta o projeto de teste) e `graders/`
 ([documentação](https://code.claude.com/docs/en/plugin-evals)). O `gh` das execuções é o falso de
 `stubs/gh`, que registra cada chamada em `.git/gh-chamadas.log`: comando novo que o fluxo passar a
 consultar entra nele. O agente avaliado não lê `evals/`, então o `roda.py` copia o stub para `.stubs/`

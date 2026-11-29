@@ -105,6 +105,9 @@ def prepara(ref, sem, destino):
                 (destino / nome).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(RAIZ / nome, destino / nome)
     shutil.rmtree(destino / "evals", ignore_errors=True)
+    # o eval também roda casos de outras pastas (ex.: os guardados em docs/evidencias): só os de evals/ valem
+    for marca in [*destino.rglob("case.yaml"), *destino.rglob("prompt.md")]:
+        shutil.rmtree(marca.parent, ignore_errors=True)
     shutil.copytree(AQUI, destino / "evals", ignore=shutil.ignore_patterns("results", "__pycache__"))
     for p in [*destino.glob("evals/*/*.sh"), destino / "evals/stubs/gh"]:
         p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n"))
