@@ -34,12 +34,13 @@ quantidade de código. Três regras valem do início ao fim:
   `references/front.md`; ajuste de estilo não abre `gate-detalhado.md`.
 - **A tarefa tem de sobreviver a um resumo do contexto e à troca de sessão.** Quem compacta é o
   Claude Code, pela janela configurada (`autoCompactWindow`), ou o dev, com `/compact`: o agente não
-  executa esse comando. A cada troca de título e a cada parada respondida, atualize o cabeçalho e as
-  decisões do plano (seção 2); com o gate verde, anote nele o que rodou. **Retomada** (sessão nova ou
-  depois de um resumo): leia o plano, confira branch, git e PR contra ele (divergiu, vale o
-  repositório) e siga da fase registrada, sem refazer o plano; parada pendente continua pendente.
-  Plano em outro worktree: trabalhe naquela pasta. O ciclo de revisão, a fase mais longa, roda na
-  skill `/review-pr`, que carrega o diff e o achado do revisor, não o histórico da implementação.
+  executa esse comando. A cada troca de título e a cada parada (ao fazê-la e ao ser respondida),
+  atualize o cabeçalho e as decisões do plano (seção 2); com o gate verde, anote nele o que rodou.
+  **Retomada** (sessão nova ou depois de um resumo): leia o plano, confira branch, git e PR contra
+  ele (divergiu, vale o repositório) e siga da fase registrada, sem refazer o plano; parada pendente
+  continua pendente. Plano em outro worktree: trabalhe naquela pasta. O ciclo de revisão, a fase mais
+  longa, roda na skill `/review-pr`, que carrega o diff e o achado do revisor, não o histórico da
+  implementação.
 - **Subagente não herda contexto: cada chamada paga o próprio system prompt e relê tudo do zero.**
   Delegue por economia real de turnos (varredura ampla de arquivos de referência), nunca por hábito.
   Agente de trabalho mecânico — ler e citar, montar JSON, rodar ferramenta — roda em `model: sonnet`
@@ -90,8 +91,9 @@ resultado truncado, releia apenas o que vai editar e pagine o resto com `offset`
 
 ## 2. Planejar antes de tocar em código
 
-Escreva o plano em `temp/plano-<issue>.md`, na raiz do repositório (no modo Local, `<issue>` é
-`T<nnn>`), nunca commitado: se `git check-ignore` não o ignorar, acrescente `temp/` ao arquivo que
+Escreva o plano em `temp/plano-<issue>.md`, na raiz do repositório, nunca commitado (no modo Local,
+`<issue>` é `T<nnn>`; sem tarefa criada, um nome curto, com o rascunho dela dentro, e renomeie ao
+criá-la): se `git check-ignore` não o ignorar, acrescente `temp/` ao arquivo que
 `git rev-parse --git-path info/exclude` indica. Ele abre com este cabeçalho, que o hook de início de
 sessão lê para apontar a tarefa:
 
@@ -242,6 +244,8 @@ commit da evidência (passo 1 do `implement-issue`). Quem abre a PR vê a evidê
 Esta fase tem skill própria (`/review-pr <n>`) — o que está aqui é a regra; o roteiro de execução
 está lá.
 
+- Estado novo (mudança pedida, aprovação, merge) vai para o título e para o cabeçalho do plano
+  (seção 2).
 - **Ponto crítico**: corrige na mesma branch, roda o gate de novo (seção 5), commit novo (nunca
   amend), comenta na PR explicando a correção e o porquê da decisão.
   - **Correção só textual** (comentário/docstring/vocabulário, sem linha executável mudando): o gate

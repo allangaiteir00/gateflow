@@ -97,14 +97,20 @@ class Silencio(Base):
         self.poe()
         self.assertIn("#14", self.inicia())
 
-    def test_falha_do_git_nao_aparece(self):
+    def test_sem_o_git_nao_ha_erro(self):
         self.poe()
+        entrada = json.dumps({"cwd": str(self.projeto)}).encode()
+        with mock.patch.dict(os.environ, {"PATH": str(self.casa)}):
+            self.assertEqual(self.inicia(entrada=entrada), "")
 
-        def sem_git(*args, **kwargs):
-            raise FileNotFoundError("git")
-
-        self._run = sem_git
-        self.assertEqual(self.inicia(), "")
+    def test_programa_da_configuracao_do_repositorio_nao_roda(self):
+        marca = self.tmp / "rodou"
+        programa = self.escreve(self.tmp, "monitor.sh", f"#!/bin/sh\necho x > '{marca.as_posix()}'\n")
+        programa.chmod(0o755)
+        self.git("config", "core.fsmonitor", programa.as_posix(), cwd=self.projeto)
+        self.poe()
+        self.assertIn("#14", self.inicia())
+        self.assertFalse(marca.exists())
 
     def test_pasta_que_nao_existe(self):
         self.assertEqual(self.inicia(entrada=json.dumps({"cwd": str(self.tmp / "nada")}).encode()), "")
@@ -159,6 +165,17 @@ class Retomada(Base):
         self.branch()
         self.poe(plano(branch=f"{BRANCH} (criada da develop)"))
         self.assertIn("a branch atual tem uma tarefa", self.inicia())
+
+    def test_pasta_do_git_fora_da_arvore(self):
+        """Como em submódulo: a lista de worktrees traz a pasta do git, não a árvore de trabalho."""
+        self.git("init", "-q", f"--separate-git-dir={self.tmp / 'dados.git'}", cwd=self.projeto)
+        self.branch()
+        self.poe()
+        self.assertEqual(self.inicia().count("Plano: "), 1)
+
+    def test_caractere_de_controle_nao_entra_no_contexto(self):
+        self.poe(plano(passo="antes\x1b[31m\x07\u200bdepois"))
+        self.assertIn("antes[31mdepois", self.inicia())
 
     def test_a_partir_de_uma_subpasta(self):
         self.branch()
@@ -221,8 +238,10 @@ class Contrato(Base):
         plugin = self.tmp / "pasta do plugin ção"
         (plugin / "tools").mkdir(parents=True)
         shutil.copy(TOOLS / "retomada.py", plugin / "tools")
-        self.branch()
-        self.poe()
+        projeto = self.worktree("projeto com ação", BRANCH)
+        self.poe(raiz=projeto)
+        # módulo do repositório com nome da biblioteca padrão, ao alcance de um PYTHONPATH relativo
+        self.escreve(projeto, "json.py", "open('rodou', 'w').close()\n")
         comando = HOOKS["hooks"]["SessionStart"][0]["hooks"][0]["command"]
         if os.name == "nt":
             git = Path(shutil.which("git")).resolve()
@@ -232,11 +251,13 @@ class Contrato(Base):
                 shells["git bash"] = ([str(bash), "-c"], plugin.as_posix())
         else:
             shells = {"sh": (["sh", "-c"], str(plugin))}
-        entrada = json.dumps({"cwd": str(self.projeto), "source": "compact"}, ensure_ascii=False).encode()
+        entrada = json.dumps({"cwd": str(projeto), "source": "compact"}, ensure_ascii=False).encode()
         for nome, (shell, raiz) in shells.items():
             with self.subTest(nome):
                 r = subprocess.run([*shell, comando.replace("${CLAUDE_PLUGIN_ROOT}", raiz)], input=entrada,
-                                   capture_output=True, cwd=self.tmp, timeout=60)
+                                   capture_output=True, cwd=projeto, timeout=60,
+                                   env={**os.environ, "PYTHONPATH": "."})
+                self.assertFalse((projeto / "rodou").exists(), "o hook importou código do repositório")
                 self.assertEqual((r.returncode, r.stderr), (0, b""))
                 self.assertIn("a branch atual tem uma tarefa", self.contexto(r.stdout.decode()))
 

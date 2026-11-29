@@ -56,11 +56,15 @@ def concluido(estado):
 
 def em_andamento(pasta):
     """Planos ainda abertos e fora do git, em qualquer worktree, do mais novo ao mais antigo."""
+    topo = git(pasta, "rev-parse", "--show-toplevel").strip()
+    if not topo:
+        return []
+    lista = git(pasta, "worktree", "list", "--porcelain").splitlines()
+    outros = [linha.removeprefix("worktree ") for linha in lista if linha.startswith("worktree ")]
+    # em submódulo, o git lista a pasta do git no lugar da árvore atual: o topo entra à parte
+    raizes = {Path(r).resolve(): Path(r) for r in (topo, *outros)}
     planos = []
-    for linha in git(pasta, "worktree", "list", "--porcelain").splitlines():
-        if not linha.startswith("worktree "):
-            continue
-        raiz = Path(linha.removeprefix("worktree "))
+    for raiz in raizes.values():
         abertos = {}
         for arquivo in raiz.glob("temp/plano-*.md"):
             try:

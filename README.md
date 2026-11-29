@@ -44,7 +44,7 @@ O gate usa os comandos do projeto (`CLAUDE.md`, README, CI). Em projeto Django, 
 GitHub (padrão) e Local para MVP. Ver `references/modes.md`.
 
 ## Retomada
-O plano e as decisões de cada tarefa ficam em `temp/plano-<issue>.md`, fora do git. Um hook do plugin (`tools/retomada.py`) mostra ao Claude a tarefa em andamento quando a sessão começa, é retomada ou limpa e depois que o contexto é resumido; sem tarefa em andamento, não mostra nada. Numa sessão nova, peça para continuar a tarefa ou rode `/gateflow:start <issue>`.
+O plano e as decisões de cada tarefa ficam em `temp/plano-<issue>.md`, fora do git. Um hook do plugin (`tools/retomada.py`) mostra ao Claude a tarefa em andamento quando a sessão começa, é retomada ou limpa e depois que o contexto é resumido; mostra a tarefa da branch atual ou, sem ela, até três mexidas nos últimos 30 dias; sem nenhuma, não mostra nada. Numa sessão nova, peça para continuar a tarefa ou rode `/gateflow:start <issue>`.
 
 ## Validações
 - `tools/preflight.py`: guias que faltam e componentes parecidos no repositório ou na máquina.
