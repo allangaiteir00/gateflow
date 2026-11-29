@@ -431,6 +431,11 @@ class OrigemDoGasto(Avaliacao):
                       subagente=[pedido("s1", 2, entrada=900_000, saida=1)])
         self.assertEqual(self.avalia_loja()["por_conversa"]["aaaa1111"]["contexto_maximo"], 5_000)
 
+    def test_compactacao_do_subagente_nao_entra_na_da_conversa(self):
+        self.conversa("aaaa1111", pedido("m1", 1, saida=1),
+                      subagente=[pedido("s1", 2, saida=1), compactou("k9", 3, 150_000, 20_000)])
+        self.assertEqual(self.avalia_loja()["por_conversa"]["aaaa1111"]["compactacoes"], [])
+
     def test_contexto_inicial_vale_mesmo_fora_do_recorte(self):
         self.conversa("bbbb2222", pedido("n1", 30, branch="develop", escrito=9_000),
                       pedido("n2", 31, branch="feat/outra", saida=1), pedido("n3", 32, escrito=15_000, saida=1))
@@ -486,6 +491,19 @@ class OrigemDoGasto(Avaliacao):
         exclusoes.write_text(json.dumps({"intervalos": [{"inicio": hora(10), "fim": hora(14)}]}), encoding="utf-8")
         registro = self.avalia_loja()
         self.assertEqual((registro["corrido_min"], registro["total"]["espera_dev_min"]), (23, 13))
+
+    def test_exclusoes_sobrepostas_sao_descontadas_uma_vez(self):
+        exclusoes = self.casa / ".gateflow/exclusoes.json"
+        exclusoes.parent.mkdir()
+        intervalos = [{"inicio": hora(i), "fim": hora(f)} for i, f in ((10, 13), (11, 14), (10, 13))]
+        exclusoes.write_text(json.dumps({"intervalos": intervalos}), encoding="utf-8")
+        registro = self.avalia_loja()
+        self.assertEqual((registro["corrido_min"], registro["total"]["espera_dev_min"]), (23, 13))
+
+    def test_imagem_sem_origem_e_resposta_do_dev(self):
+        colada = mensagem("d1", 21, [{"type": "image", "source": {}}], origem=None)
+        self.so_principal(pedido("m1", 1, saida=1), colada, pedido("m2", 22, saida=1))
+        self.assertEqual(self.avalia_loja()["total"]["espera_dev_min"], 20)
 
     def test_espera_fica_no_estado_em_que_comecou(self):
         planejando = usos(pedido("m1", 1, saida=1), ("t1", "mcp__app__set_session_title"))
@@ -568,6 +586,11 @@ class DoisProjetos(Avaliacao):
         self.avalia_loja()
         self.assertEqual(len(self.registros()), 1)
 
+    def test_por_dia_o_mesmo_projeto_repetido_nao_cria_outro_registro(self):
+        for extra in ((), ("--projeto", "exemplo")):
+            self.avalia("--dia", "2026-03-10", "--projeto", "exemplo", *extra)
+        self.assertEqual(len(self.registros()), 1)
+
     def test_por_dia_aceita_dois_projetos(self):
         self.conversa("aaaa1111", pedido("m1", 1, saida=100))
         registro = self.avalia("--dia", "2026-03-10", "--projeto", "exemplo", "--projeto", "outro")
@@ -589,6 +612,27 @@ class Bifurcacao(Avaliacao):
         conversas = registro["por_conversa"]
         self.assertEqual((conversas["bbbb-original"]["espera_dev_min"], conversas["aaaa-copia"]["corrido_min"]), (10, 0))
 
+    def test_bifurcacao_de_bifurcacao_fica_cada_uma_com_o_seu(self):
+        marca = {"type": "derived-from", "sessions": [{"via": "fork"}]}
+        origem, filha = pedido("m1", 1, saida=100), pedido("m2", 2, saida=20)
+        self.conversa("cccc", origem)
+        self.conversa("bbbb", marca, origem, filha)
+        self.conversa("aaaa", marca, origem, filha, pedido("m3", 3, saida=3))
+        registro = self.avalia_loja()
+        self.assertEqual((registro["total"]["saida"], registro["conversas"]), (123, ["aaaa", "bbbb", "cccc"]))
+
+    def test_horario_que_nao_e_texto_e_ignorado(self):
+        self.conversa("aaaa1111", {"type": "x", "timestamp": 1700000000}, pedido("m1", 1, saida=1))
+        self.conversa("bbbb2222", pedido("m2", 2, saida=2))
+        self.assertEqual(self.avalia_loja()["total"]["saida"], 3)
+
+    def test_resposta_sem_id_conta_uma_vez_em_cada_conversa(self):
+        for sessao in ("aaaa1111", "bbbb2222"):
+            sem_id = pedido(sessao, 1, saida=5)
+            del sem_id["message"]["id"]
+            self.conversa(sessao, sem_id)
+        self.assertEqual(self.avalia_loja()["total"]["saida"], 10)
+
     def test_avaliar_so_a_bifurcacao_conta_o_que_ela_tem(self):
         self.conversa("aaaa-copia", pedido("m1", 1, saida=100), pedido("m3", 15, saida=7))
         self.conversa("bbbb-original", pedido("m1", 1, saida=100))
@@ -603,6 +647,7 @@ class PrecoPorModelo(Avaliacao):
         "claude-opus-4-1-20250805": (15, 75, 18.75, 30, 1.5), "claude-opus-4-20250514": (15, 75, 18.75, 30, 1.5),
         "claude-sonnet-5-5": (2, 10, 2.5, 4, 0.1), "claude-sonnet-5": (2, 10, 2.5, 4, 0.2),
         "claude-sonnet-4-6": (3, 15, 3.75, 6, 0.3), "claude-sonnet-4-20250514": (3, 15, 3.75, 6, 0.3),
+        "claude-sonnet-4-5-20250929": (3, 15, 3.75, 6, 0.3), "claude-opus-4-7": (5, 25, 6.25, 10, 0.5),
         "claude-fable-5-2": (8, 40, 10, 16, 0.2), "claude-fable-5-1": (10, 50, 12.5, 20, 0.25),
         "claude-fable-5": (10, 50, 12.5, 20, 1), "claude-haiku-4-5": (1, 5, 1.25, 2, 0.1),
     }
@@ -616,9 +661,12 @@ class PrecoPorModelo(Avaliacao):
                 self.assertAlmostEqual(usd, sum(p * 1_000 for p in preco) / 1e6, places=6)
 
     def test_modelo_fora_da_tabela_e_avisado_sem_preco_chutado(self):
-        self.conversa("aaaa1111", pedido("m1", 1, modelo="claude-3-5-haiku-20241022", saida=1_000))
-        r = self.roda("--branch", BRANCH, "--projeto", "loja")
-        self.assertIn("Sem preço na tabela (custo não somado): claude-3-5-haiku-20241022", r.stdout)
+        for modelo in ("claude-3-5-haiku-20241022", "claude-opus-4-9", "claude-opus-4-10", "claude-opus-5-6",
+                       "claude-sonnet-5-7", "claude-sonnet-4-9", "claude-fable-5-3", "claude-haiku-5-6"):
+            with self.subTest(modelo):
+                self.conversa("aaaa1111", pedido("m1", 1, modelo=modelo, saida=1_000))
+                r = self.roda("--branch", BRANCH, "--projeto", "loja")
+                self.assertIn(f"Sem preço na tabela (custo não somado): {modelo}", r.stdout)
 
 
 if __name__ == "__main__":

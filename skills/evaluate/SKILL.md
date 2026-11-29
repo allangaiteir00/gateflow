@@ -8,7 +8,7 @@ Argumento: `$ARGUMENTS` (vazio: a branch atual).
 
 1. Rode `python "${CLAUDE_PLUGIN_ROOT}/tools/evaluate.py" <argumento> --salva`. Branch vai como `--branch <nome>`; sem argumento, rode só com `--salva`. A branch conta só no projeto da pasta atual; para outro, `--projeto <pasta ou trecho>`, repetido para somar os de uma entrega que mexeu em mais de um.
 2. Mostre **os tokens primeiro**: entrada, saída, cache escrito e cache lido, total e por estado; depois custo estimado (por agente e por tipo de token), contexto inicial, máximo e compactações, as maiores saídas de ferramenta, tempo corrido, ativo e esperando o dev, agentes, comandos barrados, versão do plugin e modelos.
-3. Compare com avaliações anteriores em `~/.gateflow/evaluations.jsonl` (uma linha por recorte, com versão do plugin, modelos, projeto e branch); as antigas estão só em `evaluations.md`. Versão "desconhecida" não serve de antes e depois.
+3. Compare com avaliações anteriores em `~/.gateflow/evaluations.jsonl` (uma linha por recorte, com versão do plugin, modelos, projeto e branch); as antigas estão só em `evaluations.md`. Versão "desconhecida" não serve de antes e depois; linha de `formato` diferente foi medida com outra regra de preço e contagem: reavalie o recorte antes de comparar.
 4. Aponte até três causas de gasto com evidência e uma mudança para cada. Não altere o fluxo sem pedido. Não proponha trocar ou abrir sessão (o dev não quer esse alerta) e não cite comando que não seja do gateflow.
 
 ## Auditar o processo (só se o dev pedir)
