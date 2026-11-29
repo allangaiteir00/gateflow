@@ -2,12 +2,14 @@
 Plugin do Claude Code que conduz uma tarefa até a entrega. Este repositório é o plugin e também o marketplace que o distribui.
 
 ## Comandos
-- conferir: `python tools/verifica.py --base origin/main`
+- conferir: `python tools/verifica.py` (na liberação, com `--base origin/main`)
 - validar o manifesto: `claude plugin validate .`
 - testar o ux-check: em `tools/ux-check`, `npm ci`, `npx playwright install chromium` e `node teste-check.mjs`
 
 ## Regras que não se deduzem do código
-- Mudou o conteúdo do plugin: suba `version` em `.claude-plugin/plugin.json`. Sem versão nova a mudança não chega à instalação. A versão não vai no `marketplace.json`.
+- Tarefa sai da `develop` e volta para ela, sem subir a versão.
+- `version` em `.claude-plugin/plugin.json` sobe só na liberação (`develop` para `main`). Sem versão nova a mudança não chega à instalação. A versão não vai no `marketplace.json`.
+- A branch padrão continua sendo a `main`: é dela que o plugin é instalado.
 - Correção de processo vai neste repositório, nunca na cópia instalada.
 - Nada de segredo, dado pessoal ou nome de empresa ou cliente no repositório.
 - Regra de fluxo nova entra curta, de preferência fundida a uma que já exista, e sem agente novo.

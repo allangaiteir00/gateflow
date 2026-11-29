@@ -6,4 +6,4 @@ Closes #
 
 ## O que ficou de fora
 
-- [ ] `version` do `plugin.json` subiu (quando o conteúdo do plugin mudou)
+- [ ] Só na liberação (PR para a `main`): `version` do `plugin.json` subiu

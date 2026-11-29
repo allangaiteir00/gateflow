@@ -56,12 +56,14 @@ Python 3.11+, `gh` autenticado, Node para telas (`npm install` em `tools/ux-chec
 A cada versão instalada, o `npm install` do `ux-check` precisa ser refeito na pasta nova.
 
 ## Desenvolver o plugin
-Branch, PR e versão: `docs/conventions/pr_guide.md`. Antes da PR:
+Branch, PR e versão: `docs/conventions/pr_guide.md`. As tarefas saem da `develop` e voltam para ela. Antes da PR:
 
 ```
-python tools/verifica.py --base origin/main
+python tools/verifica.py
 claude plugin validate .
 ```
+
+Na liberação para a `main`, use `python tools/verifica.py --base origin/main`, que cobra a versão nova.
 
 Teste do `ux-check`, em `tools/ux-check`: `npm ci`, `npx playwright install chromium` e `node teste-check.mjs`. O CI roda tudo isso, menos o `claude plugin validate`.
 
