@@ -20,8 +20,15 @@ Os arquivos de `implementation-workflow/references/` carregam **sob demanda**, n
 Compacte o contexto nas fronteiras que a seção 0 do core marca (depois da auditoria, com o plano
 no scratchpad; depois do gate verde, antes da PR; depois da PR aberta, antes do ciclo de revisão).
 
+**Título da sessão (sempre).** Siga a seção 3 de `${CLAUDE_PLUGIN_ROOT}/commands/start.md`, mesmo
+quando esta skill for chamada sem passar pelo `/gateflow:start`: `<estado> · #<issue> · <título curto>`,
+com `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança de fase**, inclusive em
+🔴 Blocked e ao retomar. As trocas de título marcam as etapas da tarefa: uma que ficou sem troca não se
+recupera depois.
+
 **Ao iniciar, antes da auditoria:**
-1. Atribua a issue a mim: `gh issue edit $ARGUMENTS --add-assignee @me`.
+1. Ponha o título em ⚪ Planning.
+2. Atribua a issue a mim: `gh issue edit $ARGUMENTS --add-assignee @me`.
 
 Rode numa passada só, sem parar para confirmar commit/push/PR a cada etapa: auditoria contra o
 código real, plano no scratchpad, branch a partir da `develop`, implementação, migrations, testes,
