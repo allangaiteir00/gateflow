@@ -75,8 +75,10 @@ GUIAS = [
     ("Guia de issue", 0, 1, ["docs/conventions/issue*", ".github/ISSUE_TEMPLATE/*"]),
     ("Template de PR", 0, 1, [".github/PULL_REQUEST_TEMPLATE.md", ".github/pull_request_template.md"]),
     ("CI", 0, 1, [".github/workflows/*.y*ml"]),
-    ("Testes", 0, 1, ["**/tests/**/*", "**/test/**/*", "**/test_*.py", "**/*.test.*"]),
-    ("Lint e hooks", 0, 1, [".pre-commit-config.yaml", "pyproject.toml", "biome.json", ".eslintrc*", "eslint.config.*"]),
+    ("Testes", 0, 1, ["**/tests/**/*", "**/test/**/*", "**/test_*.py", "**/*.test.*",
+                      "**/testes/**/*", "**/teste_*.py", "**/teste-*.js", "**/teste-*.mjs", "**/teste-*.ts"]),
+    ("Lint e hooks", 0, 1, [".pre-commit-config.yaml", "pyproject.toml", "ruff.toml", ".ruff.toml",
+                            "biome.json*", ".eslintrc*", "eslint.config.*"]),
     ("Exemplo de ambiente (.env.example)", 0, 0, [".env.example", ".env.sample"]),
     (".gitignore", 1, 1, [".gitignore"]),
 ]
