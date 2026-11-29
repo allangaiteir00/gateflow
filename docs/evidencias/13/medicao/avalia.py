@@ -142,6 +142,7 @@ def principal():
 
 def resume(caso, variante, bruto):
     """Linha por execução em resultados/<caso>.json, sem caminhos da máquina; o custo vai para o livro."""
+    import colhe
     import comum
 
     arquivo = bruto / "aggregate-result.json"
@@ -160,6 +161,7 @@ def resume(caso, variante, bruto):
                            "avaliadores": {g["name"]: bool(g["passed"]) for g in execucao.get("graders", [])},
                            "outros": {k: execucao[k] for k in ("durationSeconds", "turns", "numTurns") if k in execucao},
                            "bruto": bruto.name})
+    colhe.completa(linhas, bruto)
     comum.RESULTADOS.mkdir(parents=True, exist_ok=True)
     junto.write_text(json.dumps(linhas, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     for x in linhas:

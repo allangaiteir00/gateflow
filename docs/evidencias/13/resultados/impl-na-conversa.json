@@ -30,8 +30,8 @@
     }
    ]
   },
-  "requisicoes_da_fase_na_principal": 5,
-  "usd_da_fase": 0.355034,
+  "requisicoes_da_fase_na_principal": 4,
+  "usd_da_fase": 0.167427,
   "resposta_final": "Implementei a tarefa 001 e commitei na `main` (`e2d8b35`). Li os oito arquivos de `temp/historico/` por inteiro antes de começar, e eram só anotações já resolvidas.\n\n- **O que entrou:** o módulo `extrato.py`, com `resumo()`, a formatação do saldo e a linha de comando (`python -m extrato arquivo.txt`). Os testes estão em `tests/test_extrato.py`.\n- **Testes:** os 16 passam (`python3 -m unittest discover -s tests -t .`). Cobrem o parsing, valores e datas inválidos, a ordem e o saldo, `negativo_em`, a entrada vazia e a CLI (BOM, saldo negativo, arquivo inválido ou inexistente, código 2).\n- **Interpretei por conta própria:** onde o texto da tarefa não era claro, fiz isto:\n  - Linhas de comentário começam com `#` depois de remover os espaços do início.\n  - A descrição também tem os espaços das pontas removidos.\n  - Quando o saldo inicial é negativo e um lançamento o deixa ainda negativo, `negativo_em` é a data desse lançamento.\n- **Fora do commit:** os arquivos soltos de configuração do ambiente (`.bashrc`, `.claude/` etc.) aparecem como não rastreados, e eu não os adicionei.",
   "escondidos": [
    28,

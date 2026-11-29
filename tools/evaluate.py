@@ -11,8 +11,9 @@ inclusive dos subagentes, é o do título vigente no horário dele. Conversa cop
 uma vez, e o histórico que uma bifurcação copia fica só com a original.
 --branch só conta o projeto da pasta atual, ou o de --projeto (pasta ou trecho do caminho); repetido,
 --projeto soma os projetos.
-Tempo: o ativo soma os intervalos de menos de 5 min da conversa principal; o corrido vai do primeiro ao
-último evento; a espera pelo dev vai da última atividade do agente até a mensagem ou a resposta dele.
+Tempo: o ativo soma os intervalos de menos de 5 min da conversa principal e das skills isoladas dela
+(context: fork), que a deixam parada; o corrido vai do primeiro ao último evento; a espera pelo dev vai da
+última atividade do agente até a mensagem ou a resposta dele.
 A versão do plugin é a do caminho do texto que ele carregou na conversa; sem esse caminho, "desconhecida".
 Rendimento da revisão: os achados saem das linhas ACHADO e REVISÃO do relatório do multi-angle-reviewer; aceito e
 descartado, das linhas "DECISÃO <número>: aceito|descartado" da conversa principal, ligadas ao relatório mais recente
@@ -433,6 +434,9 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
     for nome, x in subagentes.items():
         agente = tipo_do_agente(x)
         eventos += [(agente, f"{sessao}/{nome}", e) for e in le(x)]
+    # execuções de skill isolada (context: fork): o que elas fazem conta como trabalho da conversa
+    isoladas = {f"{sessao}/agent-{r.get('agentId')}.jsonl" for e in principal
+                if isinstance(r := e.get("toolUseResult"), dict) and r.get("status") == "forked"}
     if a.branch:
         da_branch = [e for _, _, e in eventos if e.get("gitBranch") == a.branch]
         alheias |= {e.get("cwd") for e in da_branch if not do_projeto(e)}
@@ -463,7 +467,7 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
     cargas = [(hora(e["timestamp"]), v) for e in principal if (v := versao_carregada(e))]
     primeira = cargas[0][1] if cargas else "desconhecida"
 
-    s, agentes, anterior = collections.Counter(), collections.Counter(), None
+    s, agentes, trabalho = collections.Counter(), collections.Counter(), []
     desta = collections.defaultdict(set)
     custos, tipos = collections.defaultdict(collections.Counter), collections.Counter()
     ferramentas, execucoes = collections.defaultdict(collections.Counter), collections.defaultdict(set)
@@ -485,18 +489,16 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             do_revisor[agente, execucao].append(ev)
         elif agente == "principal" and ev.get("type") == "assistant":
             falas.append((texto_de(ev), t))
-        if not sec:
-            if anterior and (t - anterior).total_seconds() < 300:
-                s["ativo"] += (t - anterior).total_seconds()
-                estados[estado]["ativo"] += (t - anterior).total_seconds()
-            anterior = t
+        acompanha = not sec or execucao in isoladas
+        if acompanha:
+            trabalho.append((t, estado))
         if agente == "principal" and ev.get("subtype") == "compact_boundary":
             c = ev.get("compactMetadata") or {}
             compactacoes[ev.get("uuid") or t] = (t, {"automatica": c.get("trigger") == "auto",
                                                      "antes": c.get("preTokens"), "depois": c.get("postTokens")})
         m = ev.get("message") or {}
         for x in blocos(ev):
-            if not sec and x.get("type") == "tool_use" and x.get("name") in ("Agent", "Task"):
+            if acompanha and x.get("type") == "tool_use" and x.get("name") in ("Agent", "Task"):
                 agentes[str((x.get("input") or {}).get("subagent_type") or "geral")] += 1
             elif x.get("type") == "tool_result":
                 conteudo = x.get("content")
@@ -545,6 +547,12 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             s["contexto"] = max(s["contexto"], v[0] + v[2] + v[3])
         if execucao:
             custo_execucao[execucao] += sum(parcelas)
+
+    trabalho.sort(key=lambda x: x[0])
+    for (anterior, _), (t, estado) in zip(trabalho, trabalho[1:], strict=False):
+        if (t - anterior).total_seconds() < 300:
+            s["ativo"] += (t - anterior).total_seconds()
+            estados[estado]["ativo"] += (t - anterior).total_seconds()
 
     # espera pelo dev: do último sinal do agente até a mensagem ou a resposta dele, as duas pontas no recorte
     ultima = None

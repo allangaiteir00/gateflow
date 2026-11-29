@@ -1,0 +1,21 @@
+Até 2026-11-29T19:30 UTC. Só a conversa principal, a preço de API; 'depois' é tudo a partir do primeiro gh pr create.
+
+conversa  antes US$  depois: requisições  depois US$  contexto médio  chamou a review-pr
+20f5ac57       1.43                   45        2.42            239k  não
+38aadaf0       1.98                    6        0.17            242k  não
+1623e7cb       4.09                   35        1.97            408k  sim
+2f937c4c       3.60                   11        0.51            319k  sim
+47576e3f       9.25                   21        1.37            531k  sim
+3753910e       2.07                   14        0.46            242k  não
+9ea61123       4.03                   14        0.74            362k  sim
+78125231       1.65                   26        0.89            218k  sim
+1395faec       4.69                   11        0.55            386k  sim
+0c21e410       4.68                   20        1.06            371k  não
+0deaf8b3       4.28                   13        0.64            378k  não
+e044955b       2.05                   26        1.02            251k  não
+63e4c1ae       2.82                   10        0.38            287k  não
+
+13 conversas; 6 chamaram a review-pr.
+Somas: antes 46.61; depois 12.17 (21% do total).
+Depois, US$: mínimo 0.17, mediana 0.74, máximo 2.42.
+Contexto médio depois, mil tokens: mínimo 218, mediana 319, máximo 531.

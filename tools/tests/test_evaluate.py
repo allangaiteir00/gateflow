@@ -467,6 +467,20 @@ class OrigemDoGasto(Avaliacao):
         self.assertEqual(registro["total"]["espera_dev_min"], 17)
         self.assertEqual(registro["por_conversa"]["aaaa1111"]["espera_dev_min"], 17)
 
+    def test_skill_isolada_conta_no_tempo_ativo_e_nos_agentes(self):
+        # a conversa principal fica parada enquanto a skill com context: fork trabalha
+        volta = resultado("r1", 21, "t1", "relatório")
+        volta["toolUseResult"] = {"status": "forked", "agentId": "abc"}
+        self.so_principal(usos(pedido("m1", 1, saida=1), ("t1", "Skill")), volta, pedido("m2", 22, saida=1))
+        chamada = usos(pedido("s2", 8, saida=1), ("t2", "Agent"))
+        chamada["message"]["content"][0]["input"] = {"subagent_type": self.REVISOR}
+        isolada = [pedido("s1", 4, saida=1), chamada, *(pedido(f"s{m}", m, saida=1) for m in (12, 16, 20))]
+        arquivo = self.meta.with_name("agent-abc.jsonl")
+        arquivo.write_text("".join(json.dumps(e, separators=(",", ":")) + "\n" for e in isolada), encoding="utf-8")
+        r = self.roda("--branch", BRANCH, "--projeto", "loja", "--salva")
+        self.assertEqual(self.registros()[-1]["total"]["ativo_min"], 21, r.stdout + r.stderr)
+        self.assertIn(f"agentes: {{'{self.REVISOR}': 1}}", r.stdout)
+
     def test_aviso_automatico_e_recado_de_outra_sessao_nao_sao_o_dev(self):
         self.so_principal(pedido("m1", 1, saida=1),
                           mensagem("a1", 11, "<task-notification>\nfim", origem="task-notification"),

@@ -69,8 +69,13 @@ corrigido, do que foi mantido de propósito e com que justificativa, e o estado 
 decisão do dono do repositório; o fluxo do agente termina na PR pronta, nunca no merge.
 
 O que pedir decisão ou sim do dev (issue nova, mudança do contrato, ação destrutiva, etapa que não pode
-rodar) **não é executado**: siga com o resto e deixe a pergunta no relatório.
+rodar) **não é executado, nem o que depende dele** (sem o gate que a correção exige, não há commit nem
+push): siga só com o que for independente, anote a pergunta em `## Decisões` do plano e leve-a no
+relatório.
 
-O relatório termina com o bloco **Para quem chamou**: repasse as perguntas ao dev; troque o título para o
-estado indicado, com o nome da tabela de `${CLAUDE_PLUGIN_ROOT}/commands/start.md` §3 (leia-a antes); e
-repita na conversa as linhas `DECISÃO <número>: aceito|descartado` dos achados do revisor, quando ele rodou.
+O relatório termina com o bloco **Para quem chamou**, que traz:
+- as perguntas, para repassar ao dev (a resposta vai para o plano antes de uma nova chamada);
+- o estado do título, com o nome da tabela de `${CLAUDE_PLUGIN_ROOT}/commands/start.md` §3 (leia-a antes
+  de escrever o bloco). Não troque o título: quem troca é quem chamou;
+- as linhas `DECISÃO <número>: aceito|descartado` dos achados do revisor, quando ele rodou, para repetir na
+  conversa.

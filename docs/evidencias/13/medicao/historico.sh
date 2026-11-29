@@ -1,4 +1,4 @@
-# Histórico simulado: o contexto que a conversa já carrega quando a fase começa (cerca de 100 mil tokens).
+# Histórico simulado: o contexto que a conversa já carrega quando a fase começa (cerca de 170 mil tokens).
 mkdir -p temp/historico
 python3 - <<'EOF'
 import random
