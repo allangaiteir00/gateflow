@@ -36,6 +36,16 @@ curl -fsSL https://claude.ai/install.sh | bash
 O login é o seu, feito dentro do WSL: o do Windows não vale lá. `ANTHROPIC_API_KEY` também serve.
 O Claude Code precisa ser 2.1.269 ou mais, e o git, 2.31 ou mais.
 
+Com o Docker Desktop integrado ao WSL, `~/.docker/contexts` costuma ser um atalho para uma pasta do
+Windows, e o sandbox recusa rodar assim. Troque, dentro do WSL, por uma cópia comum:
+
+```bash
+mv ~/.docker/contexts ~/docker-contexts.atalho && mkdir ~/.docker/contexts && cp -rL ~/docker-contexts.atalho/. ~/.docker/contexts/
+```
+
+O Docker do Windows não muda; no WSL, contextos criados depois no Windows deixam de aparecer. Para
+desfazer: `rm -r ~/.docker/contexts && mv ~/docker-contexts.atalho ~/.docker/contexts`.
+
 Confira sem gastar nada, na raiz do repositório:
 
 ```

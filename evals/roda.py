@@ -201,6 +201,10 @@ def confere_ambiente():
             r = subprocess.run([claude, "auth", "status"], capture_output=True, text=True)
             if r.returncode or not re.search(r'"loggedIn"\s*:\s*true', r.stdout):
                 faltas.append(f"login:  {claude} auth login")
+    contextos = Path(os.environ.get("DOCKER_CONFIG") or Path.home() / ".docker") / "contexts"
+    if contextos.is_symlink() or any(p.is_symlink() for p in contextos.rglob("*")):
+        faltas.append(f"Docker: {contextos} é ou contém um atalho (link simbólico), e o sandbox recusa rodar."
+                      " Troque por uma pasta comum (evals/README.md).")
     if faltas:
         para("Falta preparar este ambiente. Nada foi executado nem cobrado.\n  " + "\n  ".join(faltas))
     return claude
