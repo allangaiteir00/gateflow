@@ -21,12 +21,13 @@ Por quê: o CI descobre o arquivo sozinho e não há dependência para instalar.
 ## Rodar a ferramenta pela entrada
 Chame a ferramenta com os argumentos da linha de comando e confira o código de saída e o texto impresso. A base é `tools/tests/apoio.py`.
 
-Bom (`test_checks.py`):
+Bom:
 
 ```python
 self.gh["issue view"] = {"state": "CLOSED", "title": "Tela", "assignees": []}
 r = self.roda("checks.py", "task", "7", cwd=self.projeto)
 self.assertEqual(r.codigo, 1, r.saida)
+self.assertIn("BLOQUEIO: a issue não está aberta", r.saida)
 ```
 
 Evite: importar a função solta, que deixa de fora o argumento e o código de saída que o fluxo lê.

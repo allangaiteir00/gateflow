@@ -57,6 +57,13 @@ class Guias(Checagem):
             with self.subTest(caminho):
                 self.assertFalse(self.acha(guia, caminho), caminho)
 
+    def test_asterisco_nao_atravessa_pasta(self):
+        self.ignora("Decisões (ADR)", "docs/decisions/antigas/0001.md")
+
+    def test_pastas_fora_da_busca(self):
+        pastas = (".claude", ".venv", "venv", ".tmp", "__pycache__", "dist", "build")
+        self.ignora("Testes", *(f"{p}/test_a.py" for p in pastas))
+
     def test_testes(self):
         self.reconhece("Testes", "tests/a.py", "tools/tests/a.py", "src/test/A.java", "test_a.py",
                        "src/a.test.js", "testes/a.py", "teste_a.py", "tools/ux-check/teste-check.mjs",
@@ -92,6 +99,11 @@ class Relatorio(Checagem):
         self.assertIn("estágio considerado: produto", saida)
         self.assertIn("- ok     README: README.md", saida)
         self.assertIn("- FALTA* Guia de testes", saida)
+
+    def test_essenciais_do_produto(self):
+        saida = self.saida(self.projeto(remoto=True))
+        self.assertIn("Essenciais faltando: 11", saida)
+        self.assertIn("- FALTA  Exemplo de ambiente (.env.example)", saida)
 
     def test_pasta_sem_git(self):
         saida = self.saida(self.tmp)
@@ -131,12 +143,16 @@ class Relatorio(Checagem):
 class Escolha(Checagem):
     def test_grava_e_mostra_a_escolha(self):
         raiz = self.projeto()
-        r = self.checa(raiz, "--escolha", "projeto")
-        self.assertEqual(r.codigo, 0, r.saida)
-        self.assertIn("escolha registrada", r.saida)
-        gravado = json.loads((self.casa / ".gateflow/choices.json").read_text(encoding="utf-8"))
-        self.assertEqual(list(gravado.values()), ["projeto"])
-        self.assertIn("Escolha registrada: projeto", self.saida(raiz))
+        arquivo = self.escreve(self.casa, ".gateflow/choices.json", '{"outro/projeto": "maquina"}')
+        for valor in ("gateflow", "maquina", "projeto"):
+            with self.subTest(valor):
+                r = self.checa(raiz, "--escolha", valor)
+                self.assertEqual(r.codigo, 0, r.saida)
+                self.assertIn("escolha registrada", r.saida)
+                self.assertIn(f"Escolha registrada: {valor}", self.saida(raiz))
+        gravado = json.loads(arquivo.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(gravado.values()), ["maquina", "projeto"])
+        self.assertEqual(gravado["outro/projeto"], "maquina")
 
     def test_escolha_invalida_nao_grava(self):
         raiz = self.projeto()

@@ -35,6 +35,8 @@ class Caso(unittest.TestCase):
             "USERPROFILE": str(casa),
             "GIT_CONFIG_GLOBAL": str(casa / ".gitconfig"),
             "GIT_CONFIG_NOSYSTEM": "1",
+            # o git lê ignore e attributes daqui mesmo com GIT_CONFIG_GLOBAL
+            "XDG_CONFIG_HOME": str(casa / ".config"),
             "GIT_CEILING_DIRECTORIES": str(self.tmp.parent),
             "GIT_AUTHOR_NAME": "Teste",
             "GIT_AUTHOR_EMAIL": "teste@exemplo.invalid",

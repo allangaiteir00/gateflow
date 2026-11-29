@@ -9,6 +9,20 @@ def pr_aberta(autor="outra", estado="OPEN", branch="feat/x", corpo="Closes #7", 
     return {"number": numero, "state": estado, "headRefName": branch, "body": corpo, "author": {"login": autor}}
 
 
+def sem_relacao():
+    return pr_aberta(branch="feat/outra", corpo="nada", numero=1)
+
+
+def lista_de_prs(*prs):
+    """`gh pr list` que respeita --state e --limit; PR sem estado conta como aberta."""
+    def responde(pedido):
+        opcao = dict(zip(pedido[2::2], pedido[3::2], strict=True))
+        estado = opcao.get("--state", "open")
+        achadas = [p for p in prs if estado == "all" or p.get("state", "OPEN") == estado.upper()]
+        return achadas[: int(opcao.get("--limit", 30))]
+    return responde
+
+
 class Tarefa(Caso):
     def setUp(self):
         super().setUp()
@@ -52,16 +66,27 @@ class Tarefa(Caso):
         self.issue(donos=["outra", "eu"])
         self.libera()
 
+    def test_sem_saber_quem_sou_issue_com_dono_bloqueia(self):
+        del self.gh["api user"]
+        self.issue(donos=["outra"])
+        self.bloqueia("a issue está com outra")
+
     def test_pr_aberta_de_outra_pessoa_bloqueia(self):
-        self.gh["pr list"] = [pr_aberta()]
+        self.gh["pr list"] = lista_de_prs(sem_relacao(), pr_aberta())
         self.bloqueia("PR #3 [OPEN] de outra já trata a issue")
+
+    def test_toda_palavra_que_fecha_a_issue_liga_a_pr(self):
+        for corpo in ("Closes #7", "fixes #7", "RESOLVES #7"):
+            with self.subTest(corpo):
+                self.gh["pr list"] = lista_de_prs(sem_relacao(), pr_aberta(corpo=corpo))
+                self.bloqueia("PR #3")
 
     def test_minha_pr_aberta_so_avisa(self):
         self.gh["pr list"] = [pr_aberta(autor="eu")]
         self.assertIn("aviso: PR #3 [OPEN] de eu já trata a issue", self.libera())
 
     def test_pr_fechada_de_outra_pessoa_so_avisa(self):
-        self.gh["pr list"] = [pr_aberta(estado="MERGED")]
+        self.gh["pr list"] = lista_de_prs(pr_aberta(estado="MERGED"))
         self.assertIn("aviso: PR #3 [MERGED]", self.libera())
 
     def test_pr_ligada_pelo_nome_da_branch(self):
@@ -69,10 +94,16 @@ class Tarefa(Caso):
         self.bloqueia("PR #3")
 
     def test_numero_maior_nao_casa(self):
-        self.git("branch", "feat/17-x", cwd=self.projeto)
-        self.gh["pr list"] = [pr_aberta(branch="feat/71", corpo="Closes #70")]
+        for branch in ("feat/17-x", "feat/71-x"):
+            self.git("branch", branch, cwd=self.projeto)
+        self.gh["pr list"] = [pr_aberta(branch="feat/17-x", corpo="Closes #70"),
+                              pr_aberta(branch="feat/71-x", corpo="Closes #17")]
         saida = self.libera()
         self.assertNotIn("aviso", saida)
+
+    def test_branch_so_no_remoto_avisa(self):
+        self.git("update-ref", "refs/remotes/origin/feat/7-tela", "HEAD", cwd=self.projeto)
+        self.assertIn("aviso: branch existente: origin/feat/7-tela", self.libera())
 
     def test_branch_com_o_numero_avisa(self):
         self.git("branch", "feat/7-tela", cwd=self.projeto)
@@ -138,19 +169,54 @@ class AntesDaPR(Caso):
         self.git("switch", "-q", "main", cwd=self.projeto)
         self.bloqueia("própria base (main)")
 
+    def test_base_so_no_remoto_vale(self):
+        self.git("branch", "-D", "develop", cwd=self.projeto)
+        self.libera()
+
+    def test_sem_develop_nem_main_a_base_e_a_master(self):
+        self.git("remote", "remove", "origin", cwd=self.projeto)
+        self.git("branch", "-m", "develop", "master", cwd=self.projeto)
+        self.git("switch", "-q", "master", cwd=self.projeto)
+        self.bloqueia("própria base (master)")
+
+    def test_base_informada_vence(self):
+        self.git("switch", "-q", "-c", "release", cwd=self.projeto)
+        self.bloqueia("própria base (release)", None, "--base", "release")
+
+    def test_evidencia_de_outra_issue_nao_vale(self):
+        self.resumo.unlink()
+        self.escreve(self.projeto, "temp/evidencia/evidencia-8/RESUMO.md", "ok")
+        self.bloqueia("falta a evidência: temp/evidencia/evidencia-7/RESUMO.md")
+
     def test_sem_evidencia_bloqueia(self):
         self.resumo.unlink()
         self.bloqueia("falta a evidência: temp/evidencia/evidencia-7/RESUMO.md")
 
     def test_corpo_sem_closes_bloqueia(self):
-        self.bloqueia("não tem 'Closes #7'", f"Closes #70\n[RESUMO.md]({LINK})")
+        for texto in ("Closes #70", "relacionada a #7"):
+            with self.subTest(texto):
+                self.bloqueia("não tem 'Closes #7'", f"{texto}\n[RESUMO.md]({LINK})")
+
+    def test_outras_palavras_que_fecham_a_issue_valem(self):
+        for texto in ("fixes #7", "Resolves #7", "CLOSES #7"):
+            with self.subTest(texto):
+                self.libera(f"{texto}\n[RESUMO.md]({LINK})")
 
     def test_caminho_como_texto_nao_vale_como_evidencia(self):
         self.bloqueia("link absoluto para o RESUMO.md", "Closes #7\ndocs/evidencias/7/RESUMO.md")
 
-    def test_link_de_branch_nao_vale_como_evidencia(self):
-        link = "https://github.com/dono/repo/blob/develop/docs/evidencias/7/RESUMO.md"
-        self.bloqueia("link absoluto para o RESUMO.md", f"Closes #7\n[RESUMO.md]({link})")
+    def test_link_que_nao_prova_a_evidencia_bloqueia(self):
+        sha = "a" * 40
+        casos = {
+            "de branch": LINK.replace(sha, "develop"),
+            "de sha curto": LINK.replace(sha, sha[:7]),
+            "de outro arquivo": LINK.replace("RESUMO.md", "README.md"),
+            "de pasta": LINK.replace("/blob/", "/tree/"),
+            "de outro site": LINK.replace("github.com", "exemplo.invalid"),
+        }
+        for nome, link in casos.items():
+            with self.subTest(nome):
+                self.bloqueia("link absoluto para o RESUMO.md", f"Closes #7\n[RESUMO.md]({link})")
 
     def test_branch_atrasada_avisa(self):
         self.git("switch", "-q", "develop", cwd=self.projeto)
@@ -159,18 +225,65 @@ class AntesDaPR(Caso):
         self.git("switch", "-q", "feat/tela", cwd=self.projeto)
         self.assertIn("aviso: a branch está atrás de origin/develop", self.libera())
 
+    def prs_com(self, *arquivos, branch="feat/outra"):
+        """A PR da própria branch vem primeiro; a que importa, depois."""
+        propria = {"number": 3, "headRefName": "feat/tela",
+                   "files": [{"path": "docs/decisions/0003-alheia.md"}]}
+        outra = {"number": 4, "headRefName": branch, "files": [{"path": a} for a in arquivos]}
+        self.gh["pr list"] = lista_de_prs(propria, outra)
+
     def test_numero_repetido_com_pr_aberta_bloqueia(self):
+        casos = [
+            ("docs/decisions/0003-minha.md", "docs/decisions/0003-alheia.md", "0003 em docs/decisions"),
+            ("docs/adr/007-minha.md", "docs/adr/007-alheia.md", "007 em docs/adr"),
+            ("app/migrations/0012_minha.py", "app/migrations/0012_alheia.py", "0012 em app/migrations"),
+            ("db/migrations/005-minha.sql", "db/migrations/005_alheia.sql", "005 em db/migrations"),
+        ]
+        for meu, _, _ in casos:
+            self.escreve(self.projeto, meu, "x")
+        self.commita(self.projeto)
+        for _, alheio, onde in casos:
+            with self.subTest(onde):
+                self.prs_com(alheio)
+                self.bloqueia(f"número {onde} também usado pela PR #4")
+
+    def test_numero_repetido_sem_remoto_bloqueia(self):
+        self.git("remote", "remove", "origin", cwd=self.projeto)
         self.adr()
-        self.gh["pr list"] = [{"number": 4, "headRefName": "feat/outra",
-                               "files": [{"path": "docs/decisions/0003-alheia.md"}]}]
+        self.prs_com("docs/decisions/0003-alheia.md")
         self.bloqueia("número 0003 em docs/decisions também usado pela PR #4")
 
-    def test_numero_repetido_ignora_a_propria_branch_e_outro_numero(self):
+    def test_branch_atrasada_sem_remoto_avisa(self):
+        self.git("remote", "remove", "origin", cwd=self.projeto)
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.commita(self.projeto, "avanco")
+        self.git("switch", "-q", "feat/tela", cwd=self.projeto)
+        self.assertIn("aviso: a branch está atrás de develop", self.libera())
+
+    def test_numero_que_nao_conflita_libera(self):
         self.adr()
-        self.gh["pr list"] = [
-            {"number": 4, "headRefName": "feat/tela", "files": [{"path": "docs/decisions/0003-alheia.md"}]},
-            {"number": 5, "headRefName": "feat/outra", "files": [{"path": "docs/decisions/0004-alheia.md"}]},
-        ]
+        casos = {
+            "outro número": "docs/decisions/0004-alheia.md",
+            "outra pasta": "docs/adr/0003-alheia.md",
+            "o mesmo arquivo": "docs/decisions/0003-minha.md",
+        }
+        for nome, arquivo in casos.items():
+            with self.subTest(nome):
+                self.prs_com(arquivo)
+                self.libera()
+        with self.subTest("a própria branch"):
+            self.prs_com("docs/decisions/0003-alheia.md", branch="feat/tela")
+            self.libera()
+
+    def test_alterar_arquivo_numerado_que_ja_existe_libera(self):
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.adr("0001-antiga.md")
+        self.git("push", "-q", cwd=self.projeto)
+        self.git("switch", "-q", "feat/tela", cwd=self.projeto)
+        self.git("merge", "-q", "--ff-only", "develop", cwd=self.projeto)
+        self.escreve(self.projeto, "docs/decisions/0001-antiga.md", "mudou")
+        self.commita(self.projeto)
+        self.prs_com("docs/decisions/0001-alheia.md")
         self.libera()
 
     def test_sem_arquivo_numerado_nao_consulta_o_github(self):

@@ -57,8 +57,11 @@ class Conteudo(Plugin):
         self.assertEqual((r.codigo, r.saida), (0, "ok: p 1.0.0, 3 componentes\n"))
 
     def test_erro_de_sintaxe(self):
-        self.poe("tools/sub/ruim.py", "def (:\n")
-        self.reprova("tools/sub/ruim.py:1:")
+        for caminho in ("tools/ruim.py", "tools/sub/ruim.py"):
+            with self.subTest(caminho):
+                arquivo = self.poe(caminho, "def (:\n")
+                self.reprova(f"{caminho}:1:")
+                arquivo.unlink()
 
     def test_json_invalido(self):
         for arquivo, rotulo in ((MANIFESTO, MANIFESTO), (MERCADO, "marketplace.json")):
@@ -79,6 +82,7 @@ class Conteudo(Plugin):
             ({"owner": {}}, "faltam name ou owner.name"),
             ({"name": ""}, "faltam name ou owner.name"),
             ({"plugins": []}, 'falta a entrada do plugin com source "./"'),
+            ({"plugins": [{"name": "outro", "source": "./"}]}, "falta a entrada do plugin"),
             ({"plugins": [{"name": "p", "source": "./sub"}]}, 'com source "./"'),
             ({"plugins": [{"name": "p", "source": "./", "version": "1.0.0"}]}, "a versão fica só no plugin.json"),
         ]
@@ -91,8 +95,9 @@ class Conteudo(Plugin):
         for caminho in ("agents/a.md", "commands/c.md", "skills/s/SKILL.md"):
             with self.subTest(caminho):
                 original = (self.plugin / caminho).read_text(encoding="utf-8")
-                self.poe(caminho, componente(descricao='""'))
-                self.reprova(f"{caminho}: sem description")
+                for vazia in ('""', "''"):
+                    self.poe(caminho, componente(descricao=vazia))
+                    self.reprova(f"{caminho}: sem description")
                 self.poe(caminho, original)
 
     def test_sem_frontmatter(self):
@@ -123,8 +128,17 @@ class Conteudo(Plugin):
                 self.poe("docs/guia.md", f"veja `{marca}/references/some.md`.\n")
                 self.reprova("docs/guia.md: cita references/some.md, que não existe")
 
+    def test_gerados_nao_liberam_o_resto_de_tools(self):
+        self.poe("docs/guia.md", "<plugin>/tools/some.py\n")
+        self.reprova("docs/guia.md: cita tools/some.py, que não existe")
+
     def test_caminho_citado_que_existe_ou_e_gerado(self):
         self.poe("docs/guia.md", "<plugin>/agents/a.md e <plugin>/tools/ux-check/screenshots/x.png\n")
+        self.aprova()
+
+    def test_nao_le_dependencia_nem_temporario(self):
+        for caminho in ("tools/ux-check/node_modules/x/README.md", "temp/nota.md"):
+            self.poe(caminho, "<plugin>/some.md\n")
         self.aprova()
 
 
@@ -139,8 +153,31 @@ class Versao(Plugin):
         self.reprova("o plugin mudou e a versão não subiu (main está em 1.0.0)", "--base", "main")
 
     def test_versao_menor_reprova(self):
-        self.manifesto("0.9.0")
-        self.reprova("a versão não subiu", "--base", "main")
+        for anterior, nova in (("1.0.0", "0.9.1"), ("1.0.10", "1.0.9")):
+            with self.subTest(nova):
+                self.manifesto(anterior)
+                self.commita(self.plugin)
+                self.manifesto(nova)
+                self.reprova("a versão não subiu", "--base", "HEAD")
+
+    def test_versao_compara_numero_e_nao_texto(self):
+        self.manifesto("1.9.0")
+        self.commita(self.plugin)
+        self.manifesto("1.10.0")
+        self.aprova("--base", "HEAD")
+
+    def test_toda_pasta_do_plugin_pede_versao(self):
+        for caminho in (".claude-plugin/novo.json", "agents/b.txt", "commands/b.txt", "references/b.md",
+                        "skills/s/b.txt", "tools/b.py"):
+            with self.subTest(caminho):
+                self.poe(caminho, "")
+                self.commita(self.plugin)
+                self.reprova("a versão não subiu", "--base", "HEAD~1")
+
+    def test_base_sem_manifesto_reprova(self):
+        self.git("rm", "-q", "--cached", MANIFESTO, cwd=self.plugin)
+        self.git("commit", "-q", "-m", "sem manifesto", cwd=self.plugin)
+        self.reprova("não consegui comparar com HEAD", "--base", "HEAD")
 
     def test_mudou_e_subiu_a_versao(self):
         self.poe("agents/a.md", componente(descricao="outra"))

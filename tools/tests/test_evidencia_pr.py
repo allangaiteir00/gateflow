@@ -66,6 +66,14 @@ class Secao(Versionada):
 
     def test_sem_resumo_bloqueia(self):
         self.bloqueia("não achei docs/evidencias/8/RESUMO.md", pasta="docs/evidencias/8")
+        self.escreve(self.projeto, "docs/evidencias/8/tela.png", "png")
+        self.bloqueia("não achei docs/evidencias/8/RESUMO.md", pasta="docs/evidencias/8")
+
+    def test_print_novo_sem_commit_bloqueia(self):
+        self.escreve(self.projeto, f"{PASTA}/nova.png", "png")
+        self.bloqueia(f"{PASTA} tem mudança sem commit")
+        self.git("add", PASTA, cwd=self.projeto)
+        self.bloqueia(f"{PASTA} tem mudança sem commit")
 
     def test_mudanca_sem_commit_bloqueia(self):
         self.escreve(self.projeto, f"{PASTA}/RESUMO.md", "mudou")
@@ -92,6 +100,7 @@ class CorpoDaPR(Versionada):
         enviado = []
 
         def grava(pedido):
+            self.assertEqual(pedido[2], "12")
             enviado.append(Path(pedido[pedido.index("--body-file") + 1]).read_text(encoding="utf-8"))
             return ""
 
@@ -105,12 +114,22 @@ class CorpoDaPR(Versionada):
     def test_troca_a_secao_antiga_e_mantem_o_resto(self):
         corpo = self.edita("Closes #7\r\n\r\n## Evidência\r\nvelha\r\n\r\n## Fora\r\nnada\r\n\r\n"
                            "🤖 Generated with X\r\n")
+        self.assertTrue(corpo.startswith("Closes #7\n"), corpo)
         self.assertNotIn("velha", corpo)
         self.assertEqual(corpo.count("## Evidência"), 1)
         self.assertIn("## Fora\nnada", corpo)
         self.assertIn(self.sha, corpo)
         self.assertLess(corpo.index("## Fora"), corpo.index("## Evidência"))
         self.assertLess(corpo.index("## Evidência"), corpo.index("🤖 Generated with X"))
+
+    def test_troca_a_secao_que_e_a_ultima(self):
+        for assinatura in ("\n\n🤖 Generated with X", ""):
+            with self.subTest(assinatura=bool(assinatura)):
+                corpo = self.edita(f"Closes #7\n\n## Evidência\nvelha\n{assinatura}")
+                self.assertTrue(corpo.startswith("Closes #7\n\n## Evidência\n"), corpo)
+                self.assertNotIn("velha", corpo)
+                self.assertEqual(corpo.count("## Evidência"), 1)
+                self.assertEqual(corpo.count("🤖 Generated with X"), int(bool(assinatura)))
 
     def test_acrescenta_no_fim_quando_falta(self):
         corpo = self.edita("Closes #7")
