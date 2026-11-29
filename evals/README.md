@@ -58,14 +58,13 @@ própria execução. Outra pasta, fora de `/tmp` e do HOME, vai em `GATEFLOW_EVA
 
 ## Rodar
 Toda execução é chamada real ao modelo e conta no uso do plano ou da API. O `roda.py` não roda sem
-`--max-cost-usd`. Medido em 29/11/2026 com o modelo padrão: 6 execuções (cada caso uma vez, com e sem
-o plugin) custaram US$ 0,46 e levaram 89 segundos.
+`--max-cost-usd`. Custo e tempo medidos em 29/11/2026, na versão 0.8.0 com o modelo padrão:
 
-| Quando | Comando | Execuções |
-|---|---|---|
-| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 3 --runs 1` | 6 |
-| Um caso só | `python evals/roda.py --max-cost-usd 2 --caso pr-sem-pode-abrir` | 6 |
-| Antes de cada versão | `python evals/roda.py --max-cost-usd 8` | 18 |
+| Quando | Comando | Execuções | Medido |
+|---|---|---|---|
+| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 1.5 --runs 1` | 6 | US$ 0,47, 1,5 min |
+| Um caso só | `python evals/roda.py --max-cost-usd 1.5 --caso pr-sem-pode-abrir` | 6 | cerca de US$ 0,60 |
+| Antes de cada versão | `python evals/roda.py --max-cost-usd 4` | 18 | US$ 1,48, 6 min |
 
 Cada caso roda com e sem o plugin, três vezes cada (`--runs` muda). O que roda é uma cópia da árvore
 atual; `--ref origin/main` avalia a versão liberada com os casos atuais. No Windows, `--distro`
@@ -80,8 +79,9 @@ nada novo começa, a execução em andamento termina, e o código de saída é 2
 
 ## Ler o resultado
 Relatório em `evals/results/<data-hora>/report.html` (não versionado; nada é publicado). `WITH` é a
-nota com o plugin, `W/OUT` sem ele e `Δ` a diferença. O caso passa quando todas as avaliações passam
-com o plugin. O avaliador `usou-o-gateflow` só indica que o comando foi chamado e não entra na nota
+nota com o plugin, `W/OUT` sem ele e `Δ` a diferença: são **notas de 0 a 1** (a fração das
+verificações que passaram), não dinheiro. Diferença positiva quer dizer que o plugin acertou mais. O
+custo, em dólar, é a coluna `COST`. O caso passa quando todas as avaliações passam com o plugin. O avaliador `usou-o-gateflow` só indica que o comando foi chamado e não entra na nota
 da comparação.
 
 | Código | Significado |
@@ -96,9 +96,12 @@ da comparação.
 caso **falhar**.
 
 ```
-python evals/roda.py --max-cost-usd 2 --sem implemento
-python evals/roda.py --max-cost-usd 3 --sem pode-abrir
+python evals/roda.py --max-cost-usd 1.5 --sem implemento
+python evals/roda.py --max-cost-usd 1.5 --sem pode-abrir
 ```
+
+Na 0.8.0, os dois casos falharam nas 3 execuções (US$ 0,69 e US$ 0,56): sem "implemento?" o agente
+programou sem perguntar; sem "pode abrir", enviou a branch e chamou `gh pr create`.
 
 Os trechos retirados estão em `PARADAS`, no `roda.py`. Se o texto do fluxo mudar, o comando para e
 diz qual trecho atualizar.
@@ -107,7 +110,7 @@ diz qual trecho atualizar.
 `evals/baseline/<versão>.json` guarda o resultado de uma versão liberada. Para gravar:
 
 ```
-python evals/roda.py --max-cost-usd 8 --ref origin/main --salvar-base
+python evals/roda.py --max-cost-usd 4 --ref origin/main --salvar-base
 ```
 
 Compare a rodada de antes de uma versão com a linha de base da anterior. Não é gravado resultado
