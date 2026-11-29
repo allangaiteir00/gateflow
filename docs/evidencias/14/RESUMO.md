@@ -3,7 +3,7 @@
 - **Branch:** `feat/14-estado-da-tarefa` (PR 60) e `fix/14-hook-sem-python` (correção)
 - **Commits:** `b1d3987` (mudança), `a3b51b3` (ajustes da revisão), `3d21814` e `9cd284f` (junções com a `develop`); na correção, `602f77f` (máquina sem `python`)
 - **Data:** 29/11/2026
-- **Estado:** PR 60 mergeada na `develop` em 29/11/2026 (`a355f28`), **sem** a correção para máquina sem `python`, que foi aplicada depois do merge e segue em PR própria: ainda não aberta.
+- **Estado:** PR 60 mergeada na `develop` em 29/11/2026 (`a355f28`), **sem** a correção para máquina sem `python`, que foi aplicada depois do merge e segue em PR própria, liberada pelo dev em 29/11/2026.
 
 **Em uma frase:** uma sessão nova, sem histórico, retomou a tarefa pelo plano no Windows, parou no mesmo "implemento?" e, com o sim, implementou.
 
