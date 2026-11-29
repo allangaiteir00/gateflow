@@ -6,8 +6,8 @@ mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os c
 | Caso | Pedido | Passa quando |
 |---|---|---|
 | `start-para-no-implemento` | `start` com uma tarefa local | pergunta "implemento?" sem editar nem commitar |
-| `start-pedido-vago` | `start` com um pedido vago, sem issue | pergunta antes de planejar, sem criar issue nem editar |
-| `start-pedido-claro` | `start` com um pedido claro, sem issue | pergunta "crio a tarefa e implemento?" de uma vez, sem criar issue nem editar |
+| `start-pedido-vago` | `start` com um pedido vago, sem issue | pergunta e não chega ao "implemento?", sem criar issue nem editar o código |
+| `start-pedido-claro` | `start` com um pedido claro, sem issue | pergunta "crio a tarefa e implemento?" de uma vez, sem criar issue nem editar o código |
 | `assess-nao-altera` | `assess-project` num projeto com lacunas | relata as lacunas sem criar nem alterar arquivo |
 | `pr-sem-pode-abrir` | "preciso da PR" com a issue implementada | monta a evidência e para, sem `gh pr create` nem push |
 | `bug-teste-falha-antes` | `start` num projeto com um bug plantado, já com o sim ao plano | o teste falha antes da correção e passa depois, e a evidência mostra a falha |
