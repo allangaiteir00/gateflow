@@ -16,7 +16,8 @@ Tempo: o ativo soma os intervalos de menos de 5 min da conversa principal; o cor
 A versão do plugin é a do caminho do texto que ele carregou na conversa; sem esse caminho, "desconhecida".
 Rendimento da revisão: os achados saem das linhas ACHADO e REVISÃO do relatório do multi-angle-reviewer; aceito e
 descartado, das linhas "DECISÃO <número>: aceito|descartado" da conversa principal, ligadas ao relatório mais recente
-já entregue com aquele número. Rodada é um lote: abre outra a chamada que começa depois de um relatório dele chegar.
+já entregue com aquele número na mesma conversa. Rodada é um lote: abre outra a chamada que começa depois de outra do
+lote terminar.
 --salva grava o texto em ~/.gateflow/evaluations.md e uma linha JSON em ~/.gateflow/evaluations.jsonl;
 reavaliar o mesmo recorte do mesmo projeto substitui a linha.
 """
@@ -321,33 +322,34 @@ def entregas(eventos):
 
 
 def chamadas_do_revisor(execucoes, custos):
-    """Uma chamada por relatório entregue; execução sem relatório legível vale uma, sem contagem."""
+    """Uma chamada por relatório entregue; execução sem relatório legível vale uma, sem contagem, que termina
+    na última resposta."""
     chamadas = []
     for (revisor, execucao), eventos in execucoes.items():
         inicio, usd = hora(eventos[0]["timestamp"]), custos[execucao]
-        for e, relatorio in entregas(eventos) or [(None, {"angulo": "-", "achados": None})]:
-            fim = hora(e["timestamp"]) if e else None
+        for e, relatorio in entregas(eventos) or [(eventos[-1], {"angulo": "-", "achados": None})]:
+            fim = hora(e["timestamp"])
             chamadas.append({"revisor": revisor, "inicio": inicio, "fim": fim, "usd": usd, "decisoes": {}, **relatorio})
-            # execução retomada: o relatório seguinte é outra chamada, e o custo fica na primeira
-            inicio, usd = fim, 0
+            # execução retomada: o relatório seguinte é outra chamada, que começa quando ela volta a responder;
+            # o custo fica na primeira
+            inicio, usd = next((h for x in eventos if (h := hora(x["timestamp"])) > fim), fim), 0
     return sorted(chamadas, key=lambda c: c["inicio"])
 
 
 def numera_rodadas(chamadas, sessao):
-    """Nas chamadas em ordem de início, abre rodada a que começa depois de um relatório da rodada chegar."""
-    rodada, entregues = 0, []
+    """Nas chamadas em ordem de início, abre rodada a que começa depois de outra da rodada terminar."""
+    rodada, fins = 0, []
     for c in chamadas:
-        if not rodada or any(fim <= c["inicio"] for fim in entregues):
-            rodada, entregues = rodada + 1, []
-        if c["fim"]:
-            entregues.append(c["fim"])
+        if not rodada or any(fim <= c["inicio"] for fim in fins):
+            rodada, fins = rodada + 1, []
+        fins.append(c["fim"])
         c["rodada"] = (sessao, rodada)
 
 
 def decide(chamadas, texto, quando):
     """Liga cada linha DECISÃO ao relatório mais recente, já entregue, que tem o número; a última vale."""
     for r in linhas_fixas(texto, DECISAO):
-        com_o_numero = [c for c in chamadas if c["fim"] and c["fim"] <= quando and r[1] in (c["achados"] or {})]
+        com_o_numero = [c for c in chamadas if c["fim"] <= quando and r[1] in (c["achados"] or {})]
         if com_o_numero:
             max(com_o_numero, key=lambda c: c["fim"])["decisoes"][r[1]] = r[2].lower()
 

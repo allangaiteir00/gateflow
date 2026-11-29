@@ -695,9 +695,9 @@ def relatorio(angulo, *classes, declara=None):
 class RendimentoDaRevisao(Avaliacao):
     REVISOR = "gateflow:multi-angle-reviewer"
 
-    def revisao(self, principal, *execucoes, agente=REVISOR, sessao="aaaa1111"):
+    def revisao(self, principal, *execucoes):
         """Grava a conversa com uma execução do revisor por lista de eventos e devolve o registro."""
-        self.grava(principal, *execucoes, agente=agente, sessao=sessao)
+        self.grava(principal, *execucoes)
         return self.avalia_loja()["revisao"]
 
     def grava(self, principal, *execucoes, agente=REVISOR, sessao="aaaa1111"):
@@ -773,12 +773,12 @@ class RendimentoDaRevisao(Avaliacao):
         self.assertEqual((dados[self.REVISOR]["sem_contagem"], *self.contagem(dados[self.REVISOR])), (0,) * 6)
 
     def test_relatorio_no_texto_final_e_com_marcacao(self):
-        texto = ("## **ACHADO 1.1** · **impeditivo** · `app.py:3`\n- ACHADO 1.9 no meio da linha não conta: ver\n"
+        texto = ("## **ACHADO 1.1** · **impeditivo** · `app.py:3`\nVer ACHADO 1.9 · sugestão · no meio da linha\n"
                  "- ACHADO 1.2 · Sugestão · app.py:9\n\n**REVISÃO · ângulo 1 + 3 · achados: 2 · OK**\n"
                  "Quem chamou: DECISÃO <número>: aceito")
         decisoes = "Verifiquei:\n\n1. **DECISÃO 1.1: aceito**\n- `DECISÃO 1.2: descartado` (não procede)"
         dados = self.revisao([pedido("m1", 0, saida=1), fala("m2", 5, decisoes)],
-                             [fala("a1", 1, texto.replace("- ACHADO 1.9", "Ver ACHADO 1.9"))])[self.REVISOR]
+                             [fala("a1", 1, texto)])[self.REVISOR]
         self.assertEqual(self.contagem(dados), (2, 1, 1, 1, 0))
         self.assertEqual(list(dados["por_angulo"]), ["1+3"])
 
@@ -810,6 +810,22 @@ class RendimentoDaRevisao(Avaliacao):
                                          devolve("a2", 8, relatorio("1", "sugestão"))])[self.REVISOR]
         self.assertEqual((dados["rodadas"], dados["chamadas"], *self.contagem(dados)), (2, 2, 2, 1, 1, 1, 0))
         self.assertAlmostEqual(dados["usd"], (100_000 * 4 + 2 * 20) / 1e6, places=5)
+
+    def test_relatorios_antigos_em_sequencia_sao_rodadas_separadas(self):
+        antigos = [[pedido(f"{n}0", inicio, saida=1), devolve(f"{n}1", inicio + 2, f"{n}: sem fecho")]
+                   for n, inicio in (("a", 1), ("b", 10), ("c", 20))]
+        # a que não entregou nada termina na última resposta
+        parada = [pedido("d0", 30, saida=1)]
+        dados = self.revisao([pedido("m1", 0, saida=1)], *antigos, parada,
+                             [pedido("e0", 35, saida=1)])[self.REVISOR]
+        self.assertEqual((dados["rodadas"], dados["chamadas"]), (5, 5))
+
+    def test_retomada_comeca_quando_volta_a_trabalhar(self):
+        retomada = [pedido("a0", 1, saida=1), devolve("a1", 5, relatorio("1")),
+                    pedido("a2", 40, saida=1), devolve("a3", 45, relatorio("1", "sugestão"))]
+        entre = [pedido("c0", 20, saida=1), devolve("c1", 25, relatorio("2"))]
+        dados = self.revisao([pedido("m1", 0, saida=1)], retomada, entre)[self.REVISOR]
+        self.assertEqual((dados["rodadas"], dados["chamadas"]), (3, 3))
 
     def test_rodadas_somam_as_conversas(self):
         self.grava([pedido("m1", 0, saida=1)], [devolve("a1", 1, relatorio("1"))])
