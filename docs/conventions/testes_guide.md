@@ -9,7 +9,7 @@ ruff check .
 npx --yes @biomejs/biome@2.6.9 lint --error-on-warnings
 ```
 
-O ruff se instala com `pip install ruff==0.17.6`. As versões que valem são as de `.github/workflows/ci.yml`; ao mudar lá, mude aqui.
+O ruff se instala com `pip install ruff==0.17.6`. O CI valida o manifesto com o Claude Code 2.1.330 (`claude plugin validate`, [decisão 0003](../decisions/0003-licenca-e-avisos-da-validacao.md)). As versões que valem são as de `.github/workflows/ci.yml`; ao mudar lá, mude aqui.
 
 O `ux-check` tem teste próprio: em `tools/ux-check`, `npm ci`, `npx playwright install chromium` e `node teste-check.mjs`.
 

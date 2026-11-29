@@ -65,11 +65,14 @@ python tools/verifica.py
 claude plugin validate .
 ```
 
-Na liberação para a `main`, use `python tools/verifica.py --base origin/main`, que cobra a versão nova.
+Na liberação para a `main`, use `python tools/verifica.py --base origin/main`, que cobra a versão nova e a seção dela no `CHANGELOG.md`. No merge, o CI cria a tag e o release.
 
 Antes de cada versão, rode os evals à mão (gastam uso pago): `evals/README.md`.
 
-Teste do `ux-check`, em `tools/ux-check`: `npm ci`, `npx playwright install chromium` e `node teste-check.mjs`. O CI roda tudo isso, menos o `claude plugin validate`.
+Teste do `ux-check`, em `tools/ux-check`: `npm ci`, `npx playwright install chromium` e `node teste-check.mjs`. O CI roda tudo isso, e o `claude plugin validate` com `--strict` sobre o repositório sem o `CLAUDE.md` ([decisão 0003](docs/decisions/0003-licenca-e-avisos-da-validacao.md)).
+
+## Licença
+Todos os direitos reservados: [LICENSE](LICENSE). Mudanças por versão: [CHANGELOG.md](CHANGELOG.md).
 
 ## Limites
 - O `ux-check` entra por formulário de e-mail ou usuário e senha; outra tela se ajusta pelas variáveis `GATEFLOW_UX_CHECK_LOGIN_*`. Login em duas etapas ou por SSO não é coberto.

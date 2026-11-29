@@ -47,7 +47,7 @@ flowchart TD
 - **Fora do caminho:** `assess-project` só lê e encaminha para `setup-project`, que cria o que o dev aprovar a partir de `references/doc-templates.md`. Os dois rodam `preflight.py`; `assess-project` roda também `context.py` e, se o dev quiser reduzir o contexto inicial, lê o roteiro em `skills/assess-project/references/`. `evaluate` roda `evaluate.py` e, a pedido, audita o processo.
 
 ## Contratos entre peças
-Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do plugin é conferida.
+Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do plugin e, na PR para a `main`, a seção do `CHANGELOG.md` são conferidas.
 
 | Contrato | Quem escreve | Quem depende |
 |---|---|---|
@@ -59,6 +59,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | Formato do JSON de fluxo e as `action` de `tools/ux-check/check.js` | o cabeçalho do `check.js` | `ui-tester` e `references/front.md` mandam rodar `check.js --flow` |
 | Nome e pasta de cada guia do projeto em uso | `setup-project`, ou o dev | `preflight.py` (`GUIAS`) só dá "ok" ao que casa com os padrões; `start` e `assess-project` partem disso |
 | Caminhos com `${CLAUDE_PLUGIN_ROOT}`, `<plugin>` ou `<RAIZ>` | todo Markdown | `verifica.py` falha se o arquivo citado não existir |
+| Seção `## X.Y.Z` do `CHANGELOG.md` | a branch da versão | `verifica.py --base` a cobra com a versão nova; o job `liberar` do CI a usa como nota do release |
 
 ## O que fica fora do repositório do plugin
 | Onde | O quê |
@@ -96,4 +97,4 @@ Pontos em aberto no texto atual:
 Onde há diagrama e regra, vale a regra: `references/session-states.md` remete a `commands/start.md`; em `skills/implementation-workflow/`, `ux-qa-flow.md` remete a `references/front.md`.
 
 ## Limites
-As paradas e as ferramentas são passos que o fluxo manda seguir, não hooks: nada é barrado automaticamente. O CI deste repositório roda `verifica.py`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)).
+As paradas e as ferramentas são passos que o fluxo manda seguir, não hooks: nada é barrado automaticamente. O CI deste repositório roda `verifica.py`, o `claude plugin validate --strict`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)); no push da `main`, cria a tag e o release da versão.
