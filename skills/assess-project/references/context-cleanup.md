@@ -9,9 +9,10 @@ Instruções, ferramentas, skills, agentes, conectores e memória entram na conv
 
 | O quê | App desktop | Terminal |
 |---|---|---|
-| conector ou servidor MCP | **Customize** na barra lateral > **Connectors** | `/mcp` |
+| conector | **Customize** na barra lateral > **Connectors**; se ela mostrar **Plugins**, **Plugins** > **Your plugins** | `/mcp` |
+| servidor MCP posto em arquivo | tire-o de onde foi adicionado (`~/.claude.json`, `.mcp.json` ou `claude_desktop_config.json`) | `/mcp` desliga sem apagar |
 | plugin | **Customize** ou **Plugins** na barra lateral | `/plugin`, ou `claude plugin disable <nome>` |
-| skill | **Customize** na barra lateral | `/skills`: espaço muda a visibilidade, Esc salva. Skill de plugin sai com o plugin |
+| skill | **Customize** ou **Plugins** na barra lateral | `/skills`: espaço muda a visibilidade, Esc salva. Skill de plugin sai com o plugin |
 | agente seu | tire o arquivo de `.claude/agents/` ou `~/.claude/agents/` | o mesmo |
 | instruções e memória | encurte o `CLAUDE.md` e apague memória vencida | o mesmo; `/memory` abre os arquivos |
 

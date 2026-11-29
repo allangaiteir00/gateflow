@@ -39,14 +39,28 @@ def primeiro_pedido(arquivo):
         except (ValueError, KeyError, TypeError, AttributeError):
             continue
         if tokens:
-            return {"id": m.get("id") or arquivo.stem, "tokens": tokens, "quando": quando,
+            return {"id": m.get("id") or arquivo.stem, "tokens": tokens, "quando": quando, "cwd": e.get("cwd"),
                     "onde": e.get("entrypoint") or "?", "modelo": m.get("model") or "?"}
     return None
 
 
-git = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True,
-                     text=True, encoding="utf-8")
-raiz = Path(git.stdout.strip()).parent if git.returncode == 0 else Path.cwd()
+def raiz_do_projeto():
+    """A pasta do repositório, também quando chamado de um worktree; sem git, a pasta atual."""
+    git = subprocess.run(["git", "rev-parse", "--show-toplevel", "--git-common-dir"], capture_output=True,
+                         text=True, encoding="utf-8")
+    if git.returncode:
+        return Path.cwd()
+    topo, comum = git.stdout.splitlines()
+    comum = (Path.cwd() / comum).resolve()
+    # em submódulo a pasta comum fica dentro do repositório de fora
+    return comum.parent if comum.name == ".git" else Path(topo)
+
+
+def deste_projeto(nome):
+    return nome in (projeto, aqui) or nome.startswith(projeto + "--claude-worktrees-")
+
+
+raiz = raiz_do_projeto()
 projeto, aqui = apelido(raiz), apelido(Path.cwd())
 atual = os.environ.get("CLAUDE_CODE_SESSION_ID")
 
@@ -54,11 +68,11 @@ atual = os.environ.get("CLAUDE_CODE_SESSION_ID")
 conversas = {}
 arquivos = (Path.home() / ".claude/projects").glob("*/*.jsonl")
 for f in sorted(arquivos, key=lambda f: f.stem != atual):
-    pasta = f.parent.name.lower()
-    if f.stem != atual and pasta not in (projeto, aqui) and not pasta.startswith(projeto + "--claude-worktrees-"):
+    if f.stem != atual and not deste_projeto(f.parent.name.lower()):
         continue
     p = primeiro_pedido(f)
-    if p:
+    # conversa movida para o projeto depois do primeiro pedido não carregou o contexto dele
+    if p and (f.stem == atual or not p["cwd"] or deste_projeto(apelido(p["cwd"]))):
         conversas.setdefault(p["id"], p | {"conversa": f.stem})
 
 ordem = sorted(conversas.values(), key=lambda c: c["quando"], reverse=True)
