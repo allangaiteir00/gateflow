@@ -1,14 +1,14 @@
 ---
 name: evaluate
 description: "[Gateflow] Avalia uma entrega pelo consumo: tokens, custo estimado e tempo por tarefa, por conversa e por estado do título, e, a pedido, audita o processo; guarda o histórico"
-argument-hint: "[branch da tarefa | --dia AAAA-MM-DD | --sessao <id>] [--projeto <pasta>]"
+argument-hint: "[branch da tarefa | --dia AAAA-MM-DD | --sessao <id>] [--projeto <pasta>]..."
 ---
 
 Argumento: `$ARGUMENTS` (vazio: a branch atual).
 
-1. Rode `python "${CLAUDE_PLUGIN_ROOT}/tools/evaluate.py" <argumento> --salva`. Branch vai como `--branch <nome>`; sem argumento, rode só com `--salva`. A branch conta só no projeto da pasta atual; para outro, `--projeto <pasta ou trecho>`.
-2. Mostre **os tokens primeiro**: entrada, saída, cache escrito e cache lido, total e por estado; depois custo estimado, tempo ativo, agentes, comandos barrados, versão do plugin e modelos.
-3. Compare com avaliações anteriores em `~/.gateflow/evaluations.jsonl` (uma linha por recorte, com versão do plugin, modelos, projeto e branch); as antigas estão só em `evaluations.md`. Versão "desconhecida" não serve de antes e depois.
+1. Rode `python "${CLAUDE_PLUGIN_ROOT}/tools/evaluate.py" <argumento> --salva`. Branch vai como `--branch <nome>`; sem argumento, rode só com `--salva`. A branch conta só no projeto da pasta atual; para outro, `--projeto <pasta ou trecho>`, repetido para somar os de uma entrega que mexeu em mais de um.
+2. Mostre **os tokens primeiro**: entrada, saída, cache escrito e cache lido, total e por estado; depois custo estimado (por agente e por tipo de token), contexto inicial, máximo e compactações, as maiores saídas de ferramenta, tempo corrido, ativo e esperando o dev, agentes, comandos barrados, versão do plugin e modelos.
+3. Compare com avaliações anteriores em `~/.gateflow/evaluations.jsonl` (uma linha por recorte, com versão do plugin, modelos, projeto e branch); as antigas estão só em `evaluations.md`. Versão "desconhecida" não serve de antes e depois; linha de `formato` diferente foi medida com outra regra de preço e contagem: reavalie o recorte antes de comparar.
 4. Aponte até três causas de gasto com evidência e uma mudança para cada. Não altere o fluxo sem pedido. Não proponha trocar ou abrir sessão (o dev não quer esse alerta) e não cite comando que não seja do gateflow.
 
 ## Auditar o processo (só se o dev pedir)
@@ -17,4 +17,4 @@ Argumento: `$ARGUMENTS` (vazio: a branch atual).
 3. Classifique os gargalos por tempo real e depois por token.
 4. Proponha a correção como texto, dizendo o arquivo e a seção, e **pare**. Aplique só com o sim, na pasta fonte do plugin, nunca na cópia instalada. Regra nova entra curta, de preferência fundida a uma que já exista, geral (sem número de issue, medição ou nome de projeto) e sem agente novo.
 
-Diga sempre: o custo é estimativa por tabela de preço de API; a revisão do CI e sessões na nuvem ficam de fora; o número não mede a qualidade do código.
+Diga sempre: o custo é estimativa por tabela de preço de API; a revisão do CI, sessões na nuvem e pedidos que a transcrição não grava ficam de fora; o número não mede a qualidade do código.
