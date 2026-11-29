@@ -41,7 +41,7 @@ flowchart TD
 - **Modo Local (MVP):** a tarefa é um arquivo, não há PR e a entrega é um commit ([modos](../references/modes.md)).
 - **Revisão local:** quando o projeto não tem revisão por IA no CI, quando a PR ainda não pode ser aberta ou a pedido do dev.
 - **Sob demanda:** dentro de `implementation-workflow`, `references/front.md` entra se a issue tocar front, `references/django.md` se houver `manage.py`, `references/gate-detalhado.md` quando o sintoma aparecer e `ux-qa-flow.md` quando se quiser o diagrama.
-- **Fora do caminho:** `assess-project` só lê e encaminha para `setup-project`, que cria o que o dev aprovar a partir de `references/doc-templates.md`. Os dois rodam `preflight.py`. `evaluate` roda `evaluate.py` e, a pedido, audita o processo.
+- **Fora do caminho:** `assess-project` só lê e encaminha para `setup-project`, que cria o que o dev aprovar a partir de `references/doc-templates.md`. Os dois rodam `preflight.py`; `assess-project` roda também `context.py` e, se o dev quiser reduzir o contexto inicial, lê o roteiro em `skills/assess-project/references/`. `evaluate` roda `evaluate.py` e, a pedido, audita o processo.
 
 ## Contratos entre peças
 Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do plugin é conferida.
@@ -66,7 +66,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | `~/.gateflow/choices.json` | componente escolhido quando há parecidos (`preflight.py --escolha`) |
 | `~/.gateflow/evaluations.md` | histórico (`evaluate.py --salva`) |
 | `~/.gateflow/exclusoes.json` | conversas e intervalos que a avaliação ignora; escrito à mão |
-| `~/.claude/projects/` | conversas que o `evaluate.py` lê |
+| `~/.claude/projects/` | conversas que o `evaluate.py` e o `context.py` leem |
 | pasta do plugin instalado, `tools/ux-check/screenshots/<projeto>/` | prints do `ux-check`, salvo outra pasta por variável |
 
 ## O que prevalece
