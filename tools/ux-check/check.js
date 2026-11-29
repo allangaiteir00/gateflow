@@ -40,12 +40,12 @@
  *   press           { selector, key }          — uma tecla (ex.: "Enter", "Escape")
  *   waitForSelector { selector, state? }       — espera aparecer/sumir (state: visible|hidden|attached|detached, default visible)
  *   waitForText     { text }                   — espera um texto aparecer em qualquer lugar da página
- *   expectVisible   { selector }               — falha se não estiver visível no fim do passo
- *   expectHidden    { selector }               — falha se estiver visível no fim do passo
- *   expectText      { selector, text }         — falha se o texto do elemento não contiver `text`
- *   expectDisabled  { selector }                — falha se o elemento não estiver desabilitado
- *   expectEnabled   { selector }                — falha se o elemento estiver desabilitado
- *   expectURL       { pattern }                — falha se a URL atual não contiver `pattern`
+ *   expectVisible   { selector }               — falha se não ficar visível
+ *   expectHidden    { selector }               — falha se continuar visível
+ *   expectText      { selector, text }         — falha se o texto do elemento não vier a conter `text`
+ *   expectDisabled  { selector }                — falha se o elemento não ficar desabilitado
+ *   expectEnabled   { selector }                — falha se o elemento não ficar habilitado
+ *   expectURL       { pattern }                — falha se a URL não vier a conter `pattern`
  *   hover           { selector }               — move o mouse para o centro do elemento
  *   capture         { name }                   — print da janela nesse ponto do fluxo (<name>.png)
  *   scrollIntoTop   { selector }             — rola até o elemento ficar no topo da janela
@@ -54,6 +54,11 @@
  *   expectNoHorizontalScroll {}                 — falha se a página for mais larga que a janela
  *   expectNoConsoleErrors    {}                 — falha se houve erro no console ou exceção na
  *                                                página desde que ela foi aberta
+ *
+ * expectVisible, expectHidden, expectText, expectDisabled, expectEnabled e expectURL esperam
+ * até o limite do passo e passam no primeiro instante em que o estado vale. expectNoConsoleErrors,
+ * expectNoHorizontalScroll e capture olham a tela na hora. Antes deles, e para conferir que algo
+ * não surge depois de uma ação, espere o sinal de que ela terminou (waitForText ou waitForSelector).
  *
  * Erros de console aparecem sempre no relatório; só derrubam o resultado pelo passo
  * `expectNoConsoleErrors`.
@@ -77,20 +82,21 @@
  *                              type="password"
  *   GATEFLOW_UX_CHECK_LOGIN_SUBMIT  seletor do botão; default: o botão de envio do formulário
  *                              que tem o campo de senha
- *   GATEFLOW_UX_CHECK_HEADLESS      default false — o navegador abre visível, pro dev
- *                              acompanhar o teste ao vivo; "true" derruba pra headless
- *                              (só numa máquina sem display).
+ *   GATEFLOW_UX_CHECK_HEADLESS      default true — o navegador roda sem janela, sem ocupar a
+ *                              tela, e os prints saem igual; "false" abre a janela, quando o
+ *                              dev quiser acompanhar o teste ao vivo.
  *   GATEFLOW_UX_CHECK_STEP_TIMEOUT  default 5000 (ms) — teto por passo do fluxo; suba numa
- *                              tela cuja consulta demora mais que isso.
+ *                              tela cuja consulta demora mais que isso. Zero ou valor
+ *                              inválido vira o default.
  *   GATEFLOW_UX_CHECK_SLOWMO        default 250 (ms) — pausa entre cada ação do Playwright,
  *                              só em modo visível, pra dar tempo de acompanhar o clique/
  *                              preenchimento; "0" desliga a pausa.
  *   GATEFLOW_UX_CHECK_KEEP_OPEN     default false — "true" deixa a janela aberta no fim do
  *                              fluxo, na tela em que ele parou, pro dev navegar;
- *                              o relatório sai quando a janela é fechada. Ignorado em
- *                              headless.
+ *                              o relatório sai quando a janela é fechada. Abre a janela se
+ *                              HEADLESS não estiver definido; ignorado com HEADLESS=true.
  */
-import { chromium } from 'playwright';
+import { chromium, errors } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -113,10 +119,17 @@ const LOGIN_PASSWORD =
 const LOGIN_SUBMIT =
   process.env.GATEFLOW_UX_CHECK_LOGIN_SUBMIT ||
   'form:has(input[type="password"]) :is(button:not([type]), [type="submit"]):visible';
-const STEP_TIMEOUT_MS = Number(process.env.GATEFLOW_UX_CHECK_STEP_TIMEOUT ?? 5000);
-const HEADLESS = process.env.GATEFLOW_UX_CHECK_HEADLESS === 'true';
+const REQUESTED_TIMEOUT = Number(process.env.GATEFLOW_UX_CHECK_STEP_TIMEOUT);
+// Ausente, zero ou inválido vira o padrão: sem um limite finito, a espera não termina.
+const STEP_TIMEOUT_MS =
+  REQUESTED_TIMEOUT > 0 && Number.isFinite(REQUESTED_TIMEOUT) ? REQUESTED_TIMEOUT : 5000;
+const WANTS_KEEP_OPEN = process.env.GATEFLOW_UX_CHECK_KEEP_OPEN === 'true';
+// A janela só aparece quando pedida: HEADLESS=false, ou KEEP_OPEN=true sem HEADLESS definido.
+const HEADLESS = process.env.GATEFLOW_UX_CHECK_HEADLESS
+  ? process.env.GATEFLOW_UX_CHECK_HEADLESS !== 'false'
+  : !WANTS_KEEP_OPEN;
 const SLOW_MO_MS = HEADLESS ? 0 : Number(process.env.GATEFLOW_UX_CHECK_SLOWMO ?? 250);
-const KEEP_OPEN = !HEADLESS && process.env.GATEFLOW_UX_CHECK_KEEP_OPEN === 'true';
+const KEEP_OPEN = !HEADLESS && WANTS_KEEP_OPEN;
 const NO_LOGIN = process.env.GATEFLOW_UX_CHECK_NO_LOGIN === 'true';
 const DEFAULT_VIEWPORT = { width: 1280, height: 720 };
 
@@ -179,6 +192,27 @@ let lastPointer = null;
 // Erros de console e exceções da página aberta; zerado a cada navegação.
 const consoleErrors = [];
 
+/**
+ * Repete a conferência até ela valer ou o limite do passo acabar. `check` recebe o tempo que
+ * resta, para a leitura do elemento não esperar além dele; outro erro (seletor inválido) sobe na hora.
+ * `failure` recebe `false` quando nenhuma leitura respondeu (o elemento não apareceu).
+ */
+async function waitUntil(page, check, failure) {
+  const deadline = Date.now() + STEP_TIMEOUT_MS;
+  let answered = false;
+  for (;;) {
+    try {
+      const ok = await check({ timeout: Math.max(deadline - Date.now(), 1) });
+      answered = true;
+      if (ok) return;
+    } catch (err) {
+      if (!(err instanceof errors.TimeoutError)) throw err;
+    }
+    if (Date.now() >= deadline) throw new Error(failure(answered));
+    await page.waitForTimeout(100);
+  }
+}
+
 /** Executa um passo declarativo do fluxo; lança erro com o índice/ação em caso de falha. */
 async function runStep(page, step, index) {
   const opts = { timeout: STEP_TIMEOUT_MS };
@@ -211,36 +245,55 @@ async function runStep(page, step, index) {
       await page.getByText(step.text).first().waitFor({ state: 'visible', ...opts });
       return;
     case 'expectVisible':
-      if (!(await page.locator(step.selector).first().isVisible())) {
-        throw new Error(`esperava "${step.selector}" visível`);
-      }
+      await waitUntil(
+        page,
+        () => page.locator(step.selector).first().isVisible(),
+        () => `esperava "${step.selector}" visível`,
+      );
       return;
     case 'expectHidden':
-      if (await page.locator(step.selector).first().isVisible()) {
-        throw new Error(`esperava "${step.selector}" escondido`);
-      }
+      await waitUntil(
+        page,
+        async () => !(await page.locator(step.selector).first().isVisible()),
+        () => `esperava "${step.selector}" escondido`,
+      );
       return;
     case 'expectText': {
-      const text = (await page.locator(step.selector).first().textContent()) || '';
-      if (!text.includes(step.text)) {
-        throw new Error(`esperava "${step.text}" em "${step.selector}", achou "${text.trim()}"`);
-      }
+      let text = '';
+      await waitUntil(
+        page,
+        async (left) => {
+          text = (await page.locator(step.selector).first().textContent(left)) || '';
+          return text.includes(step.text);
+        },
+        (found) =>
+          `esperava "${step.text}" em "${step.selector}", ` +
+          (found ? `achou "${text.trim()}"` : 'o elemento não apareceu'),
+      );
       return;
     }
     case 'expectDisabled':
-      if (!(await page.locator(step.selector).first().isDisabled())) {
-        throw new Error(`esperava "${step.selector}" desabilitado`);
-      }
+      await waitUntil(
+        page,
+        (left) => page.locator(step.selector).first().isDisabled(left),
+        (found) =>
+          `esperava "${step.selector}" desabilitado${found ? '' : ', o elemento não apareceu'}`,
+      );
       return;
     case 'expectEnabled':
-      if (await page.locator(step.selector).first().isDisabled()) {
-        throw new Error(`esperava "${step.selector}" habilitado`);
-      }
+      await waitUntil(
+        page,
+        async (left) => !(await page.locator(step.selector).first().isDisabled(left)),
+        (found) =>
+          `esperava "${step.selector}" habilitado${found ? '' : ', o elemento não apareceu'}`,
+      );
       return;
     case 'expectURL':
-      if (!page.url().includes(step.pattern)) {
-        throw new Error(`esperava URL contendo "${step.pattern}", achou "${page.url()}"`);
-      }
+      await waitUntil(
+        page,
+        () => page.url().includes(step.pattern),
+        () => `esperava URL contendo "${step.pattern}", achou "${page.url()}"`,
+      );
       return;
     case 'hover': {
       const target = page.locator(step.selector).first();
@@ -392,6 +445,7 @@ async function main() {
     }
   }
 
+  console.log(`navegador: ${HEADLESS ? 'sem janela' : 'visível'}`);
   const browser = await chromium.launch({ headless: HEADLESS, slowMo: SLOW_MO_MS });
   let page = await openPage(browser);
 
