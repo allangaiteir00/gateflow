@@ -1,0 +1,10 @@
+# Lint de erro, não de estilo. A versão do ruff é a fixada no .github/workflows/ci.yml.
+target-version = "py311"
+
+[lint]
+# explícito para o conjunto não mudar quando o padrão do ruff mudar
+select = ["E4", "E7", "E9", "F", "B"]
+
+[lint.per-file-ignores]
+# apontamentos anteriores à configuração do lint
+"tools/evaluate.py" = ["B007", "B023", "B905"]
