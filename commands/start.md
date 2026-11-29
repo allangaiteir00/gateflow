@@ -49,9 +49,9 @@ Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança 
 Diagrama: `${CLAUDE_PLUGIN_ROOT}/references/session-states.md`.
 
 ## 4. Fluxo
-O dev só usa `start`, `assess-project`, `setup-project` e `evaluate`; as demais skills são internas e você as chama. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `gateflow:evidence` ou `gateflow:review-pr`.
+O dev só usa `start`, `assess-project`, `setup-project` e `evaluate`; as demais skills são internas e você as chama, menos `implementation-workflow`, que não se invoca: leia o arquivo `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md`. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `gateflow:evidence` ou `gateflow:review-pr`.
 
-Siga `gateflow:implement-issue` e `gateflow:implementation-workflow`. Use o workflow como roteiro: onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é o `gateflow:multi-angle-reviewer`.
+Siga `gateflow:implement-issue`, com esse arquivo como roteiro: onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é o `gateflow:multi-angle-reviewer`.
 
 **Pare e pergunte "implemento?"** depois do plano. **Pare na evidência**; só abra a PR com "pode abrir". Antes de abrir, rode `checks.py pr`.
 
