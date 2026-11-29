@@ -95,4 +95,4 @@ Pontos em aberto no texto atual:
 Onde há diagrama e regra, vale a regra: `references/session-states.md` remete a `commands/start.md`; em `skills/implementation-workflow/`, `ux-qa-flow.md` remete a `references/front.md`.
 
 ## Limites
-As paradas e as ferramentas são passos que o fluxo manda seguir, não hooks: nada é barrado automaticamente. O CI deste repositório roda `verifica.py`, a sintaxe do JavaScript e o teste do `ux-check`.
+As paradas e as ferramentas são passos que o fluxo manda seguir, não hooks: nada é barrado automaticamente. O CI deste repositório roda `verifica.py`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)).
