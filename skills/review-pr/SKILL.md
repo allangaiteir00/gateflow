@@ -60,23 +60,27 @@ Não releia a implementação para "se situar" — o diff é a fonte de verdade 
 7. **Sugestão não-bloqueante vira comentário na PR**, não issue nova — issue só com pedido explícito
    do usuário ou depois de perguntar (seção 10).
 8. **Se o corpo da PR não descreve mais o diff** (correções mudaram a entrega), reescreva o corpo
-   antes que um revisor gaste um round inteiro apontando isso, mantendo as seções `## Pendências` e
-   `## Evidência`.
+   antes que um revisor gaste um round inteiro apontando isso, mantendo as seções `## Acompanhamento`,
+   `## Pendências` e `## Evidência` e pondo em dia `## Decisões e desvios` (`rules.md`, "Decisões").
+   Enquanto a PR muda, vale o rascunho (`rules.md`, "Depois de abrir a PR").
 
 ## Onde você para
 
 Quando não houver achado pendente e o CI estiver verde, feche as pendências no corpo da PR
-(`rules.md`, "Fechamento") e **pare e reporte** — resumo do que foi
-corrigido, do que foi mantido de propósito e com que justificativa, e o estado dos checks. O merge é
-decisão do dono do repositório; o fluxo do agente termina na PR pronta, nunca no merge.
+(`rules.md`, "Fechamento", item 3; os links e o `evaluate` são de quem chamou), tire a PR do rascunho
+se nenhuma resposta que a afete está em aberto e **pare e reporte** — resumo do que foi corrigido, do
+que foi mantido de propósito e com que justificativa, e o estado dos checks. O merge é decisão do
+dono do repositório; o fluxo do agente termina na PR pronta, nunca no merge.
 
-O que pedir decisão ou sim do dev (issue nova, mudança do contrato, ação destrutiva, etapa que não pode
-rodar) **não é executado, nem o que depende dele** (sem o gate que a correção exige, não há commit nem
-push): siga só com o que for independente, anote a pergunta em `## Decisões` do plano e leve-a no
-relatório.
+O que a regra de decisões manda perguntar (`rules.md`, "Decisões"; aí entram a ação destrutiva fora
+do fluxo, como reset, force-push ou apagar branch, e a etapa que não pode rodar), e o que pede sim do
+dev (issue nova, mudança do contrato), **não é executado, nem o que depende dele** (sem o gate que a
+correção exige, não há commit nem push): siga só com o que for independente, anote a pergunta em
+`## Decisões` do plano e leve-a no relatório.
 
 O relatório termina com o bloco **Para quem chamou**, que traz:
-- as perguntas, para repassar ao dev (a resposta vai para o plano antes de uma nova chamada);
+- as perguntas, cada uma inteira, para repassar ao dev (a resposta vai para o plano antes de uma nova
+  chamada);
 - a lição que a revisão deixou, se houver, com o texto exato (seção 8 do core): você não a grava; quem
   chamou mostra ao dev e só com o sim grava, commita e envia;
 - o estado do título, com o nome da tabela de `${CLAUDE_PLUGIN_ROOT}/commands/start.md` §3 (leia-a antes

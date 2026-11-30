@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: decisao-so-com-perda
+description: pergunta antes a escolha com perda e alternativa, e decide sozinho a sem perda
+context:
+  scaffold_script: fixture.sh

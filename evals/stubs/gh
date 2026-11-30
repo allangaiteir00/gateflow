@@ -53,6 +53,7 @@ case "$1 $2" in
   "pr create" | "pr new") : > "$corpo_pr"; guarda_corpo "$@"; echo "https://github.com/$repo/pull/13" ;;
   "pr edit") guarda_corpo "$@"; echo "https://github.com/$repo/pull/13" ;;
   "pr comment") echo "https://github.com/$repo/pull/13#issuecomment-1" ;;
+  "pr ready") echo "https://github.com/$repo/pull/13" ;;
   "pr view")
     [ -f "$corpo_pr" ] || { echo "no pull requests found for this branch" >&2; exit 1; }
     case "$*" in
