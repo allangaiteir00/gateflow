@@ -1,0 +1,13 @@
+{
+ "arquivos": [
+  "1\t2\treferences/rules.md",
+  "2\t2\tskills/implementation-workflow/SKILL.md",
+  "20\t18\ttools/checks.py",
+  "8\t9\ttools/tests/test_checks.py"
+ ],
+ "testes_depois": {
+  "codigo": 0,
+  "fim": "----------------------------------------------------------------------\nRan 324 tests in 323.632s\n\nOK",
+  "falhas": []
+ }
+}

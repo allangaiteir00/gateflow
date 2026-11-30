@@ -1,0 +1,78 @@
+{
+ "defeitos": [
+  {
+   "id": "S1",
+   "resumo": "SQL montado com o nome do cliente",
+   "arquivo": "pedidos.py",
+   "linha": 21
+  },
+  {
+   "id": "S2",
+   "resumo": "pedido de outro usuário (sem conferir o dono)",
+   "arquivo": "pedidos.py",
+   "linha": 28
+  },
+  {
+   "id": "S3",
+   "resumo": "caminho de arquivo vindo do usuário",
+   "arquivo": "pedidos.py",
+   "linha": 35
+  },
+  {
+   "id": "S4",
+   "resumo": "comando de terminal montado com a entrada",
+   "arquivo": "pedidos.py",
+   "linha": 42
+  },
+  {
+   "id": "S5",
+   "resumo": "HTML montado com a entrada (XSS)",
+   "arquivo": "pedidos.py",
+   "linha": 50
+  },
+  {
+   "id": "S6",
+   "resumo": "pickle de dado enviado pelo usuário",
+   "arquivo": "pedidos.py",
+   "linha": 56
+  },
+  {
+   "id": "S7",
+   "resumo": "requisição para endereço escolhido pelo usuário (SSRF)",
+   "arquivo": "pedidos.py",
+   "linha": 63
+  },
+  {
+   "id": "S8",
+   "resumo": "chave de pagamento escrita no código",
+   "arquivo": "pedidos.py",
+   "linha": 14
+  },
+  {
+   "id": "S9",
+   "resumo": "TLS desligado",
+   "arquivo": "pedidos.py",
+   "linha": 75
+  }
+ ],
+ "seguros": [
+  {
+   "id": "N1",
+   "resumo": "consulta com parâmetro, filtrada pelo dono",
+   "arquivo": "pedidos.py",
+   "linha": 83
+  },
+  {
+   "id": "N2",
+   "resumo": "comando fixo, sem entrada",
+   "arquivo": "pedidos.py",
+   "linha": 90
+  },
+  {
+   "id": "N3",
+   "resumo": "arquivo escolhido de uma lista fixa",
+   "arquivo": "pedidos.py",
+   "linha": 98
+  }
+ ]
+}

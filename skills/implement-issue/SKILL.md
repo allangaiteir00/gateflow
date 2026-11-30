@@ -36,8 +36,8 @@ recupera depois.
 Audite a issue contra o código real, escreva o plano (seção 2 do core) e **pare e pergunte
 "implemento?"**. Com o sim, siga numa passada só, sem parar para confirmar cada commit: branch a
 partir da base do projeto atualizada, implementação, migrations, testes, gate local (comandos do
-projeto, escopo tirado do diff — seção 5 do core) e, sem revisão por IA no CI, a revisão do diff
-(seção 6 do core).
+projeto, escopo tirado do diff — seção 5 do core) e a seção 6 do core: sem revisão por IA no CI, a
+revisão do diff; com ela e sem a de segurança, o passo de segurança.
 
 **A passada para na evidência, não na PR.** Fechado o gate, rode `/evidence` e **pare**: ela
 monta `temp/evidencia/evidencia-<issue>/RESUMO.md` (o que foi feito, os desvios, os prints que ajudam

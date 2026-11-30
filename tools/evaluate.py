@@ -15,10 +15,11 @@ Tempo: o ativo soma os intervalos de menos de 5 min da conversa principal e das 
 (context: fork), que a deixam parada; o corrido vai do primeiro ao último evento; a espera pelo dev vai da
 última atividade do agente até a mensagem ou a resposta dele.
 A versão do plugin é a do caminho do texto que ele carregou na conversa; sem esse caminho, "desconhecida".
-Rendimento da revisão: os achados saem das linhas ACHADO e REVISÃO do relatório do multi-angle-reviewer; aceito e
-descartado, das linhas "DECISÃO <número>: aceito|descartado" da conversa principal, ligadas ao relatório mais recente
-já entregue com aquele número na mesma conversa. Rodada é um lote: abre outra a chamada que começa depois de outra do
-lote terminar.
+Rendimento da revisão: revisor é o subagente que chamou a skill code-review (e, no histórico, o
+multi-angle-reviewer); o custo dele soma o dos subagentes que ele abriu. Os achados saem das linhas ACHADO e REVISÃO
+do relatório; aceito e descartado, das linhas "DECISÃO <número>: aceito|descartado" da conversa principal, ligadas ao
+relatório mais recente já entregue com aquele número na mesma conversa. Rodada é um lote: abre outra a chamada que
+começa depois de outra do lote terminar.
 Comando barrado por hook é o resultado cujo evento traz permissionDecision de recusa com origem hook; o texto do
 resultado não conta, e transcrição sem esse campo não soma.
 --salva grava o texto em ~/.gateflow/evaluations.md e uma linha JSON em ~/.gateflow/evaluations.jsonl;
@@ -69,10 +70,12 @@ INTERRUPCAO = "[Request interrupted"
 # ferramentas que param o agente até o dev responder
 PERGUNTAS = {"AskUserQuestion", "ExitPlanMode"}
 MAIORES = 5
-REVISOR = "multi-angle-reviewer"
-# linhas fixas do formato de agents/multi-angle-reviewer.md
+SKILL_DE_REVISAO = "code-review"
+# agente que revisava antes da skill; continua contado nas conversas antigas
+REVISOR_ANTIGO = "multi-angle-reviewer"
+# linhas fixas do relatório: prompt da revisão local (implementation-workflow §6) e, no antigo, o ângulo no fecho
 ACHADO = re.compile(r"ACHADO (\d+\.\d+)\s*·\s*(impeditivo|sugestão)\b", re.I)
-FECHO = re.compile(r"REVISÃO\s*·\s*ângulo\s+(\d+(?:\s*\+\s*\d+)*)\s*·\s*achados:\s*(\d+)", re.I)
+FECHO = re.compile(r"REVISÃO\s*·\s*(?:code-review|ângulo\s+(\d+(?:\s*\+\s*\d+)*))\s*·\s*achados:\s*(\d+)", re.I)
 DECISAO = re.compile(r"DECISÃO (\d+\.\d+)\s*:\s*(aceito|descartado)\b", re.I)
 MARCACAO = re.compile(r"^(?:\s|[>#-]|\d+[.)]\s)+")
 
@@ -286,6 +289,29 @@ def tipo_do_agente(arquivo):
     return tipo or next((e["attributionAgent"] for e in le(arquivo) if e.get("attributionAgent")), "desconhecido")
 
 
+def pai_do_agente(arquivo):
+    """Id do subagente que abriu este; None quando foi a conversa principal."""
+    try:
+        return json.loads(arquivo.with_suffix(".meta.json").read_text(encoding="utf-8")).get("parentAgentId")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def soma_dos_filhos(custos, pais, revisoes):
+    """Custo de cada revisão com o dos subagentes abaixo dela."""
+    total = collections.Counter({r: custos[r] for r in revisoes})
+    for execucao, usd in custos.items():
+        # revisão aberta por outra revisão já entrou com o próprio custo: somar acima contaria duas vezes
+        acima, passados = None if execucao in revisoes else pais.get(execucao), {execucao}
+        while acima and acima not in passados:
+            if acima in revisoes:
+                total[acima] += usd
+                break
+            passados.add(acima)
+            acima = pais.get(acima)
+    return total
+
+
 def vigente(marcos, t, antes):
     """Valor do último marco até o horário t."""
     i = bisect.bisect_right([m for m, _ in marcos], t) - 1
@@ -308,7 +334,8 @@ def le_relatorio(texto):
     linhas = [(r[1], r[2].lower()) for r in linhas_fixas(texto, ACHADO)]
     achados = dict(linhas)
     confere = len(achados) == len(linhas) == int(fechos[-1][2])
-    return {"angulo": re.sub(r"\s", "", fechos[-1][1]), "achados": achados if confere else None}
+    # a revisão pela skill não separa ângulos
+    return {"angulo": re.sub(r"\s", "", fechos[-1][1] or "todos"), "achados": achados if confere else None}
 
 
 def entregas(eventos):
@@ -433,9 +460,20 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
     principal = sorted(unicos.values(), key=lambda e: e["timestamp"])
     # cada evento com o agente que o gerou e a execução dele (None na conversa principal)
     eventos = [("desconhecido" if e.get("isSidechain") else "principal", None, e) for e in principal]
+    # execuções que chamaram a skill de revisão, e quem abriu cada subagente
+    pela_skill, pais = set(), {}
     for nome, x in subagentes.items():
-        agente = tipo_do_agente(x)
-        eventos += [(agente, f"{sessao}/{nome}", e) for e in le(x)]
+        agente, execucao = tipo_do_agente(x), f"{sessao}/{nome}"
+        dele = list(le(x))
+        eventos += [(agente, execucao, e) for e in dele]
+        # a chamada que voltou com erro não é revisão, mesmo que o subagente tenha relatado depois
+        falharam = {y.get("tool_use_id") for e in dele for y in blocos(e)
+                    if y.get("type") == "tool_result" and y.get("is_error")}
+        if any(y.get("type") == "tool_use" and y.get("name") == "Skill" and y.get("id") not in falharam
+               and (y.get("input") or {}).get("skill") == SKILL_DE_REVISAO for e in dele for y in blocos(e)):
+            pela_skill.add(execucao)
+        if pai := pai_do_agente(x):
+            pais[execucao] = f"{sessao}/agent-{pai}.jsonl"
     # execuções de skill isolada (context: fork): o que elas fazem conta como trabalho da conversa
     isoladas = {f"{sessao}/agent-{r.get('agentId')}.jsonl" for e in principal
                 if isinstance(r := e.get("toolUseResult"), dict) and r.get("status") == "forked"}
@@ -487,8 +525,10 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
         if ev.get("uuid"):
             contados.add(ev["uuid"])
         estado = vigente(marcos, t, "sem estado")
-        if sec and agente.split(":")[-1] == REVISOR and ev.get("type") in ("assistant", "user"):
-            do_revisor[agente, execucao].append(ev)
+        revisor = SKILL_DE_REVISAO if execucao in pela_skill else (
+            agente if sec and agente.split(":")[-1] == REVISOR_ANTIGO else None)
+        if revisor and ev.get("type") in ("assistant", "user"):
+            do_revisor[revisor, execucao].append(ev)
         elif agente == "principal" and ev.get("type") == "assistant":
             falas.append((texto_de(ev), t))
         acompanha = not sec or execucao in isoladas
@@ -582,7 +622,8 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             por_agente[agente].update(custos[agente])
             por_agente[agente]["execucoes"] += len(quais)
         usd_tipo.update(tipos)
-        chamadas_revisao = chamadas_do_revisor(do_revisor, custo_execucao)
+        custo_da_revisao = soma_dos_filhos(custo_execucao, pais, {execucao for _, execucao in do_revisor})
+        chamadas_revisao = chamadas_do_revisor(do_revisor, custo_da_revisao)
         numera_rodadas(chamadas_revisao, sessao)
         for texto_dito, quando in falas:
             decide(chamadas_revisao, texto_dito, quando)

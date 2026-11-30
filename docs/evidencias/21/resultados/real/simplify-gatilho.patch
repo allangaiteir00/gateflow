@@ -1,0 +1,166 @@
+diff --git a/references/rules.md b/references/rules.md
+index ed3972d..a9f5625 100644
+--- a/references/rules.md
++++ b/references/rules.md
+@@ -16,8 +16,7 @@ Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão)
+ - **Base do projeto**: `develop` quando existir; sem ela, a branch principal. A branch sai dela atualizada e a PR volta para ela.
+ 
+ ## Antes de abrir PR
+-- Rode `python <plugin>/tools/checks.py pr --issue <n> --body-file <arquivo>`. Antes da evidência ele sempre bloqueia. O hook do `gh pr create` confere o mesmo arquivo: escreva-o num comando anterior e passe o caminho literal.
+-- Antes da evidência, `checks.py seguranca` diz se o diff pede `/security-review` (`implementation-workflow` §6).
++- Rode `python <plugin>/tools/checks.py pr --issue <n> --body-file <arquivo>`. Antes da evidência ele sempre bloqueia. O hook do `gh pr create` confere o mesmo arquivo: escreva-o num comando anterior e passe o caminho literal. Antes da evidência, `checks.py seguranca` diz se o diff pede `/security-review` (`implementation-workflow` §6).
+ 
+ ## Paradas
+ - **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.
+diff --git a/skills/implementation-workflow/SKILL.md b/skills/implementation-workflow/SKILL.md
+index e4f7df0..933d2ed 100644
+--- a/skills/implementation-workflow/SKILL.md
++++ b/skills/implementation-workflow/SKILL.md
+@@ -307,8 +307,8 @@ Front tem checklist próprio em `references/front.md`.
+       ordenação testado pelo ponto de entrada real.
+ - [ ] Cobertura uma vez só, depois da revisão; lacuna fechada com teste.
+ - [ ] Sem revisão por IA no CI: `multi-angle-reviewer` antes da evidência. Com ela: rodada anterior
+-      lida antes de commitar e falha diagnosticada pelo *step*. Antes da evidência,
+-      `checks.py seguranca`; se pedir, `security-review`.
++      lida antes de commitar e falha diagnosticada pelo *step*.
++- [ ] Antes da evidência, `checks.py seguranca`; se pedir, `security-review` (salvo CI que já a faça).
+ - [ ] Achados verificados antes de agir e varridos na branch inteira; N+1 fechado por contagem.
+ - [ ] Bug real corrigido com teste; corpo da PR com desvios, o que foi mantido e os riscos.
+ - [ ] `/evidence` entregue ao dev; push, PR e comentário só depois do "pode abrir".
+diff --git a/tools/checks.py b/tools/checks.py
+index 4281d06..e9ccfc5 100644
+--- a/tools/checks.py
++++ b/tools/checks.py
+@@ -104,20 +104,24 @@ def base_de(a):
+     return a.base or next((b for b in ("develop", "main", "master") if existe(f"origin/{b}") or existe(b)), None)
+ 
+ 
++def ref_de(base):
++    return f"origin/{base}" if existe(f"origin/{base}") else base
++
++
+ def seguranca(a):
+-    """Imprime cada motivo do diff desde a base (com o que ainda não foi commitado) e devolve se há algum."""
++    """Imprime cada motivo do diff desde a base (com o que ainda não foi commitado) e devolve a linha final."""
+     base = base_de(a)
+     if not base:
+         bloqueios.append("não achei a branch base; informe --base")
+-        return False
+-    ref = f"origin/{base}" if existe(f"origin/{base}") else base
++        return
++    ref = ref_de(base)
+     diff = ("git", "-c", "core.quotePath=false", "diff", "--no-renames", "--no-color", "--no-ext-diff",
+             "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--merge-base", ref)
+     nomes = roda(*diff, "--name-only", "-z", inteiro=True)
+     mudancas = roda(*diff, "--unified=0", inteiro=True)
+     if nomes is None or mudancas is None:
+         bloqueios.append(f"não consegui ler o diff desde {ref}")
+-        return False
++        return
+     motivos = [(f, regra) for f in nomes.split("\0") if f and not FORA_DA_SEGURANCA.search(f)
+                for regra, padrao in CAMINHOS_SENSIVEIS.items() if re.search(padrao, f)]
+     arquivo, no_cabecalho = None, True
+@@ -128,15 +132,16 @@ def seguranca(a):
+             no_cabecalho = False
+         elif no_cabecalho:
+             if linha.startswith(("--- a/", "+++ b/")):
+-                arquivo = linha[6:].rstrip("\t")
+-        elif linha[:1] in ("+", "-") and arquivo and not FORA_DA_SEGURANCA.search(arquivo):
++                caminho = linha[6:].rstrip("\t")
++                arquivo = None if FORA_DA_SEGURANCA.search(caminho) else caminho
++        elif linha[:1] in ("+", "-") and arquivo:
+             motivos += [(arquivo, regra) for regra, padrao in LINHAS_SENSIVEIS.items() if re.search(padrao, linha[1:])]
+     for f, regra in dict.fromkeys(motivos):
+         print(f"{f}: {regra}")
+     soltos = roda("git", "ls-files", "--others", "--exclude-standard", "--full-name", "--", ":/")
+     if soltos:
+         avisos.append(f"arquivo novo sem git add ficou de fora: {', '.join(soltos.splitlines()[:4])}")
+-    return bool(motivos)
++    return "segurança: pede /security-review" if motivos else "segurança: não pede"
+ 
+ 
+ def pr(a):
+@@ -159,8 +164,8 @@ def pr(a):
+         avisos.append("não achei a branch base; atraso em relação a ela, números repetidos e o limite das lições "
+                       "não foram conferidos")
+         return
+-    ref = f"origin/{base}" if roda("git", "rev-parse", "--verify", "-q", f"origin/{base}") else base
+-    ponta = a.head if a.head and roda("git", "rev-parse", "--verify", "-q", a.head) else "HEAD"
++    ref = ref_de(base)
++    ponta = a.head if a.head and existe(a.head) else "HEAD"
+     if int(roda("git", "rev-list", "--count", f"{ponta}..{ref}") or 0):
+         avisos.append(f"a branch está atrás de {ref}; atualize antes")
+     if roda("git", "diff", "--name-only", f"{ref}...{ponta}", "--", f":/{LICOES}"):
+@@ -193,20 +198,17 @@ p.add_argument("--head")
+ p.add_argument("--body-file")
+ sub.add_parser("seguranca").add_argument("--base")
+ args = ap.parse_args()
+-pede = False
+-if args.cmd == "seguranca":
+-    pede = seguranca(args)
+-elif args.cmd == "task":
++fim = None  # linha final do comando que não fecha com "sem bloqueios"
++if args.cmd == "task":
+     tarefa(args.issue)
+-else:
++elif args.cmd == "pr":
+     pr(args)
++else:
++    fim = seguranca(args)
+ for x in dict.fromkeys(bloqueios):
+     print(f"BLOQUEIO: {x}")
+ for x in dict.fromkeys(avisos):
+     print(f"aviso: {x}")
+ if not bloqueios:
+-    if args.cmd == "seguranca":
+-        print("segurança: pede /security-review" if pede else "segurança: não pede")
+-    else:
+-        print("sem bloqueios")
++    print(fim or "sem bloqueios")
+ sys.exit(1 if bloqueios else 0)
+diff --git a/tools/tests/test_checks.py b/tools/tests/test_checks.py
+index cff802a..9f222bc 100644
+--- a/tools/tests/test_checks.py
++++ b/tools/tests/test_checks.py
+@@ -407,6 +407,11 @@ class Seguranca(Caso):
+         self.escreve(self.projeto, caminho, texto)
+         self.commita(self.projeto, caminho)
+ 
++    def muda_na_base(self, caminho, texto):
++        self.git("switch", "-q", "develop", cwd=self.projeto)
++        self.muda(caminho, texto)
++        self.git("switch", "-qC", "feat/7-tela", cwd=self.projeto)
++
+     def pede(self, *motivos):
+         r = self.checa()
+         self.assertEqual(r.codigo, 0, r.saida)
+@@ -460,16 +465,12 @@ class Seguranca(Caso):
+                 self.pede(f"app.py: {regra}")
+ 
+     def test_linha_removida_pede(self):
+-        self.git("switch", "-q", "develop", cwd=self.projeto)
+-        self.muda("app.py", "confere(password)\n")
+-        self.git("switch", "-qC", "feat/7-tela", cwd=self.projeto)
++        self.muda_na_base("app.py", "confere(password)\n")
+         self.muda("app.py", "x = 3\n")
+         self.pede("app.py: segredo ou TLS")
+ 
+     def test_arquivo_apagado_pede(self):
+-        self.git("switch", "-q", "develop", cwd=self.projeto)
+-        self.muda("antigo.py", "os.system(c)\n")
+-        self.git("switch", "-qC", "feat/7-tela", cwd=self.projeto)
++        self.muda_na_base("antigo.py", "os.system(c)\n")
+         self.git("rm", "-q", "antigo.py", cwd=self.projeto)
+         self.commita(self.projeto, "apaga")
+         self.pede("antigo.py: execução de comando")
+@@ -480,9 +481,7 @@ class Seguranca(Caso):
+         self.nao_pede()
+ 
+     def test_linha_que_ja_estava_na_base_nao_conta(self):
+-        self.git("switch", "-q", "develop", cwd=self.projeto)
+-        self.muda("app.py", "subprocess.run(c)\nx = 1\n")
+-        self.git("switch", "-qC", "feat/7-tela", cwd=self.projeto)
++        self.muda_na_base("app.py", "subprocess.run(c)\nx = 1\n")
+         self.muda("app.py", "subprocess.run(c)\nx = 2\n")
+         self.nao_pede()
+ 

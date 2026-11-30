@@ -17,6 +17,7 @@ Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) 
 
 ## Antes de abrir PR
 - Rode `python <plugin>/tools/checks.py pr --issue <n> --body-file <arquivo>`. Antes da evidência ele sempre bloqueia. O hook do `gh pr create` confere o mesmo arquivo: escreva-o num comando anterior e passe o caminho literal.
+- Com revisão por IA no CI que não faz a de segurança, rode antes da evidência o passo de segurança (`implementation-workflow` §6).
 
 ## Paradas
 - **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.
@@ -40,7 +41,9 @@ Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) 
 | `gateflow:issue-auditor` | antes do plano, se a issue citar dependências ou mais de 6 arquivos de referência |
 | `gateflow:ux-designer` | tela, componente, PDF, e-mail ou planilha nova, antes do front |
 | `gateflow:ui-tester` | qualquer front alterado, antes da evidência |
-| `gateflow:multi-angle-reviewer` | revisão do diff quando não houver revisão por IA no CI (inclui o modo Local) |
+
+Sem revisão por IA no CI (inclui o modo Local), a revisão do diff é o `/code-review` do Claude Code,
+chamado como diz o `implementation-workflow` §6.
 
 Se um agente obrigatório não rodar, diga qual e por quê na evidência.
 

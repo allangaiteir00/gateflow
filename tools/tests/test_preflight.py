@@ -137,6 +137,16 @@ class Relatorio(Checagem):
         self.assertIn("## Parecidos com o gateflow\n- nenhum", saida)
         self.assertIn("Escolha registrada: nenhuma", saida)
 
+    def test_code_review_local_toma_o_lugar_do_nativo(self):
+        raiz = self.projeto(".claude/skills/code-review/SKILL.md", "docs/skills/code-review.md")
+        self.escreve(self.casa, ".claude/commands/code-review.md")
+        self.escreve(self.casa, ".claude/agents/code-review.md")
+        achadas = [x for x in self.saida(raiz).splitlines() if x.startswith("- revisor: `code-review`")]
+        avisadas = [x for x in achadas if x.endswith("toma o lugar do /code-review do Claude Code")]
+        self.assertEqual(len(achadas), 4, achadas)
+        self.assertEqual([x.split("(")[1].split(":")[0] for x in avisadas],
+                         ["skills, repositório", "commands, máquina"])
+
     def test_parecidos_no_repositorio_e_na_maquina(self):
         raiz = self.projeto(".claude/skills/review-pr/SKILL.md", ".claude/agents/outro.md")
         self.escreve(self.casa, ".claude/agents/ui-tester.md")

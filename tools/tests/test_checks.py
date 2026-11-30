@@ -392,5 +392,279 @@ class AntesDaPR(Caso):
         self.assertIn("BLOQUEIO: docs/licoes.md passa de 4000 caracteres", r.saida)
 
 
+class Seguranca(Caso):
+    def setUp(self):
+        super().setUp()
+        self.projeto = self.repo()
+        self.escreve(self.projeto, "app.py", "x = 1\n")
+        self.commita(self.projeto, "base")
+        self.git("switch", "-qc", "feat/7-tela", cwd=self.projeto)
+
+    def checa(self, *args, pasta=None):
+        return self.roda("checks.py", "seguranca", *args, cwd=pasta or self.projeto)
+
+    def muda(self, caminho, texto):
+        self.escreve(self.projeto, caminho, texto)
+        self.commita(self.projeto, caminho)
+
+    def pede(self, *motivos):
+        r = self.checa()
+        self.assertEqual(r.codigo, 0, r.saida)
+        self.assertEqual(r.saida.splitlines(), [
+            *motivos, "intervalo: develop...HEAD",
+            "aviso: sem o remoto origin o /security-review não roda; anote na evidência",
+            "segurança: pede /security-review"])
+
+    def nao_pede(self):
+        r = self.checa()
+        self.assertEqual(r.codigo, 0, r.saida)
+        self.assertEqual(r.saida.splitlines(), ["segurança: não pede"])
+
+    def test_mudanca_comum_nao_pede(self):
+        self.muda("app.py", "x = 2\n")
+        self.nao_pede()
+
+    def test_sem_mudanca_nao_pede(self):
+        self.nao_pede()
+
+    def test_cada_caminho_sensivel_pede(self):
+        casos = {
+            ".github/workflows/ci.yml": "automação ou hook",
+            "hooks/hooks.json": "automação ou hook",
+            ".claude/settings.json": "permissões do Claude Code",
+            ".husky/pre-commit": "automação ou hook",
+            "plugins/x/hooks/portao.py": "automação ou hook",
+            "app/.env.example": "ambiente ou contêiner",
+            "Dockerfile": "ambiente ou contêiner",
+            "api.Dockerfile": "ambiente ou contêiner",
+            "docker-compose.yml": "ambiente ou contêiner",
+            "web/package-lock.json": "dependências",
+            "requirements-dev.txt": "dependências",
+            "app/Auth/regras.py": "nome de acesso ou segredo",
+            "tela_login.py": "nome de acesso ou segredo",
+        }
+        for caminho, regra in casos.items():
+            with self.subTest(caminho):
+                self.git("switch", "-q", "develop", cwd=self.projeto)
+                self.git("switch", "-qC", "feat/7-caso", cwd=self.projeto)
+                self.muda(caminho, "y = 1\n")
+                self.pede(f"{caminho}: {regra}")
+
+    def test_cada_linha_sensivel_pede(self):
+        casos = {
+            "subprocess.run(comando)": "execução de comando",
+            "eval(texto)": "execução de comando",
+            "con.execute(consulta)": "consulta ao banco",
+            "con.executescript(consulta)": "consulta ao banco",
+            "cur.executemany(consulta, v)": "consulta ao banco",
+            "st.executeQuery(consulta)": "consulta ao banco",
+            "db.$queryRawUnsafe(consulta)": "consulta ao banco",
+            "execSync(comando)": "execução de comando",
+            "execFile(comando, args)": "execução de comando",
+            "spawn(comando)": "execução de comando",
+            "spawnSync(comando)": "execução de comando",
+            "caixa.outerHTML = nome": "HTML ou desserialização sem proteção",
+            "caixa.insertAdjacentHTML('beforeend', nome)": "HTML ou desserialização sem proteção",
+            "prisma.$queryRaw`select ${id}`": "consulta ao banco",
+            "prisma.$executeRaw`delete ${id}`": "consulta ao banco",
+            "os.popen(comando)": "execução de comando",
+            "tela.innerHTML = nome": "HTML ou desserialização sem proteção",
+            "dados = pickle.loads(corpo)": "HTML ou desserialização sem proteção",
+            "API_KEY = le()": "segredo ou TLS",
+            "get(url, verify=False)": "segredo ou TLS",
+        }
+        for linha, regra in casos.items():
+            with self.subTest(linha):
+                self.muda("app.py", linha + "\n")
+                self.pede(f"app.py: {regra}")
+
+    def test_contato_externo_pede(self):
+        casos = {
+            '@app.route("/pedidos")': "entrada de fora",
+            '@router.post("")': "entrada de fora",
+            '@bp.api.get(f"/{versao}/pedidos")': "entrada de fora",
+            "router.get('/pedidos', lista)": "entrada de fora",
+            "app.use(`/api`, rotas)": "entrada de fora",
+            '@GetMapping("/pedidos")': "entrada de fora",
+            "@Post()": "entrada de fora",
+            '[HttpGet("pedidos")]': "entrada de fora",
+            'app.MapPost("/pedidos", Cria)': "entrada de fora",
+            'http.HandleFunc("/", raiz)': "entrada de fora",
+            'urlpatterns = [path("pedidos/", lista)]': "entrada de fora",
+            "export async function POST(pedido) {": "entrada de fora",
+            'nome = request.args["nome"]': "entrada de fora",
+            "const { id } = req.params": "entrada de fora",
+            "def recebe_Webhook(corpo):": "entrada de fora",
+            "r = requests.get(url)": "chamada de rede",
+            "async with httpx.AsyncClient() as c:": "chamada de rede",
+            "import urllib.request": "chamada de rede",
+            "with urlopen(url) as r:": "chamada de rede",
+            "const r = await fetch(url)": "chamada de rede",
+            "import axios from 'axios'": "chamada de rede",
+            "private final HttpClient cliente;": "chamada de rede",
+            "const s = new WebSocket(url)": "chamada de rede",
+            "https.request(opcoes, trata)": "chamada de rede",
+            "resp, err := http.Get(url)": "chamada de rede",
+            "s = socket.socket()": "chamada de rede",
+            "@router.post(": "entrada de fora",
+            "app.get(": "entrada de fora",
+            '    path("pedidos/<int:pk>/", views.detalhe),': "entrada de fora",
+            "    path(": "entrada de fora",
+            're_path(r"^pedidos/$", lista)': "entrada de fora",
+            'router.register(r"pedidos", Pedidos)': "entrada de fora",
+            "anexo = request.FILES['anexo']": "entrada de fora",
+            'quem = request.META["REMOTE_ADDR"]': "entrada de fora",
+            "pagina = request.query_params": "entrada de fora",
+            "pedido = request.path_params": "entrada de fora",
+            "usersRouter.get('/x', trata)": "entrada de fora",
+            "router.route('/x')": "entrada de fora",
+            "const anexo = req.file": "entrada de fora",
+            "await window.fetch(url)": "chamada de rede",
+            "async with aiohttp.ClientSession() as s:": "chamada de rede",
+        }
+        for linha, regra in casos.items():
+            with self.subTest(linha):
+                self.muda("app.py", linha + "\n")
+                self.pede(f"app.py: {regra}")
+
+    def test_o_que_so_parece_contato_externo_nao_pede(self):
+        casos = (
+            'valor = dados.get("/caminho")',
+            "item = cache.delete(chave)",
+            "linhas = cursor.fetch(10)",
+            "self.prefetch(lista)",
+            "requests_feitas = 0",
+            "pedido = requests_do_dia.get(1)",
+            'caminho = path("pedidos")',
+            "@property",
+            '@mock.patch("modulo.funcao")',
+            "const total = req.total",
+            'junto = os.path.join("a", "b")',
+            "const perfil = req.filename",
+        )
+        for linha in casos:
+            with self.subTest(linha):
+                self.muda("app.py", linha + "\n")
+                self.nao_pede()
+
+    def test_nome_de_teste_nao_tira_automacao_nem_ambiente_do_gatilho(self):
+        casos = {
+            ".github/workflows/test_e2e.yml": "automação ou hook",
+            ".github/workflows/integration.test.yml": "automação ou hook",
+            "docker-compose.test.yml": "ambiente ou contêiner",
+            ".claude/settings.test.json": "permissões do Claude Code",
+        }
+        for caminho, regra in casos.items():
+            with self.subTest(caminho):
+                self.git("switch", "-q", "develop", cwd=self.projeto)
+                self.git("switch", "-qC", "feat/7-caso", cwd=self.projeto)
+                self.muda(caminho, "y = 1\n")
+                self.pede(f"{caminho}: {regra}")
+
+    def test_hook_de_front_e_seletor_de_tela_nao_pedem(self):
+        self.muda("web/src/hooks/useCart.ts", "const a = document.querySelector(b)\n")
+        self.nao_pede()
+
+    def test_diff_relativo_na_configuracao_nao_esconde_a_raiz(self):
+        self.muda("app.py", "eval(x)\n")
+        self.muda("pacote/outro.py", "y = 1\n")
+        self.git("config", "diff.relative", "true", cwd=self.projeto)
+        r = self.checa(pasta=self.projeto / "pacote")
+        self.assertIn("app.py: execução de comando", r.saida)
+
+    def test_intervalo_usa_a_referencia_do_remoto_sem_aviso(self):
+        remoto = self.tmp / "origem.git"
+        self.git("init", "-q", "--bare", str(remoto), cwd=self.tmp)
+        self.git("remote", "add", "origin", str(remoto), cwd=self.projeto)
+        self.git("push", "-q", "origin", "develop", cwd=self.projeto)
+        self.muda("app.py", "eval(x)\n")
+        sem_head = self.checa().saida
+        self.assertIn("intervalo: origin/develop...HEAD", sem_head)
+        self.assertIn("aviso: sem origin/HEAD o /security-review falha; rode antes: git remote set-head origin -a",
+                      sem_head)
+        self.git("remote", "set-head", "origin", "develop", cwd=self.projeto)
+        self.assertEqual(self.checa().saida.splitlines(), [
+            "app.py: execução de comando", "intervalo: origin/develop...HEAD", "segurança: pede /security-review"])
+
+    def test_na_propria_base_bloqueia_em_vez_de_liberar(self):
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.muda("app.py", "eval(x)\n")
+        r = self.checa()
+        self.assertEqual(r.codigo, 1, r.saida)
+        self.assertIn("BLOQUEIO: você está na própria base (develop)", r.saida)
+        self.assertNotIn("segurança:", r.saida)
+
+    def test_linha_removida_pede(self):
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.muda("app.py", "confere(password)\n")
+        self.git("switch", "-qC", "feat/7-tela", cwd=self.projeto)
+        self.muda("app.py", "x = 3\n")
+        self.pede("app.py: segredo ou TLS")
+
+    def test_arquivo_apagado_pede(self):
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.muda("antigo.py", "os.system(c)\n")
+        self.git("switch", "-qC", "feat/7-tela", cwd=self.projeto)
+        self.git("rm", "-q", "antigo.py", cwd=self.projeto)
+        self.commita(self.projeto, "apaga")
+        self.pede("antigo.py: execução de comando")
+
+    def test_pasta_docs_fora_da_raiz_e_codigo(self):
+        self.muda("src/app/docs/rota.py", "eval(x)\n")
+        self.pede("src/app/docs/rota.py: execução de comando")
+
+    def test_documento_e_teste_ficam_de_fora(self):
+        for caminho in ("guia.md", "docs/exemplo.py", "tests/apoio.py", "test_app.py", "app.test.js", "app_test.go"):
+            self.muda(caminho, "subprocess.run(password)\n")
+        self.nao_pede()
+
+    def test_linha_que_ja_estava_na_base_nao_conta(self):
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.muda("app.py", "subprocess.run(c)\nx = 1\n")
+        self.git("switch", "-qC", "feat/7-tela", cwd=self.projeto)
+        self.muda("app.py", "subprocess.run(c)\nx = 2\n")
+        self.nao_pede()
+
+    def test_o_que_nao_foi_commitado_conta(self):
+        self.escreve(self.projeto, "app.py", "eval(x)\n")
+        self.pede("app.py: execução de comando")
+
+    def test_arquivo_novo_sem_add_avisa(self):
+        self.escreve(self.projeto, "novo.py", "eval(x)\n")
+        r = self.checa()
+        self.assertIn("aviso: arquivo novo sem git add ficou de fora: novo.py", r.saida)
+
+    def test_aviso_de_arquivo_sem_add_mostra_o_acento_e_quantos_sobraram(self):
+        for nome in ("a0.py", "a1.py", "a2.py", "a3.py", "ação.py", "z/.env"):
+            self.escreve(self.projeto, nome, "y = 1\n")
+        self.assertIn("a0.py, a1.py, a2.py, a3.py e mais 2", self.checa().saida)
+        for nome in ("a0.py", "a1.py", "a2.py", "a3.py"):
+            (self.projeto / nome).unlink()
+        self.assertIn("ficou de fora: ação.py, z/.env", self.checa().saida)
+
+    def test_roda_de_uma_subpasta(self):
+        self.muda("pacote/app.py", "eval(x)\n")
+        r = self.checa(pasta=self.projeto / "pacote")
+        self.assertIn("pacote/app.py: execução de comando", r.saida)
+
+    def test_base_informada_vale(self):
+        self.muda("app.py", "eval(x)\n")
+        self.git("branch", "marco", cwd=self.projeto)
+        r = self.checa("--base", "marco")
+        self.assertIn("segurança: não pede", r.saida)
+
+    def test_base_que_nao_existe_bloqueia_em_vez_de_liberar(self):
+        r = self.checa("--base", "sumida")
+        self.assertEqual(r.codigo, 1, r.saida)
+        self.assertIn("BLOQUEIO: não consegui ler o diff desde sumida", r.saida)
+        self.assertNotIn("segurança:", r.saida)
+
+    def test_sem_branch_base_bloqueia(self):
+        self.git("branch", "-qD", "develop", cwd=self.projeto)
+        r = self.checa()
+        self.assertEqual(r.codigo, 1, r.saida)
+        self.assertIn("BLOQUEIO: não achei a branch base", r.saida)
+
+
 if __name__ == "__main__":
     unittest.main()

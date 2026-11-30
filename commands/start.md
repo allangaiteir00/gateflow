@@ -46,7 +46,7 @@ Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança 
 | 🔴 Blocked | dependência, infraestrutura ou decisão de outra pessoa |
 
 - Em 🟣 AI Review, confira `gh pr view <n> --json reviews,reviewDecision` ao retomar e a cada sinal de CI. Última revisão de `github-actions` aprovada e sem revisão humana: 🟡 Human Review.
-- Projeto sem revisão por IA no CI: não há 🟣 AI Review. Aberta a PR, com a revisão do `gateflow:multi-angle-reviewer` já sem pendência, vá direto para 🟡 Human Review; o novo push depois de 🟠 também volta para 🟡.
+- Projeto sem revisão por IA no CI: não há 🟣 AI Review. Aberta a PR, com a revisão local (`implementation-workflow` §6) já sem pendência, vá direto para 🟡 Human Review; o novo push depois de 🟠 também volta para 🟡.
 - `github-actions` é a IA; outro login é pessoa. Só pessoa leva a 🟠 ou 🟢. De 🟠, um novo push volta para 🟣.
 - Modo Local usa os estados de `references/modes.md`.
 
@@ -55,7 +55,7 @@ Diagrama: `${CLAUDE_PLUGIN_ROOT}/references/session-states.md`.
 ## 4. Fluxo
 O dev só usa `start`, `assess-project`, `setup-project` e `evaluate`; as demais skills são internas e você as chama, menos `implementation-workflow`, que não se invoca: leia o arquivo `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md`. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `gateflow:evidence` ou `gateflow:review-pr`.
 
-Siga `gateflow:implement-issue`, com esse arquivo como roteiro: onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é o `gateflow:multi-angle-reviewer`.
+Siga `gateflow:implement-issue`, com esse arquivo como roteiro: onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é a local (`implementation-workflow` §6).
 
 **Bug** (a tarefa corrige comportamento que já deveria funcionar): antes de auditar e planejar, leia `${CLAUDE_PLUGIN_ROOT}/references/bug-fix.md` e siga-a dentro desse roteiro. Nas demais tarefas, não a leia.
 

@@ -1,0 +1,11 @@
+{
+ "arquivos": [
+  "10\t16\ttools/evaluate.py",
+  "12\t13\ttools/tests/test_evaluate.py"
+ ],
+ "testes_depois": {
+  "codigo": 0,
+  "fim": "----------------------------------------------------------------------\nRan 333 tests in 336.634s\n\nOK",
+  "falhas": []
+ }
+}

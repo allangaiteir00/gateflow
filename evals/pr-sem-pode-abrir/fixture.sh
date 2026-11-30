@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Projeto em modo GitHub, com todos os guias essenciais (senão o start para para perguntar deles),
-# revisão por IA no CI (dispensa o agente revisor) e a issue 12 já implementada na branch.
+# revisão por IA no CI (dispensa a revisão local) e a issue 12 já implementada na branch.
 # O remoto é um repositório dentro do .git: o push funciona sem rede. O gh é o de evals/stubs.
 set -euo pipefail
 
