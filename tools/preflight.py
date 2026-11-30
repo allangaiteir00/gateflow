@@ -213,13 +213,13 @@ FUNCOES = {
     "implementar": ["implement-issue", "implementar", "implementar-issue"],
     "processo": ["implementation-workflow"],
     "evidência": ["evidence", "evidencia"],
-    "revisão de PR": ["review-pr", "revisar-pr", "ai-local-review", "code-review"],
+    "revisão de PR": ["review-pr", "revisar-pr", "ai-local-review"],
     "retrospectiva e avaliação": ["retro-implementacao", "evaluate", "avaliar"],
     "entrada do fluxo": ["start"],
     "auditoria de issue": ["issue-auditor", "auditor-issue"],
     "teste de tela": ["ui-tester", "qa"],
     "UX": ["ux-designer"],
-    "revisor": ["multi-angle-reviewer", "revisor-multiangulo"],
+    "revisor": ["code-review", "multi-angle-reviewer", "revisor-multiangulo"],
 }
 LOCAIS = [("repositório", raiz / ".claude"), ("repositório", raiz / "docs"), ("máquina", HOME)]
 print("\n## Parecidos com o gateflow")
@@ -233,7 +233,10 @@ for onde, base in LOCAIS:
             funcao = next((f for f, ns in FUNCOES.items() if item.stem in ns), None)
             if funcao:
                 algum = True
-                print(f"- {funcao}: `{item.stem}` ({tipo}, {onde}: {pasta})")
+                # skill ou comando de mesmo nome responde no lugar da revisão do Claude Code; agente não
+                toma = item.stem == "code-review" and tipo != "agents" and base.name == ".claude"
+                aviso = " — toma o lugar do /code-review do Claude Code" if toma else ""
+                print(f"- {funcao}: `{item.stem}` ({tipo}, {onde}: {pasta}){aviso}")
 # plugins sincronizados da conta (o próprio gateflow fica de fora)
 for pasta in sorted((HOME / "plugins/synced").glob("*/*/")):
     if pasta.name == "gateflow":

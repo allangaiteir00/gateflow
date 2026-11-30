@@ -170,6 +170,9 @@ if __name__ == "__main__":
     ap.add_argument("--paralelo", type=int, default=2)
     ap.add_argument("--brutos", type=Path, help="pasta fora do repositório para a saída completa de cada chamada")
     a = ap.parse_args()
+    if "revisor" in a.bracos and not (RAIZ / "agents" / "multi-angle-reviewer.md").is_file():
+        ap.error("o braço `revisor` precisa de agents/multi-angle-reviewer.md, que saiu na #21: rode num commit "
+                 "anterior à troca ou use --bracos nativo nativo-todos")
     if a.brutos:
         a.brutos.mkdir(parents=True, exist_ok=True)
     fila = [(b, d, n, a.brutos) for n in range(a.primeira, a.primeira + a.execucoes)

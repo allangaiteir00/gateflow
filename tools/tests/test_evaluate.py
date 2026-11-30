@@ -961,6 +961,14 @@ class RendimentoDaRevisao(Avaliacao):
         self.assertEqual(list(revisao["por_angulo"]), ["todos"])
         self.assertAlmostEqual(revisao["usd"], (350_000 * 4 + 5 * 20) / 1e6, places=5)
 
+    def test_revisao_aberta_por_outra_revisao_nao_conta_duas_vezes(self):
+        fora = [chama_skill("a1", 1, entrada=100_000), devolve("a2", 9, relatorio_da_skill("sugestão"))]
+        dentro = [chama_skill("b1", 2, entrada=200_000), devolve("b2", 5, relatorio_da_skill("sugestão"))]
+        self.grava_pela_skill([pedido("m1", 0, saida=1)], fora, dentro, pais={1: 0})
+        revisao = self.avalia_loja()["revisao"]["code-review"]
+        self.assertEqual(revisao["chamadas"], 2)
+        self.assertAlmostEqual(revisao["usd"], 300_000 * 4 / 1e6, places=3)
+
     def test_skill_de_revisao_sem_a_linha_final_fica_sem_contagem(self):
         self.grava_pela_skill([pedido("m1", 0, saida=1)], [chama_skill("a1", 1), fala("a2", 2, "não rodou")])
         dados = self.avalia_loja()["revisao"]["code-review"]

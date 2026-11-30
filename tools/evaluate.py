@@ -301,7 +301,8 @@ def soma_dos_filhos(custos, pais, revisoes):
     """Custo de cada revisão com o dos subagentes abaixo dela."""
     total = collections.Counter({r: custos[r] for r in revisoes})
     for execucao, usd in custos.items():
-        acima, passados = pais.get(execucao), {execucao}
+        # revisão aberta por outra revisão já entrou com o próprio custo: somar acima contaria duas vezes
+        acima, passados = None if execucao in revisoes else pais.get(execucao), {execucao}
         while acima and acima not in passados:
             if acima in revisoes:
                 total[acima] += usd

@@ -16,6 +16,12 @@ Diff de 15 defeitos num repositório novo, conversa principal em Opus 5.5, argum
 
 Nos subagentes, a transcrição gravada mostra o `general-purpose` chamando a ferramenta `Skill` e, abaixo dele, um segundo subagente (`parentAgentId` no `.meta.json`) em que a revisão roda.
 
+## Skill ou comando local chamado `code-review`
+Repositório de teste com `.claude/skills/code-review/SKILL.md` e, em outra execução, com `.claude/commands/code-review.md`, os dois mandando responder uma palavra fixa. Haiku 5.5 chamando a skill `code-review` pela ferramenta Skill, só com as configurações do projeto. Nas 2 execuções respondeu o texto local, não a revisão do Claude Code (US$ 0,002 e 0,003). Skill pessoal, em `~/.claude`, não foi testada.
+
+## Onde a escolha do limite fica gravada
+Leitura do programa da CLI 2.1.330, sem execução: a chave `codeReviewLastMaxFindings` é escrita pela função que trata os argumentos digitados pelo usuário.
+
 ## `/security-review origin/develop...HEAD`
 Repositório de teste ([programa](../medicao/sonda_seguranca.py), versão arrumada do que rodou): uma injeção de comando já na `develop` e uma injeção de SQL no commit da tarefa.
 

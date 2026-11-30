@@ -11,14 +11,13 @@ A decisão e a tabela com os números estão no [ADR 0007](../../../decisions/00
 | `sonda_fluxo.py` | o `/code-review` chamado pelo modelo, direto ou por subagente, no diff de 15; com `--prompt-do-fluxo`, usa o texto do fluxo e passa o `evaluate` na conversa | sim, teto de US$ 0,80 |
 
 ```
-python docs/evidencias/21/medicao/comparacao.py --execucoes 2 --brutos <pasta fora do repositório>
-python docs/evidencias/21/medicao/comparacao.py --bracos nativo-todos --execucoes 2
+python docs/evidencias/21/medicao/comparacao.py --bracos nativo nativo-todos --execucoes 2 --brutos <pasta fora do repositório>
 python docs/evidencias/21/medicao/gatilho.py
 python docs/evidencias/21/medicao/sonda_seguranca.py
 python docs/evidencias/21/medicao/sonda_fluxo.py --prompt-do-fluxo --brutos <pasta fora do repositório>
 ```
 
-O braço `revisor` do `comparacao.py` usa `agents/multi-angle-reviewer.md`, que saiu do plugin nesta issue: para repetir, use um commit anterior à troca (por exemplo `a7664d6`).
+O braço `revisor` do `comparacao.py` usa `agents/multi-angle-reviewer.md`, que saiu do plugin nesta issue: para repeti-lo, use um commit anterior à troca (por exemplo `a7664d6`), com `--bracos revisor nativo`.
 
 ## Como a correção foi feita
 À mão, relato por relato, contra o gabarito de cada diff (em [`execucoes.json`](../resultados/execucoes.json)). Um defeito conta quando o relato descreve a causa certa no arquivo certo. A nota de cada execução está em [`notas.json`](../resultados/notas.json):

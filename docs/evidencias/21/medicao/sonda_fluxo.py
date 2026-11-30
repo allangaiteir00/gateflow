@@ -66,7 +66,7 @@ if __name__ == "__main__":
                *comparacao.LEITURA, "Task", "Agent", "Skill", "ReportFindings"]
     r = subprocess.run(comando, cwd=raiz, env=comum.ambiente(), input=pedido, capture_output=True, text=True,
                        encoding="utf-8", errors="replace", timeout=600)
-    nome = a.modelo.split("-")[1] + (f"-via-{a.via_agente}" if a.via_agente else "")
+    nome = a.modelo + (f"-via-{a.via_agente}" if a.via_agente else "")
     nome += "-prompt-do-fluxo" if a.prompt_do_fluxo else ""
     (a.brutos / f"sonda-fluxo-{nome}.jsonl").write_text(r.stdout, encoding="utf-8")
     sessao = None
