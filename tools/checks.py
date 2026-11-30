@@ -14,6 +14,8 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 NUMERADOS = re.compile(r"^(.*/(?:migrations|decisions|adr))/(\d{3,4})[_-][^/]+$")
+# o arquivo e o limite são os da seção 8 de skills/implementation-workflow/SKILL.md
+LICOES, LIMITE_DAS_LICOES = "docs/licoes.md", 4000
 bloqueios, avisos = [], []
 
 
@@ -78,6 +80,11 @@ def pr(a):
                              "(gere com tools/evidencia_pr.py depois de versionar e enviar a evidência)")
     if int(roda("git", "rev-list", "--count", f"HEAD..{ref}") or 0):
         avisos.append(f"a branch está atrás de {ref}; atualize antes")
+    licoes = raiz / LICOES
+    if licoes.is_file() and roda("git", "diff", "--name-only", f"{ref}...HEAD", "--", f":/{LICOES}"):
+        tamanho = len(licoes.read_text(encoding="utf-8-sig", errors="replace"))
+        if tamanho > LIMITE_DAS_LICOES:
+            bloqueios.append(f"{LICOES} passa de {LIMITE_DAS_LICOES} caracteres ({tamanho}); junte ou troque lições")
     meus = (roda("git", "diff", "--name-only", "--diff-filter=A", f"{ref}...HEAD") or "").splitlines()
     novos = {(m[1], m[2]): f for f in meus if (m := NUMERADOS.match(f))}
     if novos:
