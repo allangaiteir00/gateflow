@@ -34,8 +34,9 @@ flowchart TD
     A -->|implemento?| C["branch e código<br/>ux-designer antes do front"]
     C --> G["gate local<br/>ui-tester se houver front"]
     G --> R["revisão local<br/>/code-review em subagente"]
-    R --> S2["segurança<br/>checks.py seguranca"]
-    S2 --> E["evidence"]
+    R --> E["evidence"]
+    G -->|revisão no CI sem a de segurança| S2["segurança<br/>checks.py seguranca"]
+    S2 --> E
     E -->|pode abrir| V["evidência versionada e enviada<br/>evidencia_pr.py, checks.py pr"]
     V --> PR["PR e comentário"]
     PR --> RP["review-pr até não haver pendência"]
@@ -59,7 +60,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | Linhas `BLOQUEIO: ` e `aviso: ` e a saída 0 ou 1 do `checks.py pr` | `checks.py` | `portao.py` nega com os bloqueios e junta os avisos à confirmação; erro sem bloqueio vira confirmação que diz que não conferiu |
 | Linhas `ACHADO`, `REVISÃO` e `DECISÃO <número>: aceito\|descartado` | o subagente da revisão escreve as duas primeiras, pelo prompt do `implementation-workflow` §6, que manda quem o chamou escrever a terceira | `evaluate.py`: reconhece a revisão pela chamada da skill `code-review` no subagente, soma o custo do que ele abriu e tira o rendimento das linhas; sem o fecho, ou com a contagem que não bate, os achados não entram |
 | Bloco **Para quem chamou** no relatório da `review-pr`, que roda isolada (`context: fork`) | `review-pr` | a conversa principal repassa as perguntas e a lição (que grava só com o sim), troca o título e repete as linhas `DECISÃO`: o `evaluate.py` só lê título e `DECISÃO` nela (o tempo e os agentes da skill isolada ele soma sozinho) |
-| Linhas `intervalo: ` e `aviso: ` e a linha final `segurança: pede /security-review` ou `segurança: não pede` do `checks.py seguranca` ([ADR 0007](decisions/0007-revisor-e-seguranca.md)) | `checks.py` | `implementation-workflow` §6: com "pede", a skill `security-review` nesse intervalo, antes da evidência |
+| Linhas `intervalo: ` e `aviso: ` e a linha final `segurança: pede /security-review` ou `segurança: não pede` do `checks.py seguranca` ([ADR 0007](decisions/0007-revisor-e-seguranca.md)) | `checks.py` | `implementation-workflow` §6, só com revisão no CI sem a de segurança: com "pede" e contato externo no que ele apontou (ou dúvida), a skill `security-review` nesse intervalo, antes da evidência |
 | `temp/evidencia/evidencia-<n>/RESUMO.md` | `evidence` | `checks.py pr` bloqueia sem o arquivo |
 | Corpo da PR com `Closes #<n>` e link do `RESUMO.md` num commit | `evidencia_pr.py` gera a seção `## Evidência`; o link exige pasta commitada e enviada | `checks.py pr --body-file` confere os dois |
 | Número de migration ou ADR (`migrations/`, `decisions/`, `adr/`) | a tarefa | `checks.py pr` bloqueia número já usado por PR aberta |

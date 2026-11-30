@@ -234,11 +234,15 @@ de `docs/licoes.md` (só violação citável: regra exata + linha exata; divergi
 **contrato da issue** (releia cada critério de aceite e confirme que existe teste ou comportamento
 correspondente).
 
-**Segurança:** antes da evidência, com ou sem revisão no CI (salvo CI que já faça a de segurança),
-faça um commit do que faltar na branch da tarefa (no modo Local, não precisa ser o final) e rode
-`python <RAIZ>/tools/checks.py seguranca [--base <base>]`. Se ele pedir, chame a skill
-`security-review` (do Claude Code, sem prefixo) com o intervalo que ele imprimir, verifique os achados
-como os outros e ponha o resultado na evidência; avisando que ela não roda neste repositório, faça o que o aviso diz.
+**Segurança:** passo à parte só no projeto cuja revisão por IA no CI não faz a de segurança. Sem
+revisão no CI, a revisão local é a única sobre o diff: não rode uma segunda. Antes da evidência,
+faça um commit do que faltar na branch da tarefa e rode
+`python <RAIZ>/tools/checks.py seguranca [--base <base>]`. Se ele pedir, abra o que ele apontou:
+algum item tem contato externo (recebe dado ou acesso de fora, fala com outro sistema, traz código
+de terceiro ou muda quem pode o quê)? Com um que seja, ou na dúvida, chame a skill `security-review`
+(do Claude Code, sem prefixo) com o intervalo que ele imprimir e verifique os achados como os outros;
+avisando que ela não roda neste repositório, faça o que o aviso diz. Sem nenhum, dispense. Ponha na
+evidência o resultado ou, na dispensa, cada item apontado e o porquê.
 
 ## 7. Um bug real encontrado na revisão é corrigido ali mesmo, com teste
 
@@ -321,7 +325,8 @@ Front tem checklist próprio em `references/front.md`.
 - [ ] Sem revisão por IA no CI: `code-review` em subagente antes da evidência, e guias e contrato da
       issue conferidos por você. Com ela: rodada anterior lida antes de commitar e falha
       diagnosticada pelo *step*.
-- [ ] Antes da evidência, `checks.py seguranca`; se pedir, `security-review` (salvo CI que já a faça).
+- [ ] Revisão no CI sem a de segurança: `checks.py seguranca` antes da evidência; pedindo e havendo
+      contato externo, `security-review`; dispensa explicada na evidência.
 - [ ] Achados verificados antes de agir e varridos na branch inteira; N+1 fechado por contagem.
 - [ ] Bug real corrigido com teste; corpo da PR com desvios, o que foi mantido e os riscos.
 - [ ] `/evidence` entregue ao dev; push, PR e comentário só depois do "pode abrir".

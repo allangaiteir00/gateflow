@@ -1,4 +1,4 @@
-# 0007. Revisor local passa a ser o `/code-review`, e segurança com gatilho por caminho e texto
+# 0007. Revisor local passa a ser o `/code-review`, e revisão de segurança só onde há contato externo
 Status: aceita · 2026-11-30
 
 ## Contexto
@@ -68,15 +68,7 @@ Uma execução de cada forma no diff de 15, com a conversa principal em Opus 5.5
 
 Na última, os achados de quebra fora do diff descrevem a mudança de contrato no arquivo certo, mas não citam o arquivo que quebra; os relatos da comparação citavam.
 
-### `/security-review` quando o `checks.py seguranca` pedir
-Antes da evidência, o comando lê o diff desde a base e pede a revisão quando mudar um arquivo sensível pelo caminho (automação, hooks, permissões do Claude Code, ambiente, dependências, nome ligado a acesso ou segredo) ou quando uma linha adicionada ou removida casar com execução de comando, consulta ao banco, HTML ou desserialização sem proteção, segredo ou TLS. Arquivo `.md` e a pasta `docs/` da raiz ficam de fora. Arquivo de teste só conta pelas regras de automação, permissões e ambiente. As listas estão em [`tools/checks.py`](../../tools/checks.py). Vale com ou sem revisão no CI, salvo CI que já faça a revisão de segurança.
-
-Quando pede, o comando imprime o intervalo a revisar. Sem `origin/HEAD` o `/security-review` falha antes de começar, e o comando avisa como criar a referência (ou que, sem o remoto `origin`, a revisão não roda). Rodado na própria branch base, ele bloqueia em vez de liberar.
-
-- Nas 32 PRs já mergeadas deste repositório, 14 pediriam a revisão: automação ou hook em 8, execução de comando em 7, segredo ou TLS em 2, HTML sem proteção em 1 (um teste cujo nome o gatilho não reconhece como teste), permissões do Claude Code em 1 ([contagem](../evidencias/21/resultados/gatilho.json)).
-- Num repositório de teste, `/security-review origin/develop...HEAD` relatou só a falha do commit da tarefa e deixou de fora a que já estava na base: US$ 0,12 e 38 s, 1 execução ([sonda](../evidencias/21/resultados/sondas.md)).
-- No diff desta própria tarefa, antes e depois das correções da revisão local (36 e 38 arquivos): nenhum achado alto ou médio nas 2 execuções, US$ 0,30 cada, 41 e 50 s, cerca de 325 mil e 309 mil tokens. O gatilho pediu por causa das próprias expressões escritas em `tools/checks.py`, um pedido sem necessidade.
-- Sem `origin/HEAD`: falha com `ambiguous argument 'origin/HEAD...'`, sem gastar uso ([sondas](../evidencias/21/resultados/sondas.md)).
+### Segurança: passo à parte só onde a revisão do CI não a faz
 
 No diff de 9 falhas, o `/code-review` achou mais, gastando menos:
 
@@ -85,7 +77,30 @@ No diff de 9 falhas, o `/code-review` achou mais, gastando menos:
 | `/code-review` | 9 e 9 | 196 mil | 0,20 |
 | `/security-review` | 8 e 7 | 807 mil | 0,41 |
 
-Nenhum dos dois apontou como falha de segurança um trecho seguro. A chave escrita no código fica fora pelos critérios do próprio `/security-review`; na execução 1, ele diz que não abriu as subtarefas por causa do teto de US$ 0,50 posto pela medição. O passo continua mesmo assim: um diff pequeno e inventado não basta para tirá-lo, e onde há revisão por IA no CI, sem a de segurança, ele é a única leitura local de segurança. Onde a revisão local já roda, vale rever com uso real.
+Nenhum dos dois apontou como falha de segurança um trecho seguro, e o `/security-review` não relatou nenhuma falha que o `/code-review` tenha perdido. A chave escrita no código fica fora pelos critérios do próprio `/security-review`; na execução 1, ele diz que não abriu as subtarefas por causa do teto de US$ 0,50 posto pela medição.
+
+Por isso, e por decisão do dev:
+
+| Projeto | Quem olha a segurança |
+|---|---|
+| sem revisão por IA no CI (inclui o modo Local) | só a revisão local; um segundo revisor sobre o mesmo diff não entra |
+| revisão por IA no CI, sem a de segurança | o `/security-review`, quando a mudança tiver contato externo |
+| revisão no CI que já faz a de segurança | o CI |
+
+O passo continua na segunda linha porque ali ele é a única leitura local de segurança, e um diff pequeno e inventado não basta para tirá-lo.
+
+### O gatilho: o comando aponta, e a conversa confere o contato externo
+O dev pediu que o peso da revisão acompanhe a mudança: sem interação externa, ela não precisa rodar. São dois passos.
+
+1. **O comando.** `checks.py seguranca` lê o diff desde a base e aponta o arquivo sensível pelo caminho (automação, hooks, permissões do Claude Code, ambiente, dependências, nome ligado a acesso ou segredo) e a linha adicionada ou removida que casar com entrada de fora (rota, dado de requisição, webhook), chamada de rede, execução de comando, consulta ao banco, HTML ou desserialização sem proteção, segredo ou TLS. Arquivo `.md` e a pasta `docs/` da raiz ficam de fora. Arquivo de teste só conta pelas regras de automação, permissões e ambiente. As listas estão em [`tools/checks.py`](../../tools/checks.py). Sem item apontado, o passo termina aí.
+2. **A conferência.** Havendo itens, a conversa os abre: algum recebe dado ou acesso de fora, fala com outro sistema, traz código de terceiro ou muda quem pode o quê? Com um que seja, ou na dúvida, o `/security-review` roda. Sem nenhum, é dispensado, e a evidência lista cada item e o porquê, antes do "pode abrir".
+
+Quando pede, o comando imprime o intervalo a revisar. Sem `origin/HEAD` o `/security-review` falha antes de começar, e o comando avisa como criar a referência (ou que, sem o remoto `origin`, a revisão não roda). Rodado na própria branch base, ele bloqueia em vez de liberar.
+
+- Nas 32 PRs já mergeadas deste repositório, 14 pediriam a revisão: automação ou hook em 8, execução de comando em 7, segredo ou TLS em 2, HTML sem proteção em 1 (um teste cujo nome o gatilho não reconhece como teste), permissões do Claude Code em 1 ([contagem](../evidencias/21/resultados/gatilho.json)). É a contagem do comando, sem a conferência; as regras de entrada de fora e de rede não acrescentaram nenhuma aqui.
+- Num repositório de teste, `/security-review origin/develop...HEAD` relatou só a falha do commit da tarefa e deixou de fora a que já estava na base: US$ 0,12 e 38 s, 1 execução ([sonda](../evidencias/21/resultados/sondas.md)).
+- No diff desta própria tarefa, antes e depois das correções da revisão local (36 e 38 arquivos): nenhum achado alto ou médio nas 2 execuções, US$ 0,30 cada, 41 e 50 s, cerca de 325 mil e 309 mil tokens. O gatilho pediu por causa das próprias expressões escritas em `tools/checks.py`, um pedido sem necessidade.
+- Sem `origin/HEAD`: falha com `ambiguous argument 'origin/HEAD...'`, sem gastar uso ([sondas](../evidencias/21/resultados/sondas.md)).
 
 ### `/simplify` fica fora do fluxo
 
@@ -104,8 +119,9 @@ O modelo não consegue chamá-lo: a ferramenta recusa por `disable-model-invocat
 - O `/code-review` no limite padrão: perdeu 12 de 25 defeitos numa execução.
 - Combinar os dois: custo a mais sem defeito a mais.
 - Chamar a skill pela conversa principal: a revisão rodaria no modelo dela.
-- Pedir o `/security-review` em todo diff: 18 das 32 PRs não tocaram área sensível pelo critério acima.
-- Julgamento do modelo como gatilho: não dá para conferir depois por que não rodou.
+- Pedir o `/security-review` em todo diff: 18 das 32 PRs não tiveram item apontado pelo comando.
+- Rodar a revisão local e o `/security-review` sobre o mesmo diff: no teste, o segundo não achou nada a mais, com cerca de quatro vezes os tokens.
+- Só o julgamento do modelo, sem o comando: não dá para saber depois o que ficou sem olhar. Só o comando: ele não sabe se o que apontou tem contato externo.
 
 ## Consequências
 - O que o nosso revisor olhava e o `/code-review` no esforço médio não olha: reuso, simplificação, eficiência, altitude, contrato da issue e as convenções fora do `CLAUDE.md` (guias e `docs/licoes.md`). Convenções dos guias e contrato da issue passam a ser conferidos pela conversa principal. Reuso, simplificação, eficiência e altitude ficam sem passo no fluxo: o `/simplify` cobre isso e foi medido (acima).
@@ -115,10 +131,12 @@ O modelo não consegue chamá-lo: a ferramenta recusa por `disable-model-invocat
 - Skill ou comando do projeto com o nome `code-review` toma o lugar ([sonda](../evidencias/21/resultados/sondas.md)). O preflight avisa, e o fluxo trata como etapa que não rodou, salvo o dev ter escolhido o local.
 - A descrição da skill diz que a escolha do limite fica até `--max-findings default`. Pelo que se lê no programa da CLI 2.1.330, ela só é gravada quando o argumento é digitado pelo usuário; nas sondas, a chamada pelo modelo não gravou chave `codeReview*` na configuração global.
 - A [comparação](../evidencias/21/medicao/comparacao.py) do braço "nosso" só roda a partir de um commit que ainda tenha o agente.
-- O gatilho de segurança é por texto. Pede revisão sem necessidade (uma linha que só cita `secret`, um `re.exec(texto)`, um arquivo `design-tokens.css` ou `AUTHORS`) e deixa passar o que não tem essas marcas, como um caminho de arquivo montado com o que o usuário digitou.
+- Sem revisão por IA no CI, a segurança fica com o `/code-review`, que não é uma revisão de segurança: achou as 9 falhas de um diff pequeno; em diff grande não foi medido.
+- A dispensa é julgamento do modelo e pode errar. Ela fica escrita na evidência, que o dev lê antes de a PR abrir.
+- O comando do gatilho é por texto. Aponta sem necessidade (uma linha que só cita `secret`, um `re.exec(texto)`, um arquivo `design-tokens.css` ou `AUTHORS`) e deixa passar o que não tem essas marcas, como um caminho de arquivo montado com o que o usuário digitou, outra biblioteca de rede ou um consumidor de fila. A conferência não alcança o que o comando não apontou.
 - Arquivo novo sem `git add` só gera aviso: o fluxo faz commit antes de rodar o comando.
 - Arquivo cujo nome o git escreve entre aspas escapa das regras por linha (as por caminho valem). É raro, e o Windows nem aceita aspas no nome.
 - O `/security-review` não olha negação de serviço, limite de requisições nem segredo gravado em disco, e só relata o que julga ter mais de 80% de certeza.
 - Ele traz a lista de arquivos contra a branch padrão mesmo com o intervalo restrito. Nas 3 execuções com intervalo o relato ficou nele; quanto isso pesa no custo não foi medido.
-- **Não medido:** o `/code-review` em esforço acima do médio ou em outro modelo; menos ângulos no nosso revisor; se o `/security-review` acha algo que a revisão perde em projeto real (nos testes não achou); projetos grandes.
+- **Não medido:** o `/code-review` em esforço acima do médio ou em outro modelo; menos ângulos no nosso revisor; se o `/security-review` acha algo que a revisão perde em projeto real (nos testes não achou); se a conferência do contato externo acerta ao dispensar; projetos grandes.
 - 1 ou 2 execuções por diff, em projetos pequenos, mostram a direção, não provam. Nas mudanças reais, quem corrigiu os relatos foi a conversa que implementou a tarefa.

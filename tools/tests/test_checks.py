@@ -478,6 +478,58 @@ class Seguranca(Caso):
                 self.muda("app.py", linha + "\n")
                 self.pede(f"app.py: {regra}")
 
+    def test_contato_externo_pede(self):
+        casos = {
+            '@app.route("/pedidos")': "entrada de fora",
+            '@router.post("")': "entrada de fora",
+            '@bp.api.get(f"/{versao}/pedidos")': "entrada de fora",
+            "router.get('/pedidos', lista)": "entrada de fora",
+            "app.use(`/api`, rotas)": "entrada de fora",
+            '@GetMapping("/pedidos")': "entrada de fora",
+            "@Post()": "entrada de fora",
+            '[HttpGet("pedidos")]': "entrada de fora",
+            'app.MapPost("/pedidos", Cria)': "entrada de fora",
+            'http.HandleFunc("/", raiz)': "entrada de fora",
+            'urlpatterns = [path("pedidos/", lista)]': "entrada de fora",
+            "export async function POST(pedido) {": "entrada de fora",
+            'nome = request.args["nome"]': "entrada de fora",
+            "const { id } = req.params": "entrada de fora",
+            "def recebe_Webhook(corpo):": "entrada de fora",
+            "r = requests.get(url)": "chamada de rede",
+            "async with httpx.AsyncClient() as c:": "chamada de rede",
+            "import urllib.request": "chamada de rede",
+            "with urlopen(url) as r:": "chamada de rede",
+            "const r = await fetch(url)": "chamada de rede",
+            "import axios from 'axios'": "chamada de rede",
+            "private final HttpClient cliente;": "chamada de rede",
+            "const s = new WebSocket(url)": "chamada de rede",
+            "https.request(opcoes, trata)": "chamada de rede",
+            "resp, err := http.Get(url)": "chamada de rede",
+            "s = socket.socket()": "chamada de rede",
+        }
+        for linha, regra in casos.items():
+            with self.subTest(linha):
+                self.muda("app.py", linha + "\n")
+                self.pede(f"app.py: {regra}")
+
+    def test_o_que_so_parece_contato_externo_nao_pede(self):
+        casos = (
+            'valor = dados.get("/caminho")',
+            "item = cache.delete(chave)",
+            "linhas = cursor.fetch(10)",
+            "self.prefetch(lista)",
+            "requests_feitas = 0",
+            "pedido = requests_do_dia.get(1)",
+            'caminho = path("pedidos")',
+            "@property",
+            '@mock.patch("modulo.funcao")',
+            "const total = req.total",
+        )
+        for linha in casos:
+            with self.subTest(linha):
+                self.muda("app.py", linha + "\n")
+                self.nao_pede()
+
     def test_nome_de_teste_nao_tira_automacao_nem_ambiente_do_gatilho(self):
         casos = {
             ".github/workflows/test_e2e.yml": "automação ou hook",

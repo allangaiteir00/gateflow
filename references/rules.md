@@ -17,7 +17,7 @@ Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) 
 
 ## Antes de abrir PR
 - Rode `python <plugin>/tools/checks.py pr --issue <n> --body-file <arquivo>`. Antes da evidência ele sempre bloqueia. O hook do `gh pr create` confere o mesmo arquivo: escreva-o num comando anterior e passe o caminho literal.
-- Antes da evidência, `checks.py seguranca` diz se o diff pede `/security-review` (`implementation-workflow` §6).
+- Com revisão por IA no CI que não faz a de segurança, rode antes da evidência o passo de segurança (`implementation-workflow` §6).
 
 ## Paradas
 - **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.

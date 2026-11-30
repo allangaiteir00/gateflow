@@ -85,7 +85,7 @@ Depois, abra uma sessão nova. Para atualizar sozinho: `/plugin` > Marketplaces 
 | Projeto novo | `/gateflow:setup-project o que é o projeto` |
 
 Skills internas, chamadas pelo fluxo: `implement-issue`, `implementation-workflow`, `evidence`, `review-pr`.
-Agentes: `issue-auditor`, `ux-designer`, `ui-tester`. Sem revisão por IA no CI, a revisão do diff usa o `/code-review` do Claude Code, no Sonnet ([decisão 0007](docs/decisions/0007-revisor-e-seguranca.md)).
+Agentes: `issue-auditor`, `ux-designer`, `ui-tester`. Sem revisão por IA no CI, a revisão do diff usa o `/code-review` do Claude Code, no Sonnet. Com revisão no CI que não olha segurança, o `/security-review` entra quando a mudança tem contato externo ([decisão 0007](docs/decisions/0007-revisor-e-seguranca.md)).
 
 O gate usa os comandos do projeto (`CLAUDE.md`, README, CI). Em projeto Django, o fluxo carrega também `skills/implementation-workflow/references/django.md`.
 
@@ -111,7 +111,7 @@ O plano e as decisões de cada tarefa ficam em `temp/plano-<issue>.md`, fora do 
 ## Validações
 - `tools/preflight.py`: guias que faltam e componentes parecidos no repositório ou na máquina.
 - `tools/checks.py task|pr`: dono da issue, PR já existente, evidência, `Closes #N`, seção de evidência com link absoluto, base e número repetido.
-- `tools/checks.py seguranca`: diz se o diff pede `/security-review`, por caminho e texto ([decisão 0007](docs/decisions/0007-revisor-e-seguranca.md)).
+- `tools/checks.py seguranca`: aponta no diff, por caminho e texto, o que pode pedir `/security-review`; o fluxo confere se há contato externo ([decisão 0007](docs/decisions/0007-revisor-e-seguranca.md)).
 - `tools/evidencia_pr.py <pasta> [--pr N]`: seção `## Evidência` do corpo da PR, com o link do `RESUMO.md` e os prints embutidos no commit da evidência (abre também em repositório privado, para quem tem acesso).
 
 São passos que o fluxo manda rodar; só o portão abaixo barra um comando.
