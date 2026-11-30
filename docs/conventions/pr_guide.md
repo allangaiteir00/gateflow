@@ -33,4 +33,4 @@ Mudança só em `docs/`, `.github/` ou nos arquivos da raiz não pede versão.
 Verificado por: `tools/verifica.py --base origin/main`, no CI das PRs contra a `main`, que cobra a versão nova e a seção dela.
 
 ## Manifesto
-O CI roda `claude plugin validate --strict` sobre o repositório sem o `CLAUDE.md`. O aviso sobre esse arquivo e a falta de ícone estão aceitos na [decisão 0003](../decisions/0003-licenca-e-avisos-da-validacao.md). Aviso novo do manifesto derruba o CI: resolva, ou registre ali o aceite. Os da checagem do diretório de plugins só aparecem no log.
+O CI roda `claude plugin validate --strict` sobre o repositório sem o `CLAUDE.md`. O aviso sobre esse arquivo está aceito na [decisão 0003](../decisions/0003-licenca-e-avisos-da-validacao.md); o ícone é obrigatório desde a [decisão 0006](../decisions/0006-publicacao.md). Aviso novo do manifesto derruba o CI: resolva, ou registre ali o aceite. Os da checagem do diretório de plugins só aparecem no log.

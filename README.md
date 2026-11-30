@@ -2,15 +2,64 @@
 
 Fluxo de uma tarefa até a entrega, com paradas de aprovação, validações e avaliação de consumo.
 
+## Antes de instalar
+| Precisa de | Para quê |
+|---|---|
+| Convite para este repositório, que é privado | baixar o plugin; peça ao dono |
+| Autorização escrita do titular | usar: todos os direitos são reservados ([LICENSE](LICENSE)), e o acesso ao repositório sozinho não autoriza |
+| Claude Code no terminal (comando `claude`), com login feito (instalação testada na 2.1.330) | instalar e rodar o plugin |
+| git, com nome e e-mail configurados e acesso à sua conta do GitHub | instalar e fazer os commits da tarefa |
+| Python 3.11 ou mais novo, no comando `python` | hooks e ferramentas do fluxo; se só existir `python3`, os hooks não rodam |
+| `gh` com login | só em tarefas com issue e PR; também serve para dar o acesso ao git |
+| Node | só em tarefas com tela |
+
+O acesso do git pode ser por chave SSH cadastrada no GitHub ou pelo `gh`:
+
+```
+gh auth login
+gh auth setup-git
+```
+
 ## Instalar
-Precisa de acesso git a este repositório (`gh auth login` e `gh auth setup-git`, ou chave SSH).
+No terminal:
 
 ```
 claude plugin marketplace add allangaiteir00/gateflow
 claude plugin install gateflow@gateflow
+claude plugin list
 ```
 
+A lista deve mostrar `gateflow@gateflow` ativo (`enabled`). Depois, abra uma sessão nova.
+
+Se o primeiro comando falhar com `Fetching the marketplace from GitHub failed`, o git não conseguiu entrar no GitHub por SSH nem por HTTPS: faça o login acima e repita. Persistindo, confira com o dono se a sua conta tem acesso ao repositório.
+
 Se houver uma cópia enviada por zip, remova-a depois de conferir a nova, para não ficar duplicada.
+
+## Primeira tarefa
+Um MVP numa pasta vazia: não usa GitHub nem `gh`, e tudo fica na sua máquina.
+
+```
+mkdir soma-csv
+cd soma-csv
+claude
+```
+
+Na sessão, digite:
+
+```
+/gateflow:start MVP: script soma.py, só com a biblioteca padrão, que recebe um arquivo CSV (separador vírgula, decimal com ponto) e imprime a soma da coluna "valor"; valor vazio ou inválido para com erro dizendo a linha
+```
+
+Responda em texto. O texto das perguntas muda de uma execução para outra; o caminho é este:
+
+1. **Checagem e plano.** Ele avisa que faltam os guias do projeto, normal numa pasta vazia (se perguntar se cria antes, responda para seguir sem), mostra o rascunho da tarefa com os critérios de aceite e o plano, e pergunta se cria a tarefa e implementa. Nada de código antes disso: leia e responda `Sim, crie a tarefa e implemente`.
+2. **Implementação.** Ele inicia o git, escreve o código e os testes, roda os testes e revisa o diff. Aprove os comandos que o Claude Code pedir.
+3. **Evidência.** Ele para e indica o resumo em `temp/evidencia/`: o que foi feito, o que foi testado e o que não foi. Confira e responda `Aprovado, pode fazer o commit`.
+4. **Fim.** O código e o resumo ficam commitados na branch da tarefa; a branch principal fica com o commit inicial. Não há push, PR nem merge. Teste com `python soma.py arquivo.csv`.
+
+Em qualquer parada, em vez de aprovar, diga o que ajustar. Com um pedido mais curto, ele faz antes algumas perguntas. Numa execução de teste (Windows, Sonnet 5.5) o exemplo custou cerca de US$ 0,66 a preço de API e uns 4 minutos, sem contar o tempo de leitura; isso varia.
+
+Para trabalhar em cima de issues de um repositório, abra o Claude Code nele e digite `/gateflow:start <número da issue>`. As paradas são as mesmas, e depois da evidência o seu sim (`pode abrir`) abre a PR. O merge é seu.
 
 ## Atualizar
 ```
@@ -43,6 +92,16 @@ O gate usa os comandos do projeto (`CLAUDE.md`, README, CI). Em projeto Django, 
 ## Modos
 GitHub (padrão) e Local para MVP. Ver `references/modes.md`.
 
+## Tarefas com tela
+A checagem de tela (`ux-check`) pede Node e um preparo na pasta do plugin instalado, `~/.claude/plugins/cache/gateflow/gateflow/<versão>/tools/ux-check`:
+
+```
+npm ci
+npx playwright install chromium
+```
+
+Repita a cada versão instalada, na pasta nova. O usuário de teste (`GATEFLOW_TEST_USER_EMAIL` e `GATEFLOW_TEST_USER_PASSWORD`) vai no `env` do `.claude/settings.local.json` do projeto; para site sem login, use `GATEFLOW_UX_CHECK_NO_LOGIN` com `true`.
+
 ## Lições
 O que uma tarefa ensina sobre o projeto fica em `docs/licoes.md` do repositório dele, versionado, e é lido no plano e na revisão local seguintes. O texto aparece na evidência antes de ser gravado. Vai até 4 000 caracteres (`checks.py pr` barra a PR que passa disso). O que valeria em qualquer projeto vira proposta ao plugin. A tarefa seguinte só vê a lição quando ela chega à branch de onde essa tarefa sai ([decisão 0005](docs/decisions/0005-licoes-no-projeto.md)).
 
@@ -61,13 +120,6 @@ Um hook do plugin (`tools/portao.py`) age sobre `git push` e `gh pr create` pedi
 
 Para desligar, ponha `"env": {"GATEFLOW_PORTOES": "0"}` no `.claude/settings.json` do projeto ou do usuário (`.claude/settings.local.json` vale só para você naquele projeto).
 
-## Preparar a máquina (não vai no plugin)
-Python 3.11+ no comando `python`, que os hooks também usam, `gh` autenticado, Node para telas (`npm install` em `tools/ux-check`, usuário de teste no `env` do `.claude/settings.local.json`).
-
-A cada versão instalada, o `npm install` do `ux-check` precisa ser refeito na pasta nova.
-
-Só para quem roda os evals do plugin: no Windows é preciso WSL2 (`evals/README.md`). Usar o gateflow não precisa dele.
-
 ## Desenvolver o plugin
 Branch, PR e versão: `docs/conventions/pr_guide.md`. As tarefas saem da `develop` e voltam para ela. Antes da PR:
 
@@ -78,14 +130,15 @@ claude plugin validate .
 
 Na liberação para a `main`, use `python tools/verifica.py --base origin/main`, que cobra a versão nova e a seção dela no `CHANGELOG.md`. No merge, o CI cria a tag e o release.
 
-Antes de cada versão, rode os evals à mão (gastam uso pago): `evals/README.md`.
+Antes de cada versão, rode os evals à mão (gastam uso pago; no Windows pedem WSL2): `evals/README.md`.
 
 Teste do `ux-check`, em `tools/ux-check`: `npm ci`, `npx playwright install chromium` e `node teste-check.mjs`. O CI roda tudo isso, e o `claude plugin validate` com `--strict` sobre o repositório sem o `CLAUDE.md` ([decisão 0003](docs/decisions/0003-licenca-e-avisos-da-validacao.md)).
 
 ## Licença
-Todos os direitos reservados: [LICENSE](LICENSE). Mudanças por versão: [CHANGELOG.md](CHANGELOG.md).
+Todos os direitos reservados: [LICENSE](LICENSE). Publicar para terceiros ainda não foi decidido ([decisão 0006](docs/decisions/0006-publicacao.md)). Mudanças por versão: [CHANGELOG.md](CHANGELOG.md).
 
 ## Limites
+- A instalação foi testada só no Windows, com configuração isolada, e o exemplo da primeira tarefa rodou à parte, com o plugin carregado de uma pasta. Máquina limpa, outra pessoa, macOS e Linux não foram verificados.
 - O `ux-check` entra por formulário de e-mail ou usuário e senha; outra tela se ajusta pelas variáveis `GATEFLOW_UX_CHECK_LOGIN_*`. Login em duas etapas ou por SSO não é coberto.
 - A retomada só enxerga o que está nesta máquina: apagar o worktree da tarefa apaga o plano junto. Sem o comando `python`, o hook não mostra nada nem acusa erro, e a retomada automática não acontece.
 - O portão é trava contra descuido, não barreira de segurança: alias, script, `bash -c` e comando montado em variável ou entre crases (no Bash) passam sem conferência, e a branch é lida antes de o comando rodar (em `git switch outra && git push`, vale a anterior). Sem o comando `python`, se o hook passar de 120 s ou se ele falhar antes de achar o plano, o comando segue sem conferência. Sem ninguém para responder (`claude -p`), a confirmação vira recusa. Não foi verificado se ela aparece numa sessão em `bypassPermissions`.
