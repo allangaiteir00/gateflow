@@ -30,6 +30,8 @@ US$ 0.300 · 41 s · 3 turnos · modelo claude-sonnet-5-5 · tokens: 16 de entra
 
 Resultado: nenhuma vulnerabilidade alta ou média. Escopo declarado no relato: 36 arquivos do intervalo; a lista de arquivos que o comando traz contra `origin/HEAD` era bem maior e não foi usada.
 
+Repetida no commit `4e8c128` (depois das correções): US$ 0.297 · 50 s · 3 turnos · tokens: 16 de entrada, 6377 de saída, 235567 lidos do cache, 67428 gravados no cache · nenhum comando negado. Nenhuma vulnerabilidade alta ou média, em 38 arquivos do intervalo.
+
 ## `/security-review` sem `origin/HEAD`
 Repositório de teste com o remoto `origin` e sem a referência `origin/HEAD`, intervalo `origin/main...HEAD`. US$ 0 · 0 turnos. Resposta:
 

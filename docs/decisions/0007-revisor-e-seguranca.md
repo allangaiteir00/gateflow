@@ -41,7 +41,7 @@ Quando pede, o comando imprime o intervalo a revisar. Sem `origin/HEAD` o `/secu
 
 - Nas 32 PRs já mergeadas deste repositório, 13 pediriam a revisão: automação ou hook em 8, execução de comando em 7, segredo ou TLS em 2, permissões do Claude Code em 1 ([contagem](../evidencias/21/resultados/gatilho.json)).
 - Num repositório de teste, `/security-review origin/develop...HEAD` relatou só a falha do commit da tarefa e deixou de fora a que já estava na base: US$ 0,12 e 38 s, 1 execução ([sonda](../evidencias/21/resultados/sondas.md)).
-- No diff desta própria tarefa (36 arquivos): nenhum achado alto ou médio, US$ 0,30, 41 s e cerca de 325 mil tokens, 1 execução. O gatilho pediu por causa das próprias expressões escritas em `tools/checks.py`, um pedido sem necessidade.
+- No diff desta própria tarefa, antes e depois das correções da revisão local (36 e 38 arquivos): nenhum achado alto ou médio nas 2 execuções, US$ 0,30 cada, 41 e 50 s, cerca de 325 mil e 309 mil tokens. O gatilho pediu por causa das próprias expressões escritas em `tools/checks.py`, um pedido sem necessidade.
 - Sem `origin/HEAD`: falha com `ambiguous argument 'origin/HEAD...'`, sem gastar uso ([sondas](../evidencias/21/resultados/sondas.md)).
 
 ### `/verify` fica fora do fluxo
@@ -57,6 +57,6 @@ O modelo não consegue chamá-lo: a ferramenta recusa por `disable-model-invocat
 - A revisão local segue custando cerca de quatro vezes o `/code-review` neste teste.
 - O gatilho é por texto. Pede revisão sem necessidade (uma linha que só cita `secret`, um `re.exec(texto)`, um arquivo `design-tokens.css` ou `AUTHORS`) e deixa passar o que não tem essas marcas, como um caminho de arquivo montado com o que o usuário digitou.
 - O `/security-review` não olha negação de serviço, limite de requisições nem segredo gravado em disco, e só relata o que julga ter mais de 80% de certeza.
-- Ele traz a lista de arquivos contra a branch padrão mesmo com o intervalo restrito. Nas 2 execuções o relato ficou no intervalo; quanto isso pesa no custo não foi medido.
+- Ele traz a lista de arquivos contra a branch padrão mesmo com o intervalo restrito. Nas 3 execuções com intervalo o relato ficou nele; quanto isso pesa no custo não foi medido.
 - **Não medido:** o `/code-review` com `--max-findings all` ou em esforço acima do médio; menos ângulos no nosso revisor; se o `/security-review` acha algo que o revisor perde (no diff de 15, os dois revisores acharam os 3 defeitos de segurança em todas as execuções); outros modelos; projetos grandes.
 - 2 execuções por diff, em projetos pequenos montados para o teste, mostram a direção, não provam.
