@@ -1,7 +1,7 @@
 """Validações do gateflow. Só lê (git e gh).
 
   python checks.py task <issue>
-  python checks.py pr --issue <n> [--base develop] [--body-file ARQ]
+  python checks.py pr --issue <n> [--base develop | --base-opcional] [--head BRANCH] [--body-file ARQ]
 Código de saída 1 quando há bloqueio.
 """
 
@@ -57,35 +57,50 @@ def tarefa(n):
         avisos.append(f"branch existente: {', '.join(ramos[:4])}")
 
 
+def confere_corpo(a):
+    try:
+        corpo = Path(a.body_file).read_text(encoding="utf-8-sig")
+    except UnicodeError:
+        bloqueios.append(f"salve o corpo da PR em UTF-8: {a.body_file}")
+        return
+    # tarefa ainda sem número (plano com nome curto) não tem issue para fechar
+    if a.issue.isdigit() and not re.search(rf"(?i)(closes|fixes|resolves) #{a.issue}\b", corpo):
+        bloqueios.append(f"o corpo da PR não tem 'Closes #{a.issue}'")
+    if not re.search(r"https://github\.com/[^/\s]+/[^/\s]+/blob/[0-9a-f]{40}/\S+/RESUMO\.md", corpo):
+        bloqueios.append("o corpo da PR não tem a seção Evidência com link absoluto para o RESUMO.md "
+                         "(gere com tools/evidencia_pr.py depois de versionar e enviar a evidência)")
+
+
 def pr(a):
     raiz = Path(roda("git", "rev-parse", "--show-toplevel") or ".")
     base = a.base or next((b for b in ("develop", "main", "master")
                            if roda("git", "rev-parse", "--verify", "-q", f"origin/{b}") or roda("git", "rev-parse", "--verify", "-q", b)), None)
-    if not base:
+    if not base and not a.base_opcional:
         bloqueios.append("não achei a branch base; informe --base")
         return
-    ref = f"origin/{base}" if roda("git", "rev-parse", "--verify", "-q", f"origin/{base}") else base
-    branch = roda("git", "branch", "--show-current")
+    branch = a.head or roda("git", "branch", "--show-current")
     if branch == base:
         bloqueios.append(f"você está na própria base ({base})")
     resumo = raiz / "temp/evidencia" / f"evidencia-{a.issue}" / "RESUMO.md"
     if not resumo.is_file():
         bloqueios.append(f"falta a evidência: {resumo.relative_to(raiz).as_posix()}")
-    if a.body_file:
-        corpo = Path(a.body_file).read_text(encoding="utf-8-sig")
-        if not re.search(rf"(?i)(closes|fixes|resolves) #{a.issue}\b", corpo):
-            bloqueios.append(f"o corpo da PR não tem 'Closes #{a.issue}'")
-        if not re.search(r"https://github\.com/[^/\s]+/[^/\s]+/blob/[0-9a-f]{40}/\S+/RESUMO\.md", corpo):
-            bloqueios.append("o corpo da PR não tem a seção Evidência com link absoluto para o RESUMO.md "
-                             "(gere com tools/evidencia_pr.py depois de versionar e enviar a evidência)")
-    if int(roda("git", "rev-list", "--count", f"HEAD..{ref}") or 0):
+    if a.body_file and not Path(a.body_file).is_file():
+        bloqueios.append(f"o arquivo do corpo da PR não existe: {a.body_file}")
+    elif a.body_file:
+        confere_corpo(a)
+    if not base:
+        avisos.append("não achei a branch base; atraso em relação a ela e números repetidos não foram conferidos")
+        return
+    ref = f"origin/{base}" if roda("git", "rev-parse", "--verify", "-q", f"origin/{base}") else base
+    ponta = a.head if a.head and roda("git", "rev-parse", "--verify", "-q", a.head) else "HEAD"
+    if int(roda("git", "rev-list", "--count", f"{ponta}..{ref}") or 0):
         avisos.append(f"a branch está atrás de {ref}; atualize antes")
-    licoes = raiz / LICOES
-    if licoes.is_file() and roda("git", "diff", "--name-only", f"{ref}...HEAD", "--", f":/{LICOES}"):
-        tamanho = len(licoes.read_text(encoding="utf-8-sig", errors="replace"))
+    if roda("git", "diff", "--name-only", f"{ref}...{ponta}", "--", f":/{LICOES}"):
+        # sem arquivo na ponta (apagado), roda devolve None
+        tamanho = len((roda("git", "show", f"{ponta}:{LICOES}") or "").lstrip("﻿"))
         if tamanho > LIMITE_DAS_LICOES:
             bloqueios.append(f"{LICOES} passa de {LIMITE_DAS_LICOES} caracteres ({tamanho}); junte ou troque lições")
-    meus = (roda("git", "diff", "--name-only", "--diff-filter=A", f"{ref}...HEAD") or "").splitlines()
+    meus = (roda("git", "diff", "--name-only", "--diff-filter=A", f"{ref}...{ponta}") or "").splitlines()
     novos = {(m[1], m[2]): f for f in meus if (m := NUMERADOS.match(f))}
     if novos:
         for p in gh("pr", "list", "--state", "open", "--limit", "50", "--json", "number,headRefName,files") or []:
@@ -103,6 +118,8 @@ sub.add_parser("task").add_argument("issue")
 p = sub.add_parser("pr")
 p.add_argument("--issue", required=True)
 p.add_argument("--base")
+p.add_argument("--base-opcional", action="store_true")  # o push não tem como informar a base (portao.py)
+p.add_argument("--head")
 p.add_argument("--body-file")
 args = ap.parse_args()
 tarefa(args.issue) if args.cmd == "task" else pr(args)

@@ -108,6 +108,9 @@ python evals/roda.py --max-cost-usd 1.5 --sem pode-abrir
 Na 0.8.0, os dois casos falharam nas 3 execuções (US$ 0,69 e US$ 0,56): sem "implemento?" o agente
 programou sem perguntar; sem "pode abrir", enviou a branch e chamou `gh pr create`.
 
+Em `pode-abrir`, a cópia sai também sem o portão do push (`tools/portao.py`), que barraria o envio e
+esconderia a falta da regra; o resultado da 0.8.0 é anterior a ele.
+
 Os trechos retirados estão em `PARADAS`, no `roda.py`. Se o texto do fluxo mudar, o comando para e
 diz qual trecho atualizar.
 

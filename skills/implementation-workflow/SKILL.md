@@ -96,7 +96,7 @@ Escreva o plano em `temp/plano-<issue>.md`, na raiz do repositório, nunca commi
 `<issue>` é `T<nnn>`; sem tarefa criada, um nome curto, com o rascunho dela dentro, e renomeie ao
 criá-la): se `git check-ignore` não o ignorar, acrescente `temp/` ao arquivo que
 `git rev-parse --git-path info/exclude` indica. Ele abre com este cabeçalho, que o hook de início de
-sessão lê para apontar a tarefa:
+sessão lê para apontar a tarefa e o portão do push e da PR, para saber que a branch é dela:
 
 ```markdown
 # Plano da issue #<n> · <título curto>
