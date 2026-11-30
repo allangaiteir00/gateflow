@@ -6,6 +6,11 @@
 - Corrigida em 30/11, depois do merge: o `total_cost_usd` de um `--resume` é o acumulado da sessão, e eu o tinha lido
   como o do turno. Mudaram o custo do turno retomado (US$ 0,34, não 0,58), o gasto dos testes (US$ 1,08, não 1,35) e a
   frase sobre o `evaluate`, que conta o planejamento. O apêndice e a seção "O que sustenta isso" ficam como estavam
+- Correção em PR própria (branch `docs/48-corrige-custo-acumulado`, base `develop` em `6926ad7`, commit `7689e83`),
+  autorizada pelo dev em 30/11. Conferido nela: o gasto refeito a partir dos registros; três turnos no Haiku, que
+  mostraram o `--max-budget-usd` de um turno retomado valendo só sobre o turno (uma observação); `verifica.py`,
+  `claude plugin validate .`, ruff 0.15.4 e `git diff --check`. Não rodados ali: `tools/tests` (nada em `tools/` mudou;
+  ficam com o CI) e o `sessao.py` depois da troca do rótulo
 
 ## O que foi posto para o dev decidir
 
