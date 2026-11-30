@@ -154,6 +154,13 @@ class AntesDaPR(Caso):
         self.git("branch", "-D", "develop", cwd=self.projeto)
         self.bloqueia("não achei a branch base")
 
+    def test_sem_base_com_base_opcional_avisa_e_confere_o_resto(self):
+        self.git("remote", "remove", "origin", cwd=self.projeto)
+        self.git("branch", "-D", "develop", cwd=self.projeto)
+        self.assertIn("aviso: não achei a branch base", self.libera(None, "--base-opcional"))
+        self.resumo.unlink()
+        self.bloqueia("falta a evidência", None, "--base-opcional")
+
     def test_na_propria_base_bloqueia(self):
         self.git("switch", "-q", "develop", cwd=self.projeto)
         self.bloqueia("você está na própria base (develop)")
@@ -217,6 +224,35 @@ class AntesDaPR(Caso):
         for nome, link in casos.items():
             with self.subTest(nome):
                 self.bloqueia("link absoluto para o RESUMO.md", f"Closes #7\n[RESUMO.md]({link})")
+
+    def test_arquivo_do_corpo_que_nao_existe_bloqueia(self):
+        r = self.checa(None, "--body-file", self.tmp / "nada.md")
+        self.assertEqual(r.codigo, 1, r.saida)
+        self.assertIn("BLOQUEIO: o arquivo do corpo da PR não existe", r.saida)
+        self.assertNotIn("Traceback", r.saida)
+
+    def test_tarefa_sem_numero_dispensa_o_closes(self):
+        self.escreve(self.projeto, "temp/evidencia/evidencia-tela/RESUMO.md", "ok")
+        corpo = self.escreve(self.tmp, "corpo.md", f"[RESUMO.md]({LINK})")
+        r = self.roda("checks.py", "pr", "--issue", "tela", "--body-file", corpo, cwd=self.projeto)
+        self.assertEqual(r.codigo, 0, r.saida)
+
+    def test_head_informada_vale_no_lugar_da_branch_atual(self):
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.libera(None, "--head", "feat/tela")
+        self.git("switch", "-q", "feat/tela", cwd=self.projeto)
+        self.bloqueia("própria base (develop)", None, "--head", "develop")
+
+    def test_atraso_e_numero_sao_medidos_na_head_informada(self):
+        self.adr()
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.commita(self.projeto, "avanco")
+        self.git("push", "-q", cwd=self.projeto)
+        self.prs_com("docs/decisions/0003-alheia.md")
+        r = self.checa(None, "--head", "feat/tela")
+        self.assertEqual(r.codigo, 1, r.saida)
+        self.assertIn("aviso: a branch está atrás de origin/develop", r.saida)
+        self.assertIn("número 0003 em docs/decisions também usado pela PR #4", r.saida)
 
     def test_branch_atrasada_avisa(self):
         self.git("switch", "-q", "develop", cwd=self.projeto)

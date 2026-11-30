@@ -8,6 +8,7 @@ import io
 import json
 import os
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,19 @@ TOOLS = Path(__file__).resolve().parents[1]
 REPOSITORIO = TOOLS.parent
 RUN_REAL = subprocess.run
 Resultado = namedtuple("Resultado", "codigo saida")
+
+
+def shells(comando, plugin):
+    """Os shells em que o Claude Code roda um comando de hook, cada um com o caminho do plugin já no comando."""
+    if os.name != "nt":
+        achados = {"sh": ([shutil.which("sh"), "-c"], str(plugin))}
+    else:
+        git = Path(shutil.which("git")).resolve()
+        bash = next((p / "bin/bash.exe" for p in git.parents if (p / "bin/bash.exe").is_file()), None)
+        achados = {"powershell": ([shutil.which("powershell"), "-NoProfile", "-Command"], str(plugin))}
+        if bash:
+            achados["git bash"] = ([str(bash), "-c"], plugin.as_posix())
+    return {nome: [*shell, comando.replace("${CLAUDE_PLUGIN_ROOT}", raiz)] for nome, (shell, raiz) in achados.items()}
 
 
 class Caso(unittest.TestCase):

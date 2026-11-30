@@ -15,6 +15,7 @@ Quase tudo é instrução em Markdown, que o modelo lê e segue. Só `tools/` é
 | referências comuns | `references/` | comando e skills, que mandam ler |
 | ferramentas | `tools/` | o fluxo manda rodar; `verifica.py` é do CI e de quem desenvolve o plugin |
 | hook `SessionStart` | `hooks/hooks.json`, que roda `tools/retomada.py` | o Claude Code, em sessão nova, retomada, `/clear` e depois de um resumo do contexto |
+| hook `PreToolUse` | `hooks/hooks.json`, que roda `tools/portao.py` | o Claude Code, antes de cada comando do `Bash` ou do `PowerShell` |
 
 | Agente | Quando | Modelo |
 |---|---|---|
@@ -54,7 +55,8 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | Contrato | Quem escreve | Quem depende |
 |---|---|---|
 | Título `<estado> · #<issue> · <título curto>` (no modo Local, `T<nnn>`; sem número antes de a tarefa existir) | `start.md` §3, via `set_session_title` | `evaluate.py`: o tempo e os tokens por estado saem das trocas de título; precisa de um dos emojis conhecidos, do nome do estado e do `·` |
-| Cabeçalho do plano `temp/plano-<issue>.md`: `Branch`, `Estado`, `Parada pendente`, `Próximo passo` | `implementation-workflow` §2 | `retomada.py` lê esses campos; estado ✅ tira a tarefa do aviso; o teste dele lê o modelo da skill |
+| Cabeçalho do plano `temp/plano-<issue>.md`: `Branch`, `Estado`, `Parada pendente`, `Próximo passo` | `implementation-workflow` §2 | `retomada.py` lê esses campos; estado ✅ tira a tarefa do aviso; o teste dele lê o modelo da skill. `portao.py` usa a mesma leitura: só age com plano em andamento cuja `Branch` é a enviada, e tira a tarefa do nome do arquivo (`plano-T<nnn>` fica de fora) |
+| Linhas `BLOQUEIO: ` e `aviso: ` e a saída 0 ou 1 do `checks.py pr` | `checks.py` | `portao.py` nega com os bloqueios e junta os avisos à confirmação; erro sem bloqueio vira confirmação que diz que não conferiu |
 | Linhas `ACHADO`, `REVISÃO` e `DECISÃO <número>: aceito\|descartado` | `multi-angle-reviewer` escreve as duas primeiras e pede a terceira a quem o chamou | `evaluate.py`: o rendimento da revisão sai delas; sem o fecho, ou com a contagem que não bate, os achados não entram |
 | Bloco **Para quem chamou** no relatório da `review-pr`, que roda isolada (`context: fork`) | `review-pr` | a conversa principal repassa as perguntas, troca o título e repete as linhas `DECISÃO`: o `evaluate.py` só lê título e `DECISÃO` nela (o tempo e os agentes da skill isolada ele soma sozinho) |
 | `temp/evidencia/evidencia-<n>/RESUMO.md` | `evidence` | `checks.py pr` bloqueia sem o arquivo |
@@ -102,4 +104,4 @@ Pontos em aberto no texto atual:
 Onde há diagrama e regra, vale a regra: `references/session-states.md` remete a `commands/start.md`; em `skills/implementation-workflow/`, `ux-qa-flow.md` remete a `references/front.md`.
 
 ## Limites
-As paradas e as ferramentas são passos que o fluxo manda seguir, não hooks: nada é barrado automaticamente. O único hook só informa a tarefa em andamento. O CI deste repositório roda `verifica.py`, o `claude plugin validate --strict`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)); no push da `main`, cria a tag e o release da versão.
+As paradas e as ferramentas são passos que o fluxo manda seguir. Um hook só informa a tarefa em andamento; o outro nega, ou manda confirmar, o push e a abertura de PR dela, como trava contra descuido. O CI deste repositório roda `verifica.py`, o `claude plugin validate --strict`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)); no push da `main`, cria a tag e o release da versão.

@@ -16,11 +16,11 @@ Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) 
 - **Base do projeto**: `develop` quando existir; sem ela, a branch principal. A branch sai dela atualizada e a PR volta para ela.
 
 ## Antes de abrir PR
-- Rode `python <plugin>/tools/checks.py pr --issue <n> --body-file <arquivo>`. Antes da evidência ele sempre bloqueia.
+- Rode `python <plugin>/tools/checks.py pr --issue <n> --body-file <arquivo>`. Antes da evidência ele sempre bloqueia. O hook do `gh pr create` confere o mesmo arquivo: escreva-o num comando anterior e passe o caminho literal.
 
 ## Paradas
 - **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.
-- **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo.
+- **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo no chat. O hook do plugin ainda pede confirmação no app, e a negativa dele se resolve, não se contorna.
 
 ## Depois de abrir a PR
 - Ligue o Auto-fix da sessão sem perguntar, quando a ferramenta existir. Nunca ligue auto-merge nem faça merge.
