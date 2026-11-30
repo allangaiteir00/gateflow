@@ -17,6 +17,10 @@ sys.stdout.reconfigure(encoding="utf-8")
 NUMERADOS = re.compile(r"^(.*/(?:migrations|decisions|adr))/(\d{3,4})[_-][^/]+$")
 # o arquivo e o limite são os da seção 8 de skills/implementation-workflow/SKILL.md
 LICOES, LIMITE_DAS_LICOES = "docs/licoes.md", 4000
+# o formato é o do item Pendências de references/rules.md ("Fechamento")
+FORMATO_DA_PENDENCIA = "- [ ] <tipo> · <agente|dev> · <o que fazer>"
+TIPOS_DE_PENDENCIA = "conferência|espera|tarefa sugerida|decisão|ação do dev"
+PENDENCIA = re.compile(rf"- \[[ xX]\] (?i:{TIPOS_DE_PENDENCIA}) · (agente|dev) · \S")
 # o gatilho do /security-review (seção 6 de skills/implementation-workflow/SKILL.md; ADR 0007)
 # texto nunca conta; teste não conta nas regras de código, mas workflow ou compose de teste segue valendo
 TEXTO = re.compile(r"(?i)\.md$|^docs/")
@@ -116,6 +120,24 @@ def confere_corpo(a):
     if not re.search(r"https://github\.com/[^/\s]+/[^/\s]+/blob/[0-9a-f]{40}/\S+/RESUMO\.md", corpo):
         bloqueios.append("o corpo da PR não tem a seção Evidência com link absoluto para o RESUMO.md "
                          "(gere com tools/evidencia_pr.py depois de versionar e enviar a evidência)")
+    confere_pendencias(corpo)
+
+
+def confere_pendencias(corpo):
+    # comentário e bloco de código falam do formato: não são a seção nem pendência
+    limpo = re.sub(r"(?ms)<!--.*?-->|^```.*?^```", "", corpo)
+    secoes = re.findall(r"(?ms)^## Pendências[ \t]*$(.*?)(?=^##? |^🤖|\Z)", limpo)
+    if not secoes:
+        bloqueios.append("o corpo da PR não tem a seção '## Pendências' (o que sobra para depois do merge; "
+                         "sem item, 'Nenhuma')")
+        return
+    linhas = [linha for secao in secoes for linha in secao.splitlines()]
+    caixas = [linha for linha in linhas if re.match(r"\s*([-*+]|\d+\.)\s*\[[ xX]?\]", linha)]
+    if not caixas and not any(re.match(r"Nenhuma\b", linha) for linha in linhas):
+        bloqueios.append("a seção Pendências do corpo da PR está vazia: uma caixa por item, ou 'Nenhuma'")
+    bloqueios.extend(f"pendência fora do formato '{FORMATO_DA_PENDENCIA}' (tipo: "
+                     f"{TIPOS_DE_PENDENCIA.replace('|', ', ')}): {linha.strip()}"
+                     for linha in caixas if not PENDENCIA.match(linha))
 
 
 def existe(ref):

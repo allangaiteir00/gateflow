@@ -64,7 +64,8 @@ Não releia a implementação para "se situar" — o diff é a fonte de verdade 
 
 ## Onde você para
 
-Quando não houver achado pendente e o CI estiver verde, **pare e reporte** — resumo do que foi
+Quando não houver achado pendente e o CI estiver verde, feche as pendências no corpo da PR
+(`rules.md`, "Fechamento") e **pare e reporte** — resumo do que foi
 corrigido, do que foi mantido de propósito e com que justificativa, e o estado dos checks. O merge é
 decisão do dono do repositório; o fluxo do agente termina na PR pronta, nunca no merge.
 

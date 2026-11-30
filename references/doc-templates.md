@@ -66,6 +66,7 @@ Closes #
 ## O que muda
 ## Como foi testado
 ## O que ficou de fora
+## Pendências
 ```
 
 ## Skill do projeto (.claude/skills/<nome>/SKILL.md)

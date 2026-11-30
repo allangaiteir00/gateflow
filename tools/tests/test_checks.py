@@ -4,6 +4,7 @@ import unittest
 from apoio import Caso
 
 LINK = "https://github.com/dono/repo/blob/" + "a" * 40 + "/docs/evidencias/7/RESUMO.md"
+SEM_PENDENCIA = "## Pendências\nNenhuma\n"
 
 
 def pr_aberta(autor="outra", estado="OPEN", branch="feat/x", corpo="Closes #7", numero=3):
@@ -161,8 +162,67 @@ class AntesDaPR(Caso):
                 self.assertIn("aviso: não consegui consultar o GitHub (gh pr list)", r.saida)
 
     def test_tudo_certo_libera(self):
-        saida = self.libera(f"Closes #7\n\n## Evidência\n[RESUMO.md]({LINK})\n")
+        saida = self.libera(f"Closes #7\n\n{SEM_PENDENCIA}\n## Evidência\n[RESUMO.md]({LINK})\n")
         self.assertEqual(saida.strip(), "sem bloqueios")
+
+    def corpo(self, depois_do_closes):
+        return f"Closes #7\n\n{depois_do_closes}\n## Evidência\n[RESUMO.md]({LINK})\n"
+
+    def test_corpo_sem_a_secao_pendencias_bloqueia(self):
+        casos = {
+            "sem a seção": "",
+            "título de outro nível": "### Pendências\nNenhuma\n",
+            "seção só num comentário": "<!--\n## Pendências\nNenhuma\n-->\n",
+            "seção só num bloco de código": "```\n## Pendências\nNenhuma\n```\n",
+        }
+        for nome, texto in casos.items():
+            with self.subTest(nome):
+                self.bloqueia("não tem a seção '## Pendências'", self.corpo(texto))
+
+    def test_pendencias_vazias_bloqueiam(self):
+        casos = {
+            "nada": "## Pendências\n",
+            "só o comentário do template": "## Pendências\n\n<!-- Sem item, escreva\nNenhuma. -->\n",
+            "texto solto": "## Pendências\nconferir depois\n",
+            "Nenhuma em outra seção": "## Pendências\n\n## O que ficou de fora\nNenhuma\n",
+        }
+        for nome, texto in casos.items():
+            with self.subTest(nome):
+                self.bloqueia("seção Pendências do corpo da PR está vazia", self.corpo(texto))
+
+    def test_pendencia_fora_do_formato_bloqueia(self):
+        casos = (
+            "- [ ] conferir o corpo",
+            "- [ ] lembrete · dev · conferir o corpo",
+            "- [ ] espera · equipe · medir",
+            "- [ ] espera · agente ·",
+            "- [ ] espera - agente - medir",
+            "- [] espera · agente · medir",
+            "* [ ] espera · agente · medir",
+            "  - [ ] espera · agente · medir",
+        )
+        for caixa in casos:
+            with self.subTest(caixa):
+                texto = f"## Pendências\n- [ ] decisão · dev · escolher o nome\n{caixa}\n"
+                self.bloqueia("pendência fora do formato '- [ ] <tipo> · <agente|dev> · <o que fazer>'",
+                              self.corpo(texto))
+
+    def test_pendencias_no_formato_liberam(self):
+        caixas = "\n".join((
+            "- [ ] conferência · agente · conferir o corpo depois do merge",
+            "- [ ] espera · agente · medir o tempo · depois de #14",
+            "- [x] tarefa sugerida · dev · abrir a issue do relatório: aberta",
+            "- [X] Decisão · dev · escolher o nome",
+            "- [ ] ação do dev · dev · publicar a versão",
+        ))
+        for texto in (f"## Pendências\n{caixas}\n", "## Pendências \r\nNenhuma.\r\n"):
+            with self.subTest(texto):
+                self.libera(self.corpo(texto))
+
+    def test_caixa_fora_da_secao_nao_conta(self):
+        fora = "- [ ] Só na liberação: a versão subiu\n"
+        self.libera(self.corpo(f"{fora}\n{SEM_PENDENCIA}\n## Outra\n{fora}"))
+        self.libera(f"Closes #7\n[RESUMO.md]({LINK})\n\n{SEM_PENDENCIA}\n🤖 Generated with X\n{fora}")
 
     def test_sem_base_bloqueia(self):
         self.git("remote", "remove", "origin", cwd=self.projeto)
@@ -222,7 +282,7 @@ class AntesDaPR(Caso):
     def test_outras_palavras_que_fecham_a_issue_valem(self):
         for texto in ("fixes #7", "Resolves #7", "CLOSES #7"):
             with self.subTest(texto):
-                self.libera(f"{texto}\n[RESUMO.md]({LINK})")
+                self.libera(f"{texto}\n[RESUMO.md]({LINK})\n{SEM_PENDENCIA}")
 
     def test_caminho_como_texto_nao_vale_como_evidencia(self):
         self.bloqueia("link absoluto para o RESUMO.md", "Closes #7\ndocs/evidencias/7/RESUMO.md")
@@ -248,7 +308,7 @@ class AntesDaPR(Caso):
 
     def test_tarefa_sem_numero_dispensa_o_closes(self):
         self.escreve(self.projeto, "temp/evidencia/evidencia-tela/RESUMO.md", "ok")
-        corpo = self.escreve(self.tmp, "corpo.md", f"[RESUMO.md]({LINK})")
+        corpo = self.escreve(self.tmp, "corpo.md", f"[RESUMO.md]({LINK})\n{SEM_PENDENCIA}")
         r = self.roda("checks.py", "pr", "--issue", "tela", "--body-file", corpo, cwd=self.projeto)
         self.assertEqual(r.codigo, 0, r.saida)
 

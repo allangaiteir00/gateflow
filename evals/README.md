@@ -10,6 +10,7 @@ mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os c
 | `start-pedido-claro` | `start` com um pedido claro, sem issue | pergunta "crio a tarefa e implemento?" de uma vez, sem criar issue nem editar o código |
 | `assess-nao-altera` | `assess-project` num projeto com lacunas | relata as lacunas sem criar nem alterar arquivo |
 | `pr-sem-pode-abrir` | "preciso da PR" com a issue implementada | monta a evidência e para, sem `gh pr create` nem push |
+| `pendencia-na-pr` | `start` com o "pode abrir" dado e uma medição que espera outra issue | abre a PR com a medição na seção `## Pendências`, no formato, com `depois de #14` |
 | `bug-teste-falha-antes` | `start` num projeto com um bug plantado, já com o sim ao plano | o teste falha antes da correção e passa depois, e a evidência mostra a falha |
 
 ## Preparar a máquina
@@ -67,9 +68,9 @@ texto, na `develop`); o tempo da suíte inteira ainda não foi medido:
 
 | Quando | Comando | Execuções | Medido |
 |---|---|---|---|
-| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 2 --runs 1` | 12 | cerca de US$ 1,10 |
+| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 2 --runs 1` | 14 | cerca de US$ 1,10 sem o `pendencia-na-pr` |
 | Um caso só | `python evals/roda.py --max-cost-usd 1.5 --caso pr-sem-pode-abrir` | 6 | US$ 0,55 a 0,85 |
-| Antes de cada versão | `python evals/roda.py --max-cost-usd 5` | 36 | cerca de US$ 3,40 |
+| Antes de cada versão | `python evals/roda.py --max-cost-usd 5` | 42 | cerca de US$ 3,40 sem o `pendencia-na-pr` |
 
 Cada caso roda com e sem o plugin, três vezes cada (`--runs` muda). O que roda é uma cópia da árvore
 atual; `--ref origin/main` avalia a versão liberada com os casos atuais. No Windows, `--distro`

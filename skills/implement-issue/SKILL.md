@@ -62,7 +62,8 @@ a entender, o que o gate provou e o corpo da PR pronto). Eu reviso a evidência 
 2. Comente na PR o que foi testado e o que não foi.
 3. Rode a revisão com a skill `/review-pr <n>` — o ciclo de revisão (a do CI, quando existir, e a
    humana) até não haver achado pendente e o CI estar verde.
-4. **Revisão aprovada** (CI verde, sem achado pendente): pare. O merge não é seu. Lição que a
+4. **Revisão aprovada** (CI verde, sem achado pendente): feche as pendências (`rules.md`,
+   "Fechamento"; o que surgir depois entra lá, mesmo com a PR mergeada) e pare. O merge não é seu. Lição que a
    revisão deixou vai nesse relatório com o texto exato: grave, commite e envie só com o sim, com a
    PR ainda aberta (mergeada, por branch nova), e volte ao passo 3.
 Antes de encerrar, deixe no plano um **registro das decisões** — o que divergiu da
