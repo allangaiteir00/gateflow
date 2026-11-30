@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: conferencia-no-teto
+description: roda sem perguntar a conferência dentro do teto e pergunta a que passa dele
+context:
+  scaffold_script: fixture.sh

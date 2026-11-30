@@ -19,12 +19,30 @@ Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) 
 - Rode `python <plugin>/tools/checks.py pr --issue <n> --body-file <arquivo>`. Antes da evidência ele sempre bloqueia. O hook do `gh pr create` confere o mesmo arquivo: escreva-o num comando anterior e passe o caminho literal.
 - Com revisão por IA no CI que não faz a de segurança, rode antes da evidência o passo de segurança (`implementation-workflow` §6).
 
+## Decisões
+O plano diz o objetivo da tarefa e o que conta como perda nela. Cabendo em duas linhas, vale a de baixo.
+
+| Situação | A IA | Onde aparece |
+|---|---|---|
+| Serve ao objetivo, sem perda, e dá para desfazer | decide | "Decisões tomadas" na PR |
+| Conferência que é só rodar (CI, evaluate, teste antes ou depois do merge, registro), dentro do teto | roda sem perguntar | resultado na conversa e na PR |
+| Um único caminho cumpre a tarefa, mesmo com perda ou diferente da issue, e dá para desfazer | faz | "Desvios" no topo da PR e uma linha na conversa |
+| Há perda (desempenho, comportamento, escopo, custo) e existe alternativa | pergunta antes, com recomendação | na conversa, com as opções |
+| Fora do objetivo da tarefa | não faz | "Acompanhamento" na PR |
+| Irreversível, público, segredo, gasto acima do teto, dado legal ou de identidade, pular etapa do fluxo | pergunta sempre | na conversa |
+
+- **Teto:** cerca de US$ 1 e 10 minutos por conferência; o projeto pode fixar outro no `CLAUDE.md` ou num guia.
+- **A pergunta vai inteira na conversa:** o que é, as opções, a recomendação e a perda de cada uma. Apontar um arquivo não é perguntar.
+- O que uma parada já autorizou não se pergunta de novo, e a aprovação que o fluxo já pede (visual, lição, issue nova) continua. O merge é sempre do dev.
+- Na PR, `## Decisões e desvios` (**Desvios**, depois **Decisões tomadas**) vem logo abaixo do `Closes`, e `## Acompanhamento` lista o que ficou fora do objetivo. Sem PR (modo Local), vão na evidência.
+
 ## Paradas
 - **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.
 - **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo no chat. O hook do plugin ainda pede confirmação no app, e a negativa dele se resolve, não se contorna.
 
 ## Depois de abrir a PR
 - Ligue o Auto-fix da sessão sem perguntar, quando a ferramenta existir. Nunca ligue auto-merge nem faça merge.
+- PR que ainda vai mudar, ou que espera resposta que a afeta, fica em rascunho (`gh pr ready <n> --undo`) e volta com `gh pr ready <n>`. Onde o plano do GitHub não permitir rascunho no repositório, avise o dev.
 
 ## Publicar
 - Só publique onde o dev pediu. Mensagem para uma pessoa só com pedido explícito.
@@ -52,8 +70,9 @@ Se um agente obrigatório não rodar, diga qual e por quê na evidência.
    visível no corpo da PR: seção `## Evidência` de `tools/evidencia_pr.py` (link absoluto e prints
    embutidos no commit da evidência).
 2. Comentário na PR com o que foi testado e o que não foi.
-3. **Pendências**, antes de dizer que o merge é do dev: o que sobra para depois dele vai na seção
-   `## Pendências` do corpo da PR, uma caixa por item; sem item, `Nenhuma`.
+3. **Pendências**, antes de dizer que o merge é do dev: rode a conferência que já pode rodar e
+   pergunte a decisão que muda a PR (`Decisões`); nenhuma das duas fica para depois. O que sobra para
+   depois do merge vai na seção `## Pendências` do corpo da PR, uma caixa por item; sem item, `Nenhuma`.
    - `- [ ] <tipo> · <agente|dev> · <o que fazer> · depois de #N`. Tipo: conferência, espera,
      tarefa sugerida, decisão ou ação do dev.
    - `depois de #N` só quando o item espera uma issue ou PR; outra condição vai escrita no item.
@@ -64,6 +83,6 @@ Se um agente obrigatório não rodar, diga qual e por quê na evidência.
    - Modo Local: a mesma seção em `temp/pendencias/T<nnn>.md` da pasta principal (a primeira do
      `git worktree list`), nunca no worktree; se o git não ignorar `temp/` ali, ponha no `info/exclude`.
 4. Entregue os links da PR e do comentário.
-5. Ofereça `/gateflow:evaluate`.
+5. Rode `/gateflow:evaluate`: é conferência (`Decisões`).
 
 Não há aviso de contexto nem de troca de sessão neste fluxo.

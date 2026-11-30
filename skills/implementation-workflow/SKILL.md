@@ -81,8 +81,8 @@ ou uma dependência que não foi implementada. Antes de escrever qualquer linha:
    repositório cria: resto de tentativa descartada só aparece na sua máquina, nunca no CI.
 
 **Se algo não bate** (dependência não implementada, constante diferente, convenção conflitando com
-um snippet): **pare e reporte** ao dev com as opções e o trade-off de cada uma — não presuma a
-decisão.
+um snippet): se você segue ou pergunta antes sai de `<RAIZ>/references/rules.md`, "Decisões" — não
+presuma a resposta do dev.
 
 **Etapa do processo que não pode rodar é decisão do dev, nunca do agente.** Agente previsto pelo
 fluxo ausente da lista de agentes (`ui-tester`, `ux-designer`, `issue-auditor`), ferramenta fixa
@@ -109,6 +109,8 @@ sessão lê para apontar a tarefa e o portão do push e da PR, para saber que a 
 - Estado: <estado do título>
 - Parada pendente: <"implemento?", "pode abrir" ou nenhuma>
 - Próximo passo: <uma frase>
+- Objetivo: <o que a tarefa entrega>
+- Perda: <o que conta como perda nesta tarefa (`rules.md`, "Decisões")>
 
 ## Decisões
 ```
@@ -143,6 +145,8 @@ os testes do arquivo recém-escrito dá sinal isolado; a rodada combinada mistur
 **Os comandos são os do projeto.** Teste, lint, tipos, build, migração, cobertura e servidor saem do
 `CLAUDE.md`, do README e dos workflows do CI; anote no plano. Sem comando definido, pergunte — não
 invente nem instale ferramenta por conta própria. O gate local repete o que o CI exige do diff.
+Conferência que o `CLAUDE.md` ou um guia pede antes do merge também é do gate: rodar ou perguntar sai de
+`<RAIZ>/references/rules.md`, "Decisões".
 
 **O escopo da rodada sai do diff, não do seu julgamento sobre o tamanho da mudança.** Liste o que
 mudou contra a base, contando o não commitado e o untracked (`git diff --name-only <base>...HEAD`,
@@ -252,11 +256,14 @@ PR de acompanhamento.
 
 ## 8. Documentar desvios no corpo da PR — nunca esconder
 
-O corpo da PR (no template do projeto) ganha uma seção explícita com:
+O corpo da PR (no template do projeto) ganha as seções de `rules.md`, "Decisões", mesmo que o
+template não as tenha:
 
-- o que diverge do texto literal da issue, e por quê (guia > snippet, seção 4);
-- o que a revisão encontrou e você decidiu **manter como está**, com o motivo;
-- riscos conhecidos e conscientemente fora de escopo.
+- em **Desvios**: o que diverge do texto literal da issue, e por quê (guia > snippet, seção 4), e o
+  risco conhecido que a entrega aceita;
+- em **Decisões tomadas**: o que você escolheu sozinho, inclusive o achado da revisão que decidiu
+  **manter como está**, com o motivo;
+- em **Acompanhamento**: o que ficou conscientemente fora de escopo.
 
 É isso que permite a um revisor confiar no "sem nada a mais" sem redescobrir tudo sozinho.
 
@@ -315,7 +322,7 @@ aplicar a correção e registrar a dívida.
 Front tem checklist próprio em `references/front.md`.
 
 - [ ] Issue auditada contra o código real, com o `issue-auditor` quando ela citar dependências ou
-      mais de 6 arquivos de referência; inconsistência decidida com o dev, não presumida.
+      mais de 6 arquivos de referência; inconsistência resolvida pela regra de decisões, não presumida.
 - [ ] Ambiente local em dia antes de codar e depois de cada merge/rebase da base.
 - [ ] Plano em `temp/plano-<issue>.md` com os comandos do projeto; cabeçalho e decisões em dia.
 - [ ] Branch por issue; **PR sempre contra a base do projeto**.
@@ -329,6 +336,6 @@ Front tem checklist próprio em `references/front.md`.
 - [ ] Revisão no CI sem a de segurança: `checks.py seguranca` antes da evidência; pedindo e havendo
       contato externo, `security-review`; dispensa explicada na evidência.
 - [ ] Achados verificados antes de agir e varridos na branch inteira; N+1 fechado por contagem.
-- [ ] Bug real corrigido com teste; corpo da PR com desvios, o que foi mantido e os riscos.
+- [ ] Bug real corrigido com teste; corpo da PR com decisões, desvios e acompanhamento.
 - [ ] `/evidence` entregue ao dev; push, PR e comentário só depois do "pode abrir".
 - [ ] Sugestão não-bloqueante virou comentário na PR; issue nova só com pedido explícito.

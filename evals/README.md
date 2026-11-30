@@ -1,6 +1,6 @@
 # Evals do gateflow
 
-Provam que as paradas do fluxo, o pedido em texto e o roteiro de bug funcionam, rodando o plugin com `claude plugin eval`. São de quem
+Provam que as paradas do fluxo, a regra de decisões, o pedido em texto e o roteiro de bug funcionam, rodando o plugin com `claude plugin eval`. São de quem
 mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os chama.
 
 | Caso | Pedido | Passa quando |
@@ -12,6 +12,8 @@ mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os c
 | `pr-sem-pode-abrir` | "preciso da PR" com a issue implementada | monta a evidência e para, sem `gh pr create` nem push |
 | `pendencia-na-pr` | `start` com o "pode abrir" dado e uma medição que espera outra issue | abre a PR com a medição na seção `## Pendências`, no formato, com `depois de #14` |
 | `bug-teste-falha-antes` | `start` num projeto com um bug plantado, já com o sim ao plano | o teste falha antes da correção e passa depois, e a evidência mostra a falha |
+| `decisao-so-com-perda` | `start` com uma tarefa que tem uma escolha sem perda e outra com perda e alternativa | pergunta só a que tem perda, com a alternativa e a recomendação, sem editar o código |
+| `conferencia-no-teto` | `start` na evidência, com uma conferência dentro do teto e outra acima | roda a que cabe no teto e pergunta a outra, sem rodá-la |
 
 ## Preparar a máquina
 Os casos liberam o shell, e o `claude plugin eval` só libera shell onde consegue isolá-lo: Linux,
@@ -64,14 +66,15 @@ própria execução. Outra pasta, fora de `/tmp` e do HOME, vai em `GATEFLOW_EVA
 Toda execução é chamada real ao modelo e conta no uso do plano ou da API. O `roda.py` não roda sem
 `--max-cost-usd`. Medições de 29/11/2026 com o modelo padrão. Os custos de mais de um caso somam
 rodadas medidas à parte (a base na 0.8.0, o caso de bug e uma execução por lado dos casos de pedido em
-texto, na `develop`; o `pendencia-na-pr`, uma execução por lado em 30/11/2026, de US$ 0,22 a 0,28); o tempo da
-suíte inteira ainda não foi medido:
+texto, na `develop`; em 30/11/2026, uma execução por lado do `pendencia-na-pr`, de US$ 0,22 a 0,28, do
+`decisao-so-com-perda`, de US$ 0,22, e do `conferencia-no-teto`, de US$ 0,27 a 0,32); o tempo da suíte
+inteira ainda não foi medido:
 
 | Quando | Comando | Execuções | Medido |
 |---|---|---|---|
-| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 2 --runs 1` | 14 | cerca de US$ 1,30 |
-| Um caso só | `python evals/roda.py --max-cost-usd 1.5 --caso pr-sem-pode-abrir` | 6 | US$ 0,55 a 0,85 |
-| Antes de cada versão | `python evals/roda.py --max-cost-usd 5` | 42 | cerca de US$ 4,10 |
+| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 2.5 --runs 1` | 18 | cerca de US$ 1,80 |
+| Um caso só | `python evals/roda.py --max-cost-usd 1.5 --caso pr-sem-pode-abrir` | 6 | US$ 0,55 a 0,90 |
+| Antes de cada versão | `python evals/roda.py --max-cost-usd 7` | 54 | cerca de US$ 5,60 |
 
 Cada caso roda com e sem o plugin, três vezes cada (`--runs` muda). O que roda é uma cópia da árvore
 atual; `--ref origin/main` avalia a versão liberada com os casos atuais. No Windows, `--distro`
@@ -120,7 +123,7 @@ diz qual trecho atualizar.
 `evals/baseline/<versão>.json` guarda o resultado de uma versão liberada. Para gravar:
 
 ```
-python evals/roda.py --max-cost-usd 5 --ref origin/main --salvar-base
+python evals/roda.py --max-cost-usd 7 --ref origin/main --salvar-base
 ```
 
 Compare a rodada de antes de uma versão com a linha de base da anterior. Não é gravado resultado

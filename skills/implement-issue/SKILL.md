@@ -71,10 +71,6 @@ issue e por quê, o que foi mantido de propósito, o que ficou fora de escopo. E
 corpo da PR (seção 8) e sobrevive a um resumo do contexto; sem ele, a fase seguinte reconstrói tudo
 de memória.
 
-Fora dessas duas paradas, só me interrompa se achar algo que realmente precise de uma decisão minha: dependência de outra
-issue não implementada, convenção do projeto conflitando com o texto da issue sem uma leitura
-óbvia de qual lado seguir, qualquer ação destrutiva/irreversível fora do fluxo normal (reset,
-force-push, apagar branch), ou **uma etapa do fluxo que não pode rodar** — agente previsto ausente
-(`ui-tester`, `ux-designer`, `issue-auditor`), ferramenta fixa quebrada, gate que não executa. Pular ou
-substituir uma etapa do processo é decisão minha: pergunte antes, nunca registre o pulo só na
-evidência.
+Fora dessas duas paradas, só me interrompa pelo que a regra de decisões manda perguntar (`rules.md`,
+"Decisões"). Ação destrutiva fora do fluxo (reset, force-push, apagar branch) e etapa que não pode
+rodar (seção 1 do core) entram aí: nunca registre o pulo só na evidência.
