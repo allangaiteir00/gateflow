@@ -1,0 +1,79 @@
+# 0008. A fila abre tarefas por um programa que chama `claude -p`
+
+Status: aceita · 2026-11-30
+
+## Contexto
+A fila precisa abrir cada tarefa quando ela libera, gastando pouco na coordenação (16% e 27% do custo nas duas ondas
+medidas em 29/11). A #48 começou comparando as ferramentas de sessão do app desktop e o Projects. Em 30/11 o dev pôs um
+requisito que mudou a pergunta: a fila precisa funcionar **fora do app desktop**, para uma tela própria no futuro, e
+continuar funcionando pelo chat do desktop, como parte do plugin.
+
+## Como foi medido
+30/11/2026, Claude Code 2.1.330, app desktop 6.28899.6, Windows 11, gateflow 0.9.0, num repositório privado de ensaio.
+Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambiente as variáveis `CLAUDE*` e
+`ANTHROPIC*` para valer o que um terminal comum teria. A evidência da tarefa fica em `docs/evidencias/48/`.
+
+| O que foi testado | O que se viu |
+|---|---|
+| `claude -p` no repositório | Carrega o plugin e os comandos; nenhuma ferramenta de sessão do app, nem a de título |
+| `/gateflow:start 1` | Parou em "implemento?"; o cabeçalho do plano traz `Estado` e `Parada pendente`, legíveis por programa |
+| `--resume <id>` com a resposta | A mesma sessão implementou, revisou em subagente e parou em "pode abrir", sem permissão negada |
+| `--resume` de outra pasta | Manteve o contexto |
+| Duas sessões em paralelo, cada uma com `--worktree` | As duas terminaram com saída 0 |
+| Teto de gasto estourado | Saída 1, `error_max_budget_usd` |
+| Comando em segundo plano dentro do `-p` (15 s e 90 s) | O processo esperou e o modelo se acordou sozinho |
+| Chamada a partir do chat do desktop | Funcionou pelo executável em `CLAUDE_CODE_EXECPATH`; o chat foi acordado ao fim de turnos de 49 s a 78 s |
+| `claude` no PATH | Ausente nesta máquina, que usa o app |
+| Sessão `-p` no app | Não aparece sozinha na lista de sessões |
+| `claude --desktop --resume <id>` | Num terminal, abriu no app a sessão `-p` parada, com histórico, worktree, branch e modelo, sem título. Sem terminal interativo, sai com erro |
+| `claude --bg` | Recusou a pasta sem confiança aceita no modo interativo, em que o `-p` rodava |
+
+## Decisão
+- O gerenciador da #50 é um **programa**, e não um chat. A #49 decide o que pode começar; o programa abre cada tarefa com
+  `claude -p` numa worktree própria, um processo por turno, com `--permission-mode auto` e `--max-budget-usd`.
+- O que acorda a fila é o **fim do processo**. O programa lê `Estado` e `Parada pendente` no plano da tarefa, e a
+  resposta do dev volta por `--resume <id>`. O merge ele confere pelo `gh`. Coordenar não gasta token de modelo.
+- Pelo chat do desktop, o comando da fila chama o mesmo programa em segundo plano; o chat gasta só nos turnos em que o
+  chama ou é acordado. O programa usa `CLAUDE_CODE_EXECPATH` quando houver, e o `claude` do PATH fora do app.
+- O registro da fila fica em disco e é gravado a cada sessão aberta. Se o chat não for acordado, rodar o comando de novo
+  retoma do registro: o aviso é conveniência, não é o estado.
+- O dev responde pela fila ou abre a sessão da tarefa: `claude --resume <id>` no terminal, ou
+  `claude --desktop --resume <id>` para o app. Aberta pelo dev, a sessão passa a ser dele: o programa não a retoma e
+  acompanha pelo plano e pelo `gh`.
+- Nenhuma ferramenta exclusiva do app entra no mecanismo.
+
+## Alternativas descartadas
+- **Chat gerenciador com as ferramentas de sessão do app:** só existem no desktop. Não testado depois do requisito.
+- **Projects:** a documentação o descreve na web, no desktop e no celular, não no terminal. Não testado, e o acesso da
+  conta não foi conferido.
+- **`claude --bg`:** prévia de pesquisa, resposta só no modo interativo, cobrança não documentada e exige confiança aceita
+  na pasta.
+- **Rotinas agendadas e sessões na nuvem:** não testadas.
+- **Agent SDK:** uma dependência a mais para o que o executável já instalado faz.
+
+## O que não cobre
+- Abrir PR e fazer merge num turno `-p`, e retomar uma sessão depois que a PR entrou.
+- Espera longa: o máximo medido foi 90 s no terminal e 78 s a partir do chat do desktop.
+- Fechar o terminal ou o app com uma tarefa rodando.
+- Máquina que só tem o app e nunca fez login pelo executável; macOS e Linux.
+- Responder dentro do app uma sessão aberta por `--desktop`, e se o `/resume` do app lista sessões `-p`.
+- Abrir a sessão no app sozinho, sem o dev: `--desktop` exige terminal interativo.
+
+## Consequências
+- Cada parada da tarefa é visível sem ler a conversa dela.
+- O `-p` rodou, com o plugin ativo, na pasta em que o `--bg` pediu confiança: a fila só roda em repositório em que o dev
+  confia.
+- O título da sessão não existe no `-p`. O `evaluate` mostra "sem estado" nessas sessões e, por branch, deixa de fora o
+  planejamento feito antes de a branch da tarefa existir.
+- Com login da assinatura, `-p` e Agent SDK contam no limite do plano (página de suporte datada de 30/10/2026, que dá a
+  mudança de cobrança de 15/06 como pausada). Um produto oferecido a terceiros precisa de chave de API
+  ([termos](https://code.claude.com/docs/en/legal-and-compliance.md)): a tela própria, se for distribuída, cai nisso.
+
+## Como repetir
+Num repositório de teste com duas tarefas independentes:
+1. Em paralelo, para cada uma: `python docs/evidencias/48/sessao.py "/gateflow:start N" --pasta <repo> --modelo sonnet
+   --teto 0.6 --saida <arquivo> -- --permission-mode auto --effort medium --worktree tN`.
+2. Conferir `Parada pendente` em `.claude/worktrees/tN/temp/plano-N.md`.
+3. Responder com o mesmo comando, o texto `implemento`, `--pasta` na worktree e `--retoma <id>`.
+4. No Git Bash, definir `MSYS_NO_PATHCONV=1`, ou o `/gateflow:start` vira caminho de pasta.
+5. Num terminal: `claude --desktop --resume <id>`.
