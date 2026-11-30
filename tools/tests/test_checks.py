@@ -392,5 +392,131 @@ class AntesDaPR(Caso):
         self.assertIn("BLOQUEIO: docs/licoes.md passa de 4000 caracteres", r.saida)
 
 
+class Seguranca(Caso):
+    def setUp(self):
+        super().setUp()
+        self.projeto = self.repo()
+        self.escreve(self.projeto, "app.py", "x = 1\n")
+        self.commita(self.projeto, "base")
+        self.git("switch", "-qc", "feat/7-tela", cwd=self.projeto)
+
+    def checa(self, *args, pasta=None):
+        return self.roda("checks.py", "seguranca", *args, cwd=pasta or self.projeto)
+
+    def muda(self, caminho, texto):
+        self.escreve(self.projeto, caminho, texto)
+        self.commita(self.projeto, caminho)
+
+    def pede(self, *motivos):
+        r = self.checa()
+        self.assertEqual(r.codigo, 0, r.saida)
+        self.assertEqual(r.saida.splitlines(), [*motivos, "segurança: pede /security-review"])
+
+    def nao_pede(self):
+        r = self.checa()
+        self.assertEqual(r.codigo, 0, r.saida)
+        self.assertEqual(r.saida.splitlines(), ["segurança: não pede"])
+
+    def test_mudanca_comum_nao_pede(self):
+        self.muda("app.py", "x = 2\n")
+        self.nao_pede()
+
+    def test_sem_mudanca_nao_pede(self):
+        self.nao_pede()
+
+    def test_cada_caminho_sensivel_pede(self):
+        casos = {
+            ".github/workflows/ci.yml": "automação ou hook",
+            "hooks/hooks.json": "automação ou hook",
+            ".claude/settings.json": "permissões do Claude Code",
+            "app/.env.example": "ambiente ou contêiner",
+            "Dockerfile": "ambiente ou contêiner",
+            "docker-compose.yml": "ambiente ou contêiner",
+            "web/package-lock.json": "dependências",
+            "requirements-dev.txt": "dependências",
+            "app/Auth/regras.py": "nome de acesso ou segredo",
+            "tela_login.py": "nome de acesso ou segredo",
+        }
+        for caminho, regra in casos.items():
+            with self.subTest(caminho):
+                self.git("switch", "-q", "develop", cwd=self.projeto)
+                self.git("switch", "-qC", "feat/7-caso", cwd=self.projeto)
+                self.muda(caminho, "y = 1\n")
+                self.pede(f"{caminho}: {regra}")
+
+    def test_cada_linha_sensivel_pede(self):
+        casos = {
+            "subprocess.run(comando)": "execução de comando",
+            "eval(texto)": "execução de comando",
+            "con.execute(consulta)": "consulta ao banco",
+            "tela.innerHTML = nome": "HTML ou desserialização sem proteção",
+            "dados = pickle.loads(corpo)": "HTML ou desserialização sem proteção",
+            "API_KEY = le()": "segredo ou TLS",
+            "get(url, verify=False)": "segredo ou TLS",
+        }
+        for linha, regra in casos.items():
+            with self.subTest(linha):
+                self.muda("app.py", linha + "\n")
+                self.pede(f"app.py: {regra}")
+
+    def test_linha_removida_pede(self):
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.muda("app.py", "confere(password)\n")
+        self.git("switch", "-qC", "feat/7-tela", cwd=self.projeto)
+        self.muda("app.py", "x = 3\n")
+        self.pede("app.py: segredo ou TLS")
+
+    def test_arquivo_apagado_pede(self):
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.muda("antigo.py", "os.system(c)\n")
+        self.git("switch", "-qC", "feat/7-tela", cwd=self.projeto)
+        self.git("rm", "-q", "antigo.py", cwd=self.projeto)
+        self.commita(self.projeto, "apaga")
+        self.pede("antigo.py: execução de comando")
+
+    def test_documento_e_teste_ficam_de_fora(self):
+        for caminho in ("guia.md", "docs/exemplo.py", "tests/apoio.py", "test_app.py", "app.test.js", "app_test.go"):
+            self.muda(caminho, "subprocess.run(password)\n")
+        self.nao_pede()
+
+    def test_linha_que_ja_estava_na_base_nao_conta(self):
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.muda("app.py", "subprocess.run(c)\nx = 1\n")
+        self.git("switch", "-qC", "feat/7-tela", cwd=self.projeto)
+        self.muda("app.py", "subprocess.run(c)\nx = 2\n")
+        self.nao_pede()
+
+    def test_o_que_nao_foi_commitado_conta(self):
+        self.escreve(self.projeto, "app.py", "eval(x)\n")
+        self.pede("app.py: execução de comando")
+
+    def test_arquivo_novo_sem_add_avisa(self):
+        self.escreve(self.projeto, "novo.py", "eval(x)\n")
+        r = self.checa()
+        self.assertIn("aviso: arquivo novo sem git add ficou de fora: novo.py", r.saida)
+
+    def test_roda_de_uma_subpasta(self):
+        self.muda("pacote/app.py", "eval(x)\n")
+        r = self.checa(pasta=self.projeto / "pacote")
+        self.assertIn("pacote/app.py: execução de comando", r.saida)
+
+    def test_base_informada_vale(self):
+        self.muda("app.py", "eval(x)\n")
+        r = self.checa("--base", "feat/7-tela")
+        self.assertIn("segurança: não pede", r.saida)
+
+    def test_base_que_nao_existe_bloqueia_em_vez_de_liberar(self):
+        r = self.checa("--base", "sumida")
+        self.assertEqual(r.codigo, 1, r.saida)
+        self.assertIn("BLOQUEIO: não consegui ler o diff desde sumida", r.saida)
+        self.assertNotIn("segurança:", r.saida)
+
+    def test_sem_branch_base_bloqueia(self):
+        self.git("branch", "-qD", "develop", cwd=self.projeto)
+        r = self.checa()
+        self.assertEqual(r.codigo, 1, r.saida)
+        self.assertIn("BLOQUEIO: não achei a branch base", r.saida)
+
+
 if __name__ == "__main__":
     unittest.main()

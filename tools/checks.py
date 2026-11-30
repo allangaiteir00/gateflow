@@ -2,6 +2,7 @@
 
   python checks.py task <issue>
   python checks.py pr --issue <n> [--base develop | --base-opcional] [--head BRANCH] [--body-file ARQ]
+  python checks.py seguranca [--base develop]   (diz se o diff pede /security-review; não bloqueia)
 Código de saída 1 quando há bloqueio.
 """
 
@@ -16,6 +17,23 @@ sys.stdout.reconfigure(encoding="utf-8")
 NUMERADOS = re.compile(r"^(.*/(?:migrations|decisions|adr))/(\d{3,4})[_-][^/]+$")
 # o arquivo e o limite são os da seção 8 de skills/implementation-workflow/SKILL.md
 LICOES, LIMITE_DAS_LICOES = "docs/licoes.md", 4000
+# o gatilho do /security-review (seção 6 de skills/implementation-workflow/SKILL.md; ADR 0007)
+FORA_DA_SEGURANCA = re.compile(r"(?i)\.md$|(^|/)(docs|tests?|__tests__)/|(^|/)test_[^/]*$|[._](test|spec)\.[^/.]+$")
+CAMINHOS_SENSIVEIS = {
+    "automação ou hook": r"(^|/)(\.github|hooks)/",
+    "permissões do Claude Code": r"(^|/)\.claude/settings[^/]*\.json$",
+    "ambiente ou contêiner": r"(?i)(^|/)(\.env[^/]*|dockerfile[^/]*|(docker-)?compose[^/]*\.ya?ml)$",
+    "dependências": r"(^|/)(package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|requirements[^/]*\.txt|pyproject\.toml"
+                    r"|poetry\.lock|uv\.lock|Pipfile(\.lock)?|go\.(mod|sum)|Cargo\.(toml|lock)|Gemfile(\.lock)?"
+                    r"|pom\.xml|build\.gradle(\.kts)?|composer\.(json|lock))$",
+    "nome de acesso ou segredo": r"(?i)auth|login|permiss|token|secret|crypt|passw|senha",
+}
+LINHAS_SENSIVEIS = {
+    "execução de comando": r"\bsubprocess\b|\bos\.system\b|\bchild_process\b|\bshell\s*=\s*True|\b(exec|eval)\s*\(",
+    "consulta ao banco": r"\.(execute|query|raw)\s*\(",
+    "HTML ou desserialização sem proteção": r"innerHTML|dangerouslySetInnerHTML|\bpickle\.|\byaml\.load\s*\(",
+    "segredo ou TLS": r"(?i)password|secret|api_?key|private_?key|\bjwt\b|\bverify\s*=\s*False|rejectUnauthorized",
+}
 bloqueios, avisos = [], []
 
 
@@ -78,10 +96,52 @@ def confere_corpo(a):
                          "(gere com tools/evidencia_pr.py depois de versionar e enviar a evidência)")
 
 
+def existe(ref):
+    return roda("git", "rev-parse", "--verify", "-q", ref)
+
+
+def base_de(a):
+    return a.base or next((b for b in ("develop", "main", "master") if existe(f"origin/{b}") or existe(b)), None)
+
+
+def seguranca(a):
+    """Imprime cada motivo do diff desde a base (com o que ainda não foi commitado) e devolve se há algum."""
+    base = base_de(a)
+    if not base:
+        bloqueios.append("não achei a branch base; informe --base")
+        return False
+    ref = f"origin/{base}" if existe(f"origin/{base}") else base
+    diff = ("git", "-c", "core.quotePath=false", "diff", "--no-renames", "--no-color", "--no-ext-diff",
+            "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--merge-base", ref)
+    nomes = roda(*diff, "--name-only", "-z", inteiro=True)
+    mudancas = roda(*diff, "--unified=0", inteiro=True)
+    if nomes is None or mudancas is None:
+        bloqueios.append(f"não consegui ler o diff desde {ref}")
+        return False
+    motivos = [(f, regra) for f in nomes.split("\0") if f and not FORA_DA_SEGURANCA.search(f)
+               for regra, padrao in CAMINHOS_SENSIVEIS.items() if re.search(padrao, f)]
+    arquivo, no_cabecalho = None, True
+    for linha in mudancas.split("\n"):
+        if linha.startswith("diff --git "):
+            arquivo, no_cabecalho = None, True
+        elif linha.startswith("@@"):
+            no_cabecalho = False
+        elif no_cabecalho:
+            if linha.startswith(("--- a/", "+++ b/")):
+                arquivo = linha[6:].rstrip("\t")
+        elif linha[:1] in ("+", "-") and arquivo and not FORA_DA_SEGURANCA.search(arquivo):
+            motivos += [(arquivo, regra) for regra, padrao in LINHAS_SENSIVEIS.items() if re.search(padrao, linha[1:])]
+    for f, regra in dict.fromkeys(motivos):
+        print(f"{f}: {regra}")
+    soltos = roda("git", "ls-files", "--others", "--exclude-standard", "--full-name", "--", ":/")
+    if soltos:
+        avisos.append(f"arquivo novo sem git add ficou de fora: {', '.join(soltos.splitlines()[:4])}")
+    return bool(motivos)
+
+
 def pr(a):
     raiz = Path(roda("git", "rev-parse", "--show-toplevel") or ".")
-    base = a.base or next((b for b in ("develop", "main", "master")
-                           if roda("git", "rev-parse", "--verify", "-q", f"origin/{b}") or roda("git", "rev-parse", "--verify", "-q", b)), None)
+    base = base_de(a)
     if not base and not a.base_opcional:
         bloqueios.append("não achei a branch base; informe --base")
         return
@@ -131,12 +191,22 @@ p.add_argument("--base")
 p.add_argument("--base-opcional", action="store_true")  # o push não tem como informar a base (portao.py)
 p.add_argument("--head")
 p.add_argument("--body-file")
+sub.add_parser("seguranca").add_argument("--base")
 args = ap.parse_args()
-tarefa(args.issue) if args.cmd == "task" else pr(args)
+pede = False
+if args.cmd == "seguranca":
+    pede = seguranca(args)
+elif args.cmd == "task":
+    tarefa(args.issue)
+else:
+    pr(args)
 for x in dict.fromkeys(bloqueios):
     print(f"BLOQUEIO: {x}")
 for x in dict.fromkeys(avisos):
     print(f"aviso: {x}")
 if not bloqueios:
-    print("sem bloqueios")
+    if args.cmd == "seguranca":
+        print("segurança: pede /security-review" if pede else "segurança: não pede")
+    else:
+        print("sem bloqueios")
 sys.exit(1 if bloqueios else 0)
