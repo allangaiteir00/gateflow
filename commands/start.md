@@ -59,6 +59,6 @@ Siga `gateflow:implement-issue`, com esse arquivo como roteiro: onde ele citar a
 
 **Bug** (a tarefa corrige comportamento que já deveria funcionar): antes de auditar e planejar, leia `${CLAUDE_PLUGIN_ROOT}/references/bug-fix.md` e siga-a dentro desse roteiro. Nas demais tarefas, não a leia.
 
-**Pare e pergunte "implemento?"** depois do plano. **Pare na evidência**; só abra a PR com "pode abrir". Antes de abrir, rode `checks.py pr`.
+**Pare e pergunte "implemento?"** depois do plano. **Pare na evidência**; só abra a PR com "pode abrir". Antes de abrir, rode `checks.py pr`. Pendência que surgir depois, mesmo em ✅ Merged, vai para onde o `rules.md` manda ("Fechamento").
 
 Para revisão e evidência use os componentes deste plugin, salvo o dev ter escolhido outro no passo 1.

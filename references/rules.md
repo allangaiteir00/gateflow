@@ -52,7 +52,18 @@ Se um agente obrigatório não rodar, diga qual e por quê na evidência.
    visível no corpo da PR: seção `## Evidência` de `tools/evidencia_pr.py` (link absoluto e prints
    embutidos no commit da evidência).
 2. Comentário na PR com o que foi testado e o que não foi.
-3. Entregue os links da PR e do comentário.
-4. Ofereça `/gateflow:evaluate`.
+3. **Pendências**, antes de dizer que o merge é do dev: o que sobra para depois dele vai na seção
+   `## Pendências` do corpo da PR, uma caixa por item; sem item, `Nenhuma`.
+   - `- [ ] <tipo> · <agente|dev> · <o que fazer> · depois de #N`. Tipo: conferência, espera,
+     tarefa sugerida, decisão ou ação do dev.
+   - `depois de #N` só quando o item espera uma issue ou PR; outra condição vai escrita no item.
+   - Item que surgir depois, mesmo com a PR mergeada, entra no mesmo corpo
+     (`gh pr edit <n> --body-file`), mantendo o resto.
+   - Marque a caixa só com o item feito, com o resultado na linha (o dev pode marcar à mão). Caixa
+     fora da seção não conta.
+   - Modo Local: a mesma seção em `temp/pendencias/T<nnn>.md` da pasta principal (a primeira do
+     `git worktree list`), nunca no worktree; se o git não ignorar `temp/` ali, ponha no `info/exclude`.
+4. Entregue os links da PR e do comentário.
+5. Ofereça `/gateflow:evaluate`.
 
 Não há aviso de contexto nem de troca de sessão neste fluxo.

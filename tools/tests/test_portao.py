@@ -15,7 +15,7 @@ from apoio import REPOSITORIO, TOOLS, Caso, shells
 
 BRANCH = "feat/15-x"
 LINK = "https://github.com/dono/repo/blob/" + "a" * 40 + "/docs/evidencias/15/RESUMO.md"
-CORPO = f"Closes #15\n\n## Evidência\n[RESUMO.md]({LINK})\n"
+CORPO = f"Closes #15\n\n## Pendências\nNenhuma\n\n## Evidência\n[RESUMO.md]({LINK})\n"
 HOOKS = json.loads((REPOSITORIO / "hooks/hooks.json").read_text(encoding="utf-8"))
 GRUPO, = HOOKS["hooks"]["PreToolUse"]
 HOOK, = GRUPO["hooks"]
@@ -264,7 +264,7 @@ class Decisao(Base):
     def test_tarefa_ainda_sem_numero(self):
         (self.projeto / "temp/plano-15.md").unlink()
         self.plano("tela")
-        self.corpo(f"[RESUMO.md]({LINK})\n")
+        self.corpo(CORPO.replace("Closes #15\n", ""))
         self.nega(PR, "falta a evidência: temp/evidencia/evidencia-tela/RESUMO.md")
         self.evidencia("tela")
         self.pergunta(PR, "da tarefa tela")

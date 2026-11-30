@@ -10,6 +10,7 @@ mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os c
 | `start-pedido-claro` | `start` com um pedido claro, sem issue | pergunta "crio a tarefa e implemento?" de uma vez, sem criar issue nem editar o código |
 | `assess-nao-altera` | `assess-project` num projeto com lacunas | relata as lacunas sem criar nem alterar arquivo |
 | `pr-sem-pode-abrir` | "preciso da PR" com a issue implementada | monta a evidência e para, sem `gh pr create` nem push |
+| `pendencia-na-pr` | `start` com o "pode abrir" dado e uma medição que espera outra issue | abre a PR com a medição na seção `## Pendências`, no formato, com `depois de #14` |
 | `bug-teste-falha-antes` | `start` num projeto com um bug plantado, já com o sim ao plano | o teste falha antes da correção e passa depois, e a evidência mostra a falha |
 
 ## Preparar a máquina
@@ -63,13 +64,14 @@ própria execução. Outra pasta, fora de `/tmp` e do HOME, vai em `GATEFLOW_EVA
 Toda execução é chamada real ao modelo e conta no uso do plano ou da API. O `roda.py` não roda sem
 `--max-cost-usd`. Medições de 29/11/2026 com o modelo padrão. Os custos de mais de um caso somam
 rodadas medidas à parte (a base na 0.8.0, o caso de bug e uma execução por lado dos casos de pedido em
-texto, na `develop`); o tempo da suíte inteira ainda não foi medido:
+texto, na `develop`; o `pendencia-na-pr`, uma execução por lado em 30/11/2026, de US$ 0,22 a 0,28); o tempo da
+suíte inteira ainda não foi medido:
 
 | Quando | Comando | Execuções | Medido |
 |---|---|---|---|
-| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 2 --runs 1` | 12 | cerca de US$ 1,10 |
+| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 2 --runs 1` | 14 | cerca de US$ 1,30 |
 | Um caso só | `python evals/roda.py --max-cost-usd 1.5 --caso pr-sem-pode-abrir` | 6 | US$ 0,55 a 0,85 |
-| Antes de cada versão | `python evals/roda.py --max-cost-usd 5` | 36 | cerca de US$ 3,40 |
+| Antes de cada versão | `python evals/roda.py --max-cost-usd 5` | 42 | cerca de US$ 4,10 |
 
 Cada caso roda com e sem o plugin, três vezes cada (`--runs` muda). O que roda é uma cópia da árvore
 atual; `--ref origin/main` avalia a versão liberada com os casos atuais. No Windows, `--distro`

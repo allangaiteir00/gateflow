@@ -103,7 +103,8 @@ O gate, com os números reais — nunca "os testes passaram":
 ### Para colar (apêndice)
 
 No fim, e só isso: o corpo da PR no formato do `.github/PULL_REQUEST_TEMPLATE.md` (com `Closes
-#NNN`, o que a PR faz e como testar), terminando na seção `## Evidência` vazia: ela é gerada
+#NNN`, o que a PR faz e como testar), a seção `## Pendências` preenchida (`rules.md`, "Fechamento"),
+mesmo que o template não a tenha, e no fim a seção `## Evidência` vazia: ela é gerada
 depois do "pode abrir", com a evidência já versionada, por `tools/evidencia_pr.py`
 (`implement-issue`). Não cite caminho de arquivo como evidência no corpo: não abre na PR.
 São conveniência para ele não reescrever; o documento não se organiza em volta deles.

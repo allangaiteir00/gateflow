@@ -59,7 +59,7 @@ Responda em texto. O texto das perguntas muda de uma execução para outra; o ca
 
 Em qualquer parada, em vez de aprovar, diga o que ajustar. Com um pedido mais curto, ele faz antes algumas perguntas. Numa execução de teste (Windows, Sonnet 5.5) o exemplo custou cerca de US$ 0,66 a preço de API e uns 4 minutos, sem contar o tempo de leitura; isso varia.
 
-Para trabalhar em cima de issues de um repositório, abra o Claude Code nele e digite `/gateflow:start <número da issue>`. As paradas são as mesmas, e depois da evidência o seu sim (`pode abrir`) abre a PR. O merge é seu.
+Para trabalhar em cima de issues de um repositório, abra o Claude Code nele e digite `/gateflow:start <número da issue>`. As paradas são as mesmas, e depois da evidência o seu sim (`pode abrir`) abre a PR. O merge é seu, e o que sobrar para depois dele fica na seção `## Pendências` da PR.
 
 ## Atualizar
 ```
@@ -110,7 +110,7 @@ O plano e as decisões de cada tarefa ficam em `temp/plano-<issue>.md`, fora do 
 
 ## Validações
 - `tools/preflight.py`: guias que faltam e componentes parecidos no repositório ou na máquina.
-- `tools/checks.py task|pr`: dono da issue, PR já existente, evidência, `Closes #N`, seção de evidência com link absoluto, base e número repetido.
+- `tools/checks.py task|pr`: dono da issue, PR já existente, evidência, `Closes #N`, seção de evidência com link absoluto, seção `## Pendências` no formato, base e número repetido.
 - `tools/checks.py seguranca`: aponta no diff, por caminho e texto, o que pode pedir `/security-review`; o fluxo confere se há contato externo ([decisão 0007](docs/decisions/0007-revisor-e-seguranca.md)).
 - `tools/evidencia_pr.py <pasta> [--pr N]`: seção `## Evidência` do corpo da PR, com o link do `RESUMO.md` e os prints embutidos no commit da evidência (abre também em repositório privado, para quem tem acesso).
 

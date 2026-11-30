@@ -64,6 +64,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | Linhas `intervalo: ` e `aviso: ` e a linha final `segurança: pede /security-review` ou `segurança: não pede` do `checks.py seguranca` ([ADR 0007](decisions/0007-revisor-e-seguranca.md)) | `checks.py` | `implementation-workflow` §6, só com revisão no CI sem a de segurança: com "pede" e contato externo no que ele apontou (ou dúvida), ou contato externo que as listas não viram, a skill `security-review` nesse intervalo, antes da evidência |
 | `temp/evidencia/evidencia-<n>/RESUMO.md` | `evidence` | `checks.py pr` bloqueia sem o arquivo |
 | Corpo da PR com `Closes #<n>` e link do `RESUMO.md` num commit | `evidencia_pr.py` gera a seção `## Evidência`; o link exige pasta commitada e enviada | `checks.py pr --body-file` confere os dois |
+| Seção `## Pendências` do corpo da PR: caixas `<tipo> · <agente\|dev> · <o que fazer>`, ou `Nenhuma` (no modo Local, em `temp/pendencias/T<nnn>.md` da pasta principal) | o fluxo, pelo `rules.md` ("Fechamento"), do apêndice da `evidence` até depois do merge | `checks.py pr --body-file` bloqueia a seção ausente, vazia ou com caixa fora do formato; o arquivo do modo Local não é conferido |
 | Número de migration ou ADR (`migrations/`, `decisions/`, `adr/`) | a tarefa | `checks.py pr` bloqueia número já usado por PR aberta |
 | `docs/licoes.md` do projeto em uso, uma linha por lição, até 4 000 caracteres ([ADR 0005](decisions/0005-licoes-no-projeto.md)) | `implement-issue`, com o que o dev viu na evidência; na revisão da PR, só com o sim | o plano (`implementation-workflow` §1) e a conferência de convenções da revisão local (§6) leem; `checks.py pr` bloqueia a PR que o passa do limite |
 | Base do projeto: `develop` quando existir | `rules.md` | `checks.py pr` escolhe `develop`, `main` ou `master`, nessa ordem |
@@ -76,6 +77,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | Onde | O quê |
 |---|---|
 | `temp/` do projeto em uso | plano da tarefa (nunca commitado, e some com o worktree) e evidência antes do "pode abrir" |
+| `temp/pendencias/` da pasta principal do projeto em uso | no modo Local, o que sobra depois da entrega (fora do git, e não some com o worktree) |
 | `docs/evidencias/<n>/` do projeto em uso | evidência versionada, se o projeto não definir outra pasta |
 | `.claude/settings.local.json` do projeto em uso | usuário de teste e variáveis do `ux-check` |
 | `~/.gateflow/choices.json` | componente escolhido quando há parecidos (`preflight.py --escolha`) |

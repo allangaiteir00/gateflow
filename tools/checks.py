@@ -17,6 +17,13 @@ sys.stdout.reconfigure(encoding="utf-8")
 NUMERADOS = re.compile(r"^(.*/(?:migrations|decisions|adr))/(\d{3,4})[_-][^/]+$")
 # o arquivo e o limite são os da seção 8 de skills/implementation-workflow/SKILL.md
 LICOES, LIMITE_DAS_LICOES = "docs/licoes.md", 4000
+# o formato é o do item Pendências de references/rules.md ("Fechamento")
+FORMATO_DA_PENDENCIA = "- [ ] <tipo> · <agente|dev> · <o que fazer>"
+TIPOS_DE_PENDENCIA = "conferência|espera|tarefa sugerida|decisão|ação do dev"
+PENDENCIA = re.compile(rf"- \[[ xX]\] (?i:(?:{TIPOS_DE_PENDENCIA}) · (?:agente|dev)) · \S")
+NENHUMA = re.compile(r"(?i)[ \t]*(?:[-*+] )?\**nenhuma\.?\**\.?[ \t]*$")
+# comentário e bloco de código, só os que abrem a linha: `<!--` citado no meio da frase não abre nada
+FORA_DO_TEXTO = re.compile(r"(?ms)^[ \t]*(?:<!--.*?-->|(?P<cerca>`{3,}|~{3,})[^`\n]*$.*?^[ \t]*(?P=cerca))")
 # o gatilho do /security-review (seção 6 de skills/implementation-workflow/SKILL.md; ADR 0007)
 # texto nunca conta; teste não conta nas regras de código, mas workflow ou compose de teste segue valendo
 TEXTO = re.compile(r"(?i)\.md$|^docs/")
@@ -116,6 +123,28 @@ def confere_corpo(a):
     if not re.search(r"https://github\.com/[^/\s]+/[^/\s]+/blob/[0-9a-f]{40}/\S+/RESUMO\.md", corpo):
         bloqueios.append("o corpo da PR não tem a seção Evidência com link absoluto para o RESUMO.md "
                          "(gere com tools/evidencia_pr.py depois de versionar e enviar a evidência)")
+    confere_pendencias(corpo)
+
+
+def confere_pendencias(corpo):
+    # o que está em comentário ou bloco de código fala do formato: não é a seção nem pendência
+    limpo = FORA_DO_TEXTO.sub("", corpo)
+    secoes = re.findall(r"(?ms)^## Pendências[ \t]*$(.*?)(?=^##? |^🤖|\Z)", limpo)
+    if not secoes:
+        bloqueios.append("o corpo da PR não tem a seção '## Pendências' (o que sobra para depois do merge; "
+                         "sem item, 'Nenhuma')")
+        return
+    linhas = [linha for secao in secoes for linha in secao.splitlines()]
+    sem_item = any(NENHUMA.match(linha) for linha in linhas)
+    # item de lista sem caixa também conta: seria uma pendência que ninguém lê depois
+    itens = [linha for linha in linhas if re.match(r"([-*+]|\d+\.)\s|\s*([-*+]|\d+\.)\s*\[[ xX]?\]", linha)
+             and not NENHUMA.match(linha)]
+    if not itens and not sem_item:
+        bloqueios.append("a seção Pendências do corpo da PR não tem item nem a linha 'Nenhuma': "
+                         "uma caixa por item, ou só 'Nenhuma'")
+    bloqueios.extend(f"pendência fora do formato '{FORMATO_DA_PENDENCIA}' (tipo: "
+                     f"{TIPOS_DE_PENDENCIA.replace('|', ', ')}): {linha.strip()}"
+                     for linha in itens if not PENDENCIA.match(linha))
 
 
 def existe(ref):
