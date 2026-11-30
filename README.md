@@ -111,6 +111,7 @@ O plano e as decisões de cada tarefa ficam em `temp/plano-<issue>.md`, fora do 
 ## Validações
 - `tools/preflight.py`: guias que faltam e componentes parecidos no repositório ou na máquina.
 - `tools/checks.py task|pr`: dono da issue, PR já existente, evidência, `Closes #N`, seção de evidência com link absoluto, base e número repetido.
+- `tools/checks.py seguranca`: diz se o diff pede `/security-review`, por caminho e texto ([decisão 0007](docs/decisions/0007-revisor-e-seguranca.md)).
 - `tools/evidencia_pr.py <pasta> [--pr N]`: seção `## Evidência` do corpo da PR, com o link do `RESUMO.md` e os prints embutidos no commit da evidência (abre também em repositório privado, para quem tem acesso).
 
 São passos que o fluxo manda rodar; só o portão abaixo barra um comando.

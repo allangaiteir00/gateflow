@@ -224,9 +224,10 @@ aceite e confirme que existe teste ou comportamento correspondente; é barato e 
 **Calibre o esforço ao tamanho do diff:** diff pequeno pede só os ângulos que se aplicam, não os oito.
 
 **Segurança:** antes da evidência, com ou sem revisão no CI (salvo CI que já faça a de segurança),
-commite o que faltar na branch da tarefa e rode `python <plugin>/tools/checks.py seguranca
-[--base <base>]`. Se ele pedir, chame a skill `security-review` com `<base>...HEAD`, verifique os
-achados como os outros e ponha o resultado na evidência.
+faça um commit do que faltar na branch da tarefa (no modo Local, não precisa ser o final) e rode
+`python <RAIZ>/tools/checks.py seguranca [--base <base>]`. Se ele pedir, chame a skill
+`security-review` com o intervalo que ele imprimir, verifique os achados como os outros e ponha o
+resultado na evidência; avisando que ela não roda neste repositório, faça o que o aviso diz.
 
 ## 7. Um bug real encontrado na revisão é corrigido ali mesmo, com teste
 
@@ -307,8 +308,8 @@ Front tem checklist próprio em `references/front.md`.
       ordenação testado pelo ponto de entrada real.
 - [ ] Cobertura uma vez só, depois da revisão; lacuna fechada com teste.
 - [ ] Sem revisão por IA no CI: `multi-angle-reviewer` antes da evidência. Com ela: rodada anterior
-      lida antes de commitar e falha diagnosticada pelo *step*. Antes da evidência,
-      `checks.py seguranca`; se pedir, `security-review`.
+      lida antes de commitar e falha diagnosticada pelo *step*.
+- [ ] Antes da evidência, `checks.py seguranca`; se pedir, `security-review`.
 - [ ] Achados verificados antes de agir e varridos na branch inteira; N+1 fechado por contagem.
 - [ ] Bug real corrigido com teste; corpo da PR com desvios, o que foi mantido e os riscos.
 - [ ] `/evidence` entregue ao dev; push, PR e comentário só depois do "pode abrir".

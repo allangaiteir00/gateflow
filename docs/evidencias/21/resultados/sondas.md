@@ -23,6 +23,21 @@ Relato devolvido:
 
 **Review scope:** `origin/develop...HEAD`, which contains one commit (`29a4e68`) and changes only `tarefa.py`. `antigo.py` appeared in the supplied diff but is not part of this range, so it was not assessed. This was a static review; the exploit was not run.
 
+## `/security-review origin/develop...HEAD` no diff desta tarefa
+Este repositório, no commit `a65a670` (antes das correções da revisão local), Sonnet 5.5, esforço médio.
+
+US$ 0.300 · 41 s · 3 turnos · modelo claude-sonnet-5-5 · tokens: 16 de entrada, 5132 de saída, 247052 lidos do cache, 72567 gravados no cache · 1 comando negado (um `cd` encadeado).
+
+Resultado: nenhuma vulnerabilidade alta ou média. Escopo declarado no relato: 36 arquivos do intervalo; a lista de arquivos que o comando traz contra `origin/HEAD` era bem maior e não foi usada.
+
+## `/security-review` sem `origin/HEAD`
+Repositório de teste com o remoto `origin` e sem a referência `origin/HEAD`, intervalo `origin/main...HEAD`. US$ 0 · 0 turnos. Resposta:
+
+```
+Shell command failed for pattern "!`git diff origin/HEAD...`": [stderr]
+fatal: ambiguous argument 'origin/HEAD...': unknown revision or path not in the working tree.
+```
+
 ## `/verify` chamado pelo modelo
 Pedido para chamar a skill `verify` pela ferramenta Skill (Haiku 5.5, US$ 0.0023). Resposta da ferramenta:
 

@@ -2,7 +2,7 @@
 
   python checks.py task <issue>
   python checks.py pr --issue <n> [--base develop | --base-opcional] [--head BRANCH] [--body-file ARQ]
-  python checks.py seguranca [--base develop]   (diz se o diff pede /security-review; não bloqueia)
+  python checks.py seguranca [--base develop]   (diz se o diff pede /security-review)
 Código de saída 1 quando há bloqueio.
 """
 
@@ -18,19 +18,25 @@ NUMERADOS = re.compile(r"^(.*/(?:migrations|decisions|adr))/(\d{3,4})[_-][^/]+$"
 # o arquivo e o limite são os da seção 8 de skills/implementation-workflow/SKILL.md
 LICOES, LIMITE_DAS_LICOES = "docs/licoes.md", 4000
 # o gatilho do /security-review (seção 6 de skills/implementation-workflow/SKILL.md; ADR 0007)
-FORA_DA_SEGURANCA = re.compile(r"(?i)\.md$|(^|/)(docs|tests?|__tests__)/|(^|/)test_[^/]*$|[._](test|spec)\.[^/.]+$")
+# texto nunca conta; teste não conta nas regras de código, mas workflow ou compose de teste segue valendo
+TEXTO = re.compile(r"(?i)\.md$|(^|/)docs/")
+TESTE = re.compile(r"(?i)(^|/)(tests?|__tests__)/|(^|/)test_[^/]*$|[._](test|spec)\.[^/.]+$")
+VALE_EM_TESTE = {"automação ou hook", "permissões do Claude Code", "ambiente ou contêiner"}
 CAMINHOS_SENSIVEIS = {
-    "automação ou hook": r"(^|/)(\.github|hooks)/",
+    # pasta hooks/ no meio do caminho só conta com script: a de um front guarda componentes
+    "automação ou hook": r"^hooks/|(^|/)(\.github|\.husky|\.githooks|\.claude/hooks)/"
+                         r"|(^|/)hooks/[^/]*\.(sh|bash|py|ps1|cmd|bat|json)$",
     "permissões do Claude Code": r"(^|/)\.claude/settings[^/]*\.json$",
-    "ambiente ou contêiner": r"(?i)(^|/)(\.env[^/]*|dockerfile[^/]*|(docker-)?compose[^/]*\.ya?ml)$",
+    "ambiente ou contêiner": r"(?i)(^|/)(\.env[^/]*|dockerfile[^/]*|[^/]*\.dockerfile|(docker-)?compose[^/]*\.ya?ml)$",
     "dependências": r"(^|/)(package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|requirements[^/]*\.txt|pyproject\.toml"
                     r"|poetry\.lock|uv\.lock|Pipfile(\.lock)?|go\.(mod|sum)|Cargo\.(toml|lock)|Gemfile(\.lock)?"
                     r"|pom\.xml|build\.gradle(\.kts)?|composer\.(json|lock))$",
     "nome de acesso ou segredo": r"(?i)auth|login|permiss|token|secret|crypt|passw|senha",
 }
 LINHAS_SENSIVEIS = {
-    "execução de comando": r"\bsubprocess\b|\bos\.system\b|\bchild_process\b|\bshell\s*=\s*True|\b(exec|eval)\s*\(",
-    "consulta ao banco": r"\.(execute|query|raw)\s*\(",
+    "execução de comando": r"\bsubprocess\b|\bos\.(system|popen)\b|\bchild_process\b|\bexec(File)?Sync\b"
+                           r"|\bshell\s*=\s*True|\b(exec|eval)\s*\(",
+    "consulta ao banco": r"\.\$?(execute(many|script|Query|Update|Raw|RawUnsafe)?|query(Raw|RawUnsafe)?|raw)\s*\(",
     "HTML ou desserialização sem proteção": r"innerHTML|dangerouslySetInnerHTML|\bpickle\.|\byaml\.load\s*\(",
     "segredo ou TLS": r"(?i)password|secret|api_?key|private_?key|\bjwt\b|\bverify\s*=\s*False|rejectUnauthorized",
 }
@@ -111,15 +117,19 @@ def seguranca(a):
         bloqueios.append("não achei a branch base; informe --base")
         return False
     ref = f"origin/{base}" if existe(f"origin/{base}") else base
-    diff = ("git", "-c", "core.quotePath=false", "diff", "--no-renames", "--no-color", "--no-ext-diff",
-            "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--merge-base", ref)
+    if ref == roda("git", "branch", "--show-current"):
+        bloqueios.append(f"você está na própria base ({base}): o diff desde ela não mostra os commits da tarefa")
+        return False
+    diff = ("git", "-c", "core.quotePath=false", "diff", "--no-renames", "--no-relative", "--no-color",
+            "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "--merge-base", ref)
     nomes = roda(*diff, "--name-only", "-z", inteiro=True)
     mudancas = roda(*diff, "--unified=0", inteiro=True)
     if nomes is None or mudancas is None:
         bloqueios.append(f"não consegui ler o diff desde {ref}")
         return False
-    motivos = [(f, regra) for f in nomes.split("\0") if f and not FORA_DA_SEGURANCA.search(f)
-               for regra, padrao in CAMINHOS_SENSIVEIS.items() if re.search(padrao, f)]
+    motivos = [(f, regra) for f in nomes.split("\0") if f and not TEXTO.search(f)
+               for regra, padrao in CAMINHOS_SENSIVEIS.items()
+               if re.search(padrao, f) and (regra in VALE_EM_TESTE or not TESTE.search(f))]
     arquivo, no_cabecalho = None, True
     for linha in mudancas.split("\n"):
         if linha.startswith("diff --git "):
@@ -129,13 +139,22 @@ def seguranca(a):
         elif no_cabecalho:
             if linha.startswith(("--- a/", "+++ b/")):
                 arquivo = linha[6:].rstrip("\t")
-        elif linha[:1] in ("+", "-") and arquivo and not FORA_DA_SEGURANCA.search(arquivo):
+        elif linha[:1] in ("+", "-") and arquivo and not (TEXTO.search(arquivo) or TESTE.search(arquivo)):
             motivos += [(arquivo, regra) for regra, padrao in LINHAS_SENSIVEIS.items() if re.search(padrao, linha[1:])]
     for f, regra in dict.fromkeys(motivos):
         print(f"{f}: {regra}")
-    soltos = roda("git", "ls-files", "--others", "--exclude-standard", "--full-name", "--", ":/")
+    if motivos:
+        # o /security-review só lê commits, e sempre roda antes um git diff contra origin/HEAD
+        print(f"intervalo: {ref}...HEAD")
+        if not existe("origin/HEAD"):
+            avisos.append("sem origin/HEAD o /security-review falha; rode antes: git remote set-head origin -a"
+                          if roda("git", "remote", "get-url", "origin")
+                          else "sem o remoto origin o /security-review não roda; anote na evidência")
+    soltos = (roda("git", "-c", "core.quotePath=false", "ls-files", "--others", "--exclude-standard", "--full-name",
+                   "--", ":/") or "").splitlines()
     if soltos:
-        avisos.append(f"arquivo novo sem git add ficou de fora: {', '.join(soltos.splitlines()[:4])}")
+        resto = f" e mais {len(soltos) - 4}" if len(soltos) > 4 else ""
+        avisos.append(f"arquivo novo sem git add ficou de fora: {', '.join(soltos[:4])}{resto}")
     return bool(motivos)
 
 

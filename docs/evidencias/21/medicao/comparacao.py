@@ -48,7 +48,11 @@ def gasto():
 def limpa(texto, raiz):
     """Tira do texto o caminho da máquina: o repositório vira <repo> e o nome da pasta pessoal some."""
     texto = re.sub(r"(?:[A-Za-z]:|/[a-z])?[\\/]+Users[\\/]+[^\s`'\"()]*?" + re.escape(raiz.name), "<repo>", texto)
-    for nome in {Path.home().name, Path(tempfile.gettempdir()).parts[2]}:
+    nomes = {Path.home().name}
+    partes = Path(tempfile.gettempdir()).parts
+    if len(partes) > 2 and partes[1].lower() == "users":  # no Windows, o nome curto da pasta pessoal
+        nomes.add(partes[2])
+    for nome in nomes:
         texto = re.sub(re.escape(nome), "<usuario>", texto, flags=re.I)
     return texto
 

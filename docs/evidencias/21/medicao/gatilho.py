@@ -29,7 +29,7 @@ ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDe
 ap.add_argument("--ate", default="origin/develop")
 a = ap.parse_args()
 fim = git(RAIZ, "rev-parse", a.ate).strip()
-merges = [x.split("|") for x in git(RAIZ, "log", "--merges", "--format=%H|%P|%s", fim).splitlines()]
+merges = [x.split("|", 2) for x in git(RAIZ, "log", "--merges", "--format=%H|%P|%s", fim).splitlines()]
 prs = []
 with tempfile.TemporaryDirectory(prefix="gf21-gatilho-", ignore_cleanup_errors=True) as pasta:
     copia = Path(pasta) / "copia"
@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(prefix="gf21-gatilho-", ignore_cleanup_errors=T
         r = subprocess.run([sys.executable, str(RAIZ / "tools" / "checks.py"), "seguranca", "--base", base], cwd=copia,
                            capture_output=True, text=True, encoding="utf-8", check=True)
         linhas = r.stdout.splitlines()
-        motivos = [x for x in linhas[:-1] if not x.startswith("aviso: ")]
+        motivos = [x for x in linhas[:-1] if not x.startswith(("aviso: ", "intervalo: "))]
         prs.append({"pr": int(m[1]), "pede": linhas[-1] == "segurança: pede /security-review", "motivos": motivos})
 prs.sort(key=lambda x: x["pr"])
 pedem = [x for x in prs if x["pede"]]

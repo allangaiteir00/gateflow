@@ -1,6 +1,6 @@
 {
- "ate": "3fad1a7249db279668739e5d2bbfff3ba61566e1",
- "prs": 31,
+ "ate": "74eca0230ab7b76ba23eb3c124e0538235746f2e",
+ "prs": 32,
  "pedem": 13,
  "prs_por_regra": {
   "automação ou hook": 8,
@@ -193,6 +193,11 @@
   },
   {
    "pr": 71,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 72,
    "pede": false,
    "motivos": []
   }

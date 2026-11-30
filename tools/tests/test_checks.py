@@ -410,7 +410,10 @@ class Seguranca(Caso):
     def pede(self, *motivos):
         r = self.checa()
         self.assertEqual(r.codigo, 0, r.saida)
-        self.assertEqual(r.saida.splitlines(), [*motivos, "segurança: pede /security-review"])
+        self.assertEqual(r.saida.splitlines(), [
+            *motivos, "intervalo: develop...HEAD",
+            "aviso: sem o remoto origin o /security-review não roda; anote na evidência",
+            "segurança: pede /security-review"])
 
     def nao_pede(self):
         r = self.checa()
@@ -429,8 +432,11 @@ class Seguranca(Caso):
             ".github/workflows/ci.yml": "automação ou hook",
             "hooks/hooks.json": "automação ou hook",
             ".claude/settings.json": "permissões do Claude Code",
+            ".husky/pre-commit": "automação ou hook",
+            "plugins/x/hooks/portao.py": "automação ou hook",
             "app/.env.example": "ambiente ou contêiner",
             "Dockerfile": "ambiente ou contêiner",
+            "api.Dockerfile": "ambiente ou contêiner",
             "docker-compose.yml": "ambiente ou contêiner",
             "web/package-lock.json": "dependências",
             "requirements-dev.txt": "dependências",
@@ -449,6 +455,12 @@ class Seguranca(Caso):
             "subprocess.run(comando)": "execução de comando",
             "eval(texto)": "execução de comando",
             "con.execute(consulta)": "consulta ao banco",
+            "con.executescript(consulta)": "consulta ao banco",
+            "cur.executemany(consulta, v)": "consulta ao banco",
+            "st.executeQuery(consulta)": "consulta ao banco",
+            "db.$queryRawUnsafe(consulta)": "consulta ao banco",
+            "execSync(comando)": "execução de comando",
+            "os.popen(comando)": "execução de comando",
             "tela.innerHTML = nome": "HTML ou desserialização sem proteção",
             "dados = pickle.loads(corpo)": "HTML ou desserialização sem proteção",
             "API_KEY = le()": "segredo ou TLS",
@@ -458,6 +470,53 @@ class Seguranca(Caso):
             with self.subTest(linha):
                 self.muda("app.py", linha + "\n")
                 self.pede(f"app.py: {regra}")
+
+    def test_nome_de_teste_nao_tira_automacao_nem_ambiente_do_gatilho(self):
+        casos = {
+            ".github/workflows/test_e2e.yml": "automação ou hook",
+            ".github/workflows/integration.test.yml": "automação ou hook",
+            "docker-compose.test.yml": "ambiente ou contêiner",
+            ".claude/settings.test.json": "permissões do Claude Code",
+        }
+        for caminho, regra in casos.items():
+            with self.subTest(caminho):
+                self.git("switch", "-q", "develop", cwd=self.projeto)
+                self.git("switch", "-qC", "feat/7-caso", cwd=self.projeto)
+                self.muda(caminho, "y = 1\n")
+                self.pede(f"{caminho}: {regra}")
+
+    def test_hook_de_front_e_seletor_de_tela_nao_pedem(self):
+        self.muda("web/src/hooks/useCart.ts", "const a = document.querySelector(b)\n")
+        self.nao_pede()
+
+    def test_diff_relativo_na_configuracao_nao_esconde_a_raiz(self):
+        self.muda("app.py", "eval(x)\n")
+        self.muda("pacote/outro.py", "y = 1\n")
+        self.git("config", "diff.relative", "true", cwd=self.projeto)
+        r = self.checa(pasta=self.projeto / "pacote")
+        self.assertIn("app.py: execução de comando", r.saida)
+
+    def test_intervalo_usa_a_referencia_do_remoto_sem_aviso(self):
+        remoto = self.tmp / "origem.git"
+        self.git("init", "-q", "--bare", str(remoto), cwd=self.tmp)
+        self.git("remote", "add", "origin", str(remoto), cwd=self.projeto)
+        self.git("push", "-q", "origin", "develop", cwd=self.projeto)
+        self.muda("app.py", "eval(x)\n")
+        sem_head = self.checa().saida
+        self.assertIn("intervalo: origin/develop...HEAD", sem_head)
+        self.assertIn("aviso: sem origin/HEAD o /security-review falha; rode antes: git remote set-head origin -a",
+                      sem_head)
+        self.git("remote", "set-head", "origin", "develop", cwd=self.projeto)
+        self.assertEqual(self.checa().saida.splitlines(), [
+            "app.py: execução de comando", "intervalo: origin/develop...HEAD", "segurança: pede /security-review"])
+
+    def test_na_propria_base_bloqueia_em_vez_de_liberar(self):
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.muda("app.py", "eval(x)\n")
+        r = self.checa()
+        self.assertEqual(r.codigo, 1, r.saida)
+        self.assertIn("BLOQUEIO: você está na própria base (develop)", r.saida)
+        self.assertNotIn("segurança:", r.saida)
 
     def test_linha_removida_pede(self):
         self.git("switch", "-q", "develop", cwd=self.projeto)
@@ -495,6 +554,14 @@ class Seguranca(Caso):
         r = self.checa()
         self.assertIn("aviso: arquivo novo sem git add ficou de fora: novo.py", r.saida)
 
+    def test_aviso_de_arquivo_sem_add_mostra_o_acento_e_quantos_sobraram(self):
+        for nome in ("a0.py", "a1.py", "a2.py", "a3.py", "ação.py", "z/.env"):
+            self.escreve(self.projeto, nome, "y = 1\n")
+        self.assertIn("a0.py, a1.py, a2.py, a3.py e mais 2", self.checa().saida)
+        for nome in ("a0.py", "a1.py", "a2.py", "a3.py"):
+            (self.projeto / nome).unlink()
+        self.assertIn("ficou de fora: ação.py, z/.env", self.checa().saida)
+
     def test_roda_de_uma_subpasta(self):
         self.muda("pacote/app.py", "eval(x)\n")
         r = self.checa(pasta=self.projeto / "pacote")
@@ -502,7 +569,8 @@ class Seguranca(Caso):
 
     def test_base_informada_vale(self):
         self.muda("app.py", "eval(x)\n")
-        r = self.checa("--base", "feat/7-tela")
+        self.git("branch", "marco", cwd=self.projeto)
+        r = self.checa("--base", "marco")
         self.assertIn("segurança: não pede", r.saida)
 
     def test_base_que_nao_existe_bloqueia_em_vez_de_liberar(self):

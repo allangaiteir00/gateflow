@@ -35,10 +35,14 @@ Nenhum dos dois relatou achado falso. O nosso trouxe uma sugestão verdadeira fo
 O nativo custou um quarto do preço (US$ 0,10 contra 0,43 por execução) e um terço dos tokens, mas não achou o mesmo: no esforço médio ele lista no máximo 10 achados. Em 3 das 4 execuções citou o restante numa nota; numa do diff de 25, não citou, e 12 defeitos sumiram. Por isso não há substituição. Também não há o que combinar: o nativo não achou nada que o nosso tivesse perdido.
 
 ### `/security-review` quando o `checks.py seguranca` pedir
-Antes da evidência, o comando lê o diff desde a base e pede a revisão quando mudar um arquivo sensível pelo caminho (automação, hooks, permissões do Claude Code, ambiente, dependências, nome ligado a acesso ou segredo) ou quando uma linha adicionada ou removida casar com execução de comando, consulta ao banco, HTML ou desserialização sem proteção, segredo ou TLS. Texto, `docs/` e testes ficam de fora. As listas estão em [`tools/checks.py`](../../tools/checks.py). Vale com ou sem revisão no CI, salvo CI que já faça a revisão de segurança.
+Antes da evidência, o comando lê o diff desde a base e pede a revisão quando mudar um arquivo sensível pelo caminho (automação, hooks, permissões do Claude Code, ambiente, dependências, nome ligado a acesso ou segredo) ou quando uma linha adicionada ou removida casar com execução de comando, consulta ao banco, HTML ou desserialização sem proteção, segredo ou TLS. Texto e `docs/` ficam de fora. Arquivo de teste só conta pelas regras de automação, permissões e ambiente. As listas estão em [`tools/checks.py`](../../tools/checks.py). Vale com ou sem revisão no CI, salvo CI que já faça a revisão de segurança.
 
-- Nas 31 PRs já mergeadas deste repositório, 13 pediriam a revisão: automação ou hook em 8, execução de comando em 7, segredo ou TLS em 2, permissões do Claude Code em 1 ([contagem](../evidencias/21/resultados/gatilho.json)).
+Quando pede, o comando imprime o intervalo a revisar. Sem `origin/HEAD` o `/security-review` falha antes de começar, e o comando avisa como criar a referência (ou que, sem o remoto `origin`, a revisão não roda). Rodado na própria branch base, ele bloqueia em vez de liberar.
+
+- Nas 32 PRs já mergeadas deste repositório, 13 pediriam a revisão: automação ou hook em 8, execução de comando em 7, segredo ou TLS em 2, permissões do Claude Code em 1 ([contagem](../evidencias/21/resultados/gatilho.json)).
 - Num repositório de teste, `/security-review origin/develop...HEAD` relatou só a falha do commit da tarefa e deixou de fora a que já estava na base: US$ 0,12 e 38 s, 1 execução ([sonda](../evidencias/21/resultados/sondas.md)).
+- No diff desta própria tarefa (36 arquivos): nenhum achado alto ou médio, US$ 0,30, 41 s e cerca de 325 mil tokens, 1 execução. O gatilho pediu por causa das próprias expressões escritas em `tools/checks.py`, um pedido sem necessidade.
+- Sem `origin/HEAD`: falha com `ambiguous argument 'origin/HEAD...'`, sem gastar uso ([sondas](../evidencias/21/resultados/sondas.md)).
 
 ### `/verify` fica fora do fluxo
 O modelo não consegue chamá-lo: a ferramenta recusa por `disable-model-invocation` e manda pedir ao usuário ([sonda](../evidencias/21/resultados/sondas.md)). Um passo que depende de o dev digitar um comando seria uma parada nova. A prova de que a mudança funciona continua sendo o gate do projeto e, em front, o `ui-tester`.
@@ -46,13 +50,13 @@ O modelo não consegue chamá-lo: a ferramenta recusa por `disable-model-invocat
 ## Alternativas descartadas
 - Trocar pelo `/code-review`: perdeu 12 de 25 defeitos numa execução.
 - Combinar os dois: custo a mais sem defeito a mais.
-- Pedir o `/security-review` em todo diff: 18 das 31 PRs não tocaram área sensível pelo critério acima.
+- Pedir o `/security-review` em todo diff: 19 das 32 PRs não tocaram área sensível pelo critério acima.
 - Julgamento do modelo como gatilho: não dá para conferir depois por que não rodou.
 
 ## Consequências
 - A revisão local segue custando cerca de quatro vezes o `/code-review` neste teste.
-- O gatilho é por texto. Pede revisão sem necessidade (uma linha que só cita `secret`) e deixa passar o que não tem essas marcas, como um caminho de arquivo montado com o que o usuário digitou.
+- O gatilho é por texto. Pede revisão sem necessidade (uma linha que só cita `secret`, um `re.exec(texto)`, um arquivo `design-tokens.css` ou `AUTHORS`) e deixa passar o que não tem essas marcas, como um caminho de arquivo montado com o que o usuário digitou.
 - O `/security-review` não olha negação de serviço, limite de requisições nem segredo gravado em disco, e só relata o que julga ter mais de 80% de certeza.
-- Ele carrega o diff contra a branch padrão mesmo com o intervalo restrito: em projeto com `develop` à frente, custa mais.
+- Ele traz a lista de arquivos contra a branch padrão mesmo com o intervalo restrito. Nas 2 execuções o relato ficou no intervalo; quanto isso pesa no custo não foi medido.
 - **Não medido:** o `/code-review` com `--max-findings all` ou em esforço acima do médio; menos ângulos no nosso revisor; se o `/security-review` acha algo que o revisor perde (no diff de 15, os dois revisores acharam os 3 defeitos de segurança em todas as execuções); outros modelos; projetos grandes.
 - 2 execuções por diff, em projetos pequenos montados para o teste, mostram a direção, não provam.
