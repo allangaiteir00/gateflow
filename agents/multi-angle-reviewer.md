@@ -22,8 +22,8 @@ Os ângulos possíveis (referência — o prompt do chamador diz qual é o seu n
 5. **Simplificação** — complexidade sem consumidor atual, repetição desnecessária.
 6. **Eficiência** — I/O redundante, N+1, trabalho que dava para paralelizar.
 7. **Altitude** — o fix está na camada certa, ou é um band-aid sobre infra compartilhada?
-8. **Convenções (CLAUDE.md/guias)** — só aponta violação citável (regra exata + linha exata),
-   nunca preferência de estilo.
+8. **Convenções (CLAUDE.md, guias e `docs/licoes.md`)** — só aponta violação citável (regra exata +
+   linha exata), nunca preferência de estilo.
 9. **Contrato da issue** — releia cada item de "Critérios de aceite" um por um e confirme que
    existe teste/comportamento correspondente no diff final.
 

@@ -60,6 +60,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | `temp/evidencia/evidencia-<n>/RESUMO.md` | `evidence` | `checks.py pr` bloqueia sem o arquivo |
 | Corpo da PR com `Closes #<n>` e link do `RESUMO.md` num commit | `evidencia_pr.py` gera a seção `## Evidência`; o link exige pasta commitada e enviada | `checks.py pr --body-file` confere os dois |
 | Número de migration ou ADR (`migrations/`, `decisions/`, `adr/`) | a tarefa | `checks.py pr` bloqueia número já usado por PR aberta |
+| `docs/licoes.md` do projeto em uso, uma linha por lição, até 4 000 caracteres ([ADR 0005](decisions/0005-licoes-no-projeto.md)) | `implement-issue`, com o que o dev viu na evidência; na revisão da PR, só com o sim | o plano (`implementation-workflow` §1) e o `multi-angle-reviewer` leem; `checks.py pr` bloqueia a PR que o passa do limite |
 | Base do projeto: `develop` quando existir | `rules.md` | `checks.py pr` escolhe `develop`, `main` ou `master`, nessa ordem |
 | Formato do JSON de fluxo e as `action` de `tools/ux-check/check.js` | o cabeçalho do `check.js` | `ui-tester` e `references/front.md` mandam rodar `check.js --flow` |
 | Nome e pasta de cada guia do projeto em uso | `setup-project`, ou o dev | `preflight.py` (`GUIAS`) só dá "ok" ao que casa com os padrões; `start` e `assess-project` partem disso |

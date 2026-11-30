@@ -73,6 +73,10 @@ Lista curta, primeiro item do documento depois do cabeçalho: só o que você **
 e precisa da palavra dele — um desvio a confirmar, um achado real que ficou de fora, uma escolha
 visual. **Achado em aberto aparece aqui**, nunca escondido no meio do texto.
 
+Havendo lição (seção 8 do `implementation-workflow`), mostre aqui o texto exato de cada linha que iria
+para `docs/licoes.md`, com a que sairia se o arquivo estiver cheio, e cada proposta ao plugin: o dev
+corta ou edita. Você só mostra; não grava.
+
 ### O que foi feito
 
 Prosa, em seções por frente (banco, regra de domínio, tela). O que existe agora que não existia

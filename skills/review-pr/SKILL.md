@@ -75,6 +75,7 @@ relatório.
 
 O relatório termina com o bloco **Para quem chamou**, que traz:
 - as perguntas, para repassar ao dev (a resposta vai para o plano antes de uma nova chamada);
+- a lição que a revisão deixou, se houver, com o texto exato (seção 8 do core); você não a grava;
 - o estado do título, com o nome da tabela de `${CLAUDE_PLUGIN_ROOT}/commands/start.md` §3 (leia-a antes
   de escrever o bloco). Não troque o título: quem troca é quem chamou;
 - as linhas `DECISÃO <número>: aceito|descartado` dos achados do revisor, quando ele rodou, para repetir na
