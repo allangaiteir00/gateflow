@@ -104,7 +104,8 @@ class Silencio(Base):
                 self.cala(comando)
 
     def test_outra_branch_enviada_da_branch_da_tarefa(self):
-        for comando in ("git push origin develop", "gh pr create --head develop --base main --fill"):
+        for comando in ("git push origin develop", "gh pr create --head develop --base main --fill",
+                        "git push -fo ci.skip origin develop"):
             with self.subTest(comando):
                 self.cala(comando)
 
@@ -123,6 +124,8 @@ class Silencio(Base):
             "git push origin :feat/15-x", "git push --tags", "git push origin tag v1",
             "git push origin refs/tags/v1", "git push --help", "gh pr create --help",
             "gh pr create --dry-run --fill", "cat <<'FIM-DOC'\ngit push\nFIM-DOC", "cat <<FIM.\ngit push\nFIM.",
+            "echo '$(git push)'", 'echo "\\$(git push)"', r"echo $'it\'s; git push'",
+            "git push -fno ci.skip origin",
         )
         for comando in casos:
             with self.subTest(comando):
@@ -132,6 +135,7 @@ class Silencio(Base):
         casos = (
             "$nota = @'\ngit push\n'@", '$nota = @"\ngh pr create --fill\n"@', "<# git push #>",
             "Write-Output 'git push; gh pr create'", 'Write-Output "diz ""git push"""',
+            "Write-Output '$(git push)'", 'Write-Output "`$(git push)"',
         )
         for comando in casos:
             with self.subTest(comando):
@@ -199,14 +203,55 @@ class Decisao(Base):
     def test_as_formas_de_apontar_o_corpo(self):
         self.evidencia()
         arquivo = self.corpo()
-        for opcao in ("-F corpo.md", "--body-file=corpo.md", "-Fcorpo.md", f'--body-file "{arquivo.as_posix()}"'):
+        for opcao in ("-F corpo.md", "--body-file=corpo.md", "-Fcorpo.md", f'--body-file "{arquivo.as_posix()}"',
+                      "-dF corpo.md", "-dFcorpo.md", "-F corpo.md -aFulano", "-F corpo.md -lHotfix"):
             with self.subTest(opcao):
                 self.pergunta(f"gh pr create {opcao}")
 
     def test_base_do_comando_chega_a_conferencia(self):
         self.evidencia()
         self.corpo()
-        self.nega(f"gh pr create --base {BRANCH} -F corpo.md", f"própria base ({BRANCH})")
+        for opcao in (f"--base {BRANCH}", f"-dB {BRANCH}"):
+            with self.subTest(opcao):
+                self.nega(f"gh pr create {opcao} -F corpo.md", f"própria base ({BRANCH})")
+
+    def test_base_em_variavel_confere_a_base_padrao(self):
+        self.evidencia()
+        self.corpo()
+        comandos = (("Bash", 'gh pr create --base "$BASE" -F corpo.md'),
+                    ("PowerShell", "gh pr create -B $base -F corpo.md"))
+        for ferramenta, comando in comandos:
+            with self.subTest(comando):
+                self.pergunta(comando, "não li o --base", ferramenta=ferramenta)
+        self.escreve(self.projeto, "docs/licoes.md", "x" * 5000)
+        self.commita(self.projeto)
+        for ferramenta, comando in comandos:
+            with self.subTest(comando):
+                self.nega(comando, "docs/licoes.md passa de", "não li o --base", ferramenta=ferramenta)
+
+    def test_head_em_variavel_pede_confirmacao(self):
+        """Sem saber a branch não há o que conferir: pergunta em vez de calar, mesmo sem evidência."""
+        casos = (("Bash", 'gh pr create --head "$BRANCH" --fill'),
+                 ("Bash", 'gh pr create -H "dono:$BRANCH" --fill'),
+                 ("Bash", 'gh pr create --head "$(git branch --show-current)" --fill'),
+                 ("Bash", "gh pr create --head $(git branch --show-current) --fill"),
+                 ("Bash", 'gh pr create --head "${BRANCH:-feat/15-x}" --fill'),
+                 ("PowerShell", "gh pr create --head $branch --fill"))
+        for ferramenta, comando in casos:
+            with self.subTest(comando):
+                self.pergunta(comando, "não li a branch do --head", ferramenta=ferramenta)
+
+    def test_dono_em_variavel_nao_esconde_a_branch(self):
+        self.nega('gh pr create --head "$DONO:feat/15-x" --fill', "(branch feat/15-x)")
+
+    def test_head_em_variavel_sem_tarefa_com_pr_cala(self):
+        (self.projeto / "temp/plano-15.md").unlink()
+        self.cala('gh pr create --head "$BRANCH" --fill')
+        self.plano("T001")
+        self.cala('gh pr create --head "$BRANCH" --fill')
+
+    def test_bloqueio_vence_a_pergunta_do_head(self):
+        self.nega('gh pr create --head "$BRANCH" --fill; git push', "falta a evidência")
 
     def test_aviso_acompanha_a_confirmacao(self):
         self.evidencia()
@@ -268,6 +313,10 @@ class Comandos(Base):
             "/usr/bin/git push", 'git push origin "$(git branch --show-current)"', "git push origin $ramo",
             "git commit -F - <<'EOF'\ntexto 'solto\nEOF\ngit push", "false || git push",
             "echo $((1<<n))\ngit push", "echo 'use <<EOF'\ngit push",
+            'saida="$(git push 2>&1)"', 'echo "ok: $(git push)"', 'echo "$(echo "$(git push)")"',
+            """echo "$(echo ')'; git push)" """, 'echo "$( (date); git push)"', 'echo "$((1+1))" && git push',
+            r"echo $'it\'s' && git push", r"echo $'a\\' && git push", "git push -fo ci.skip origin",
+            "git push -od origin",
         )
         for comando in casos:
             with self.subTest(comando):
@@ -278,7 +327,9 @@ class Comandos(Base):
             "git push", "git.exe push", '& "C:\\Program Files\\Git\\cmd\\git.exe" push',
             "git add -A; if ($?) { git push }", "if ($true) {git push}", "$saida = git push 2>&1",
             "$saida=git push", "git `\n  push", "$m = @'\ntexto 'solto\n'@\ngit push",
-            "git push origin ${ramo}", "git push *> saida.txt",
+            "git push origin ${ramo}", "git push *> saida.txt", 'Write-Host "$(git push)"',
+            'Write-Host "$(Write-Output "$(git push)")"', "$x = @'\n'@\ngit push",
+            "$x = @'\n'@\ngit push\n$y = @'\na\n'@", '$x = @"\n"@\ngit push\n$y = @"\na\n"@',
         )
         for comando in casos:
             with self.subTest(comando):
@@ -319,6 +370,7 @@ class Comandos(Base):
             ("Bash", f'(cd "{alheio}" && git status) && git push'),
             ("Bash", f'cd "{alheio}" && git status; cd - && git push'),
             ("Bash", f'x=$(cd "{alheio}" && pwd); git push'),
+            ("Bash", f"""x="$(cd '{alheio}' && pwd)"; git push"""),
             ("PowerShell", f"Push-Location '{alheio}'; git status; Pop-Location; git push"),
             ("Bash", "case x in a) git status;; esac; git push"),  # parêntese sem par
         )
@@ -349,7 +401,8 @@ class Comandos(Base):
         self.git("switch", "-q", "develop", cwd=self.projeto)
         self.corpo()
         comandos = ("git push origin feat/15-x", "gh pr create --head dono:feat/15-x -F corpo.md",
-                    "git push --all origin")
+                    "git push --all origin", "git push origin :", "git push origin +:",
+                    "gh pr create -H feat/15-x -lHotfix -F corpo.md")
         for comando in comandos:
             with self.subTest(comando):
                 self.nega(comando, "(branch feat/15-x)")

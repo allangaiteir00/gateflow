@@ -20,7 +20,12 @@ bloqueios, avisos = [], []
 
 
 def roda(*cmd, inteiro=False):
-    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        if cmd[0] != "gh":
+            raise
+        return None  # sem o gh, ou lento: vira aviso, e os bloqueios já achados saem
     if r.returncode != 0:
         return None
     return r.stdout if inteiro else r.stdout.strip()

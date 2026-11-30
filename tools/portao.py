@@ -28,12 +28,16 @@ MUDA_PASTA = {"cd", "chdir", "pushd", "set-location", "push-location", "sl"}
 VOLTA_PASTA = {"popd", "pop-location"}
 GIT_COM_VALOR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 PUSH_COM_VALOR = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
+# as opções do `gh pr create` que pedem valor
+PR_COM_VALOR = {"-a", "--assignee", "-B", "--base", "-b", "--body", "-F", "--body-file", "-H", "--head", "-l",
+                "--label", "-m", "--milestone", "-p", "--project", "--recover", "-r", "--reviewer", "-T",
+                "--template", "-t", "--title", "-R", "--repo"}
 
 
 def sem_blocos(texto, ps):
     """Tira o corpo de heredoc (Bash) e de here-string (PowerShell): é texto, não comando."""
     if ps:
-        return re.sub(r"@(['\"])[ \t]*\r?\n.*?\r?\n\1@", "''", texto, flags=re.S)
+        return re.sub(r"@(['\"])[ \t]*\r?\n(?:.*?\r?\n)??\1@", "''", texto, flags=re.S)
     linhas, resto = [], texto.split("\n")
     while resto:
         linha = resto.pop(0)
@@ -51,11 +55,16 @@ def comandos(texto, ps):
 
     No Bash, `["("]` e `[")"]` marcam o começo e o fim de um subshell.
     """
-    texto = sem_blocos(texto.replace("\r\n", "\n"), ps)
+    return le(sem_blocos(texto.replace("\r\n", "\n"), ps), 0, ps)[0]
+
+
+def le(texto, i, ps, dentro=False):
+    """(comandos, onde parou) a partir de `i`; com `dentro`, para no `)` que fecha um `$(`."""
     escape = "`" if ps else "\\"
     todos, palavras, palavra = [], [], None
     descarta = False  # a próxima palavra é o destino de um redirecionamento
-    i, fim = 0, len(texto)
+    abertos = 0  # parênteses abertos neste trecho
+    fim = len(texto)
 
     def fecha_palavra():
         nonlocal palavra, descarta
@@ -73,6 +82,10 @@ def comandos(texto, ps):
 
     while i < fim:
         c = texto[i]
+        ansi = not ps and texto.startswith("$'", i)  # em $'…' a barra escapa, até a própria aspa
+        if ansi:
+            i += 1
+            c = "'"
         if c in "'\"":
             palavra = palavra or ""
             i += 1
@@ -84,7 +97,14 @@ def comandos(texto, ps):
                         i += 2
                         continue
                     break
-                if c == '"' and d == escape and (ps or texto[i + 1:i + 2] in ('"', "\\", "$", "`", "\n")):
+                if c == '"' and texto.startswith("$(", i):  # o que está no $( ) roda mesmo entre aspas
+                    internos, j = le(texto, i + 2, ps, dentro=True)
+                    todos += internos if ps else [["("], *internos, [")"]]
+                    palavra += texto[i:j + 1]
+                    i = j + 1
+                    continue
+                aspas = c == '"' and d == escape and (ps or texto[i + 1:i + 2] in ('"', "\\", "$", "`", "\n"))
+                if aspas or (ansi and d == "\\"):
                     i += 1
                     d = texto[i:i + 1]
                     if d == "\n":
@@ -116,6 +136,9 @@ def comandos(texto, ps):
             else:
                 descarta = True
         elif c in ";\n|&()":
+            if c == ")" and dentro and not abertos:
+                break
+            abertos += (c == "(") - (c == ")")
             fecha_comando()
             if c in "()" and not ps:
                 todos.append([c])
@@ -130,7 +153,7 @@ def comandos(texto, ps):
             palavra = (palavra or "") + c
         i += 1
     fecha_comando()
-    return todos
+    return todos, i
 
 
 def programa(palavras):
@@ -176,10 +199,12 @@ def opcoes(args, com_valor):
             nome, igual, valor = a.partition("=")
             marcas[nome] = valor if igual else next(resto, "") if nome in com_valor else ""
         elif a.startswith("-") and len(a) > 1:
-            if a[:2] in com_valor:
-                marcas[a[:2]] = a[2:].removeprefix("=") or next(resto, "")
-            else:
-                marcas.update(dict.fromkeys((f"-{letra}" for letra in a[1:]), ""))
+            for j in range(1, len(a)):  # curtas agrupadas: a primeira que pede valor leva o resto
+                nome = "-" + a[j]
+                if nome in com_valor:
+                    marcas[nome] = a[j + 1:].removeprefix("=") or next(resto, "")
+                    break
+                marcas[nome] = ""
         else:
             soltos.append(a)
     return marcas, soltos
@@ -202,8 +227,10 @@ def le_push(pasta, args):
         if eh_tag or ref == "tag":
             continue
         origem, dois_pontos, destino = ref.lstrip("+").partition(":")
-        if dois_pontos and not origem:  # apaga a branch remota
-            continue
+        if dois_pontos and not origem:
+            if not destino:  # só `:` envia todas as branches que existem dos dois lados
+                return ["*"]
+            continue  # apaga a branch remota
         for nome in filter(None, (origem, destino)):
             if nome in ("HEAD", "@") or nome.startswith("$"):
                 ramos.append(None)
@@ -247,12 +274,14 @@ def acoes(comando, ps, pasta):
                 if ramos:
                     achadas.append({"tipo": "git push", "pasta": onde if onde.is_dir() else pasta, "ramos": ramos})
         elif nome == "gh":
-            marcas, soltos = opcoes(args, {"-R", "--repo", "-H", "--head", "-B", "--base", "-F", "--body-file",
-                                           "-b", "--body", "-t", "--title", "-T", "--template"})
+            marcas, soltos = opcoes(args, PR_COM_VALOR)
             if soltos[:2] not in (["pr", "create"], ["pr", "new"]) or marcas.keys() & {"--help", "--dry-run"}:
                 continue
-            cabeca = marcas.get("--head", marcas.get("-H", "")).rpartition(":")[2]
-            achadas.append({"tipo": "gh pr create", "pasta": pasta, "ramos": [cabeca or None],
+            cabeca = marcas.get("--head", marcas.get("-H", ""))
+            ramo = cabeca.rpartition(":")[2]
+            if "$" in cabeca and ("$" in ramo or ramo.endswith((")", "}"))):
+                ramo = "$"  # a branch está em variável (o `:` pode ser de dentro dela): não dá para ler
+            achadas.append({"tipo": "gh pr create", "pasta": pasta, "ramos": [ramo or None],
                             "base": marcas.get("--base", marcas.get("-B")),
                             "corpo": marcas.get("--body-file", marcas.get("-F"))})
     return achadas
@@ -278,9 +307,12 @@ def confere(acao, tarefa, ramo, plano, limite):
     pedido = [sys.executable, "-I", str(AQUI / "checks.py"), "pr", "--issue", tarefa, "--head", ramo]
     if acao["tipo"] == "git push":
         pedido.append("--base-opcional")
-    bloqueios = []
-    if acao.get("base"):
-        pedido += ["--base", acao["base"]]
+    bloqueios, notas = [], []
+    base = acao.get("base") or ""
+    if "$" in base:
+        notas.append("- aviso: não li o --base (está em variável); conferi contra a base padrão")
+    elif base:
+        pedido += ["--base", base]
     if acao["tipo"] == "gh pr create":
         escrito = acao["corpo"] or ""
         arquivo = caminho(acao["pasta"], escrito) if escrito and "$" not in escrito and escrito != "-" else None
@@ -295,10 +327,10 @@ def confere(acao, tarefa, ramo, plano, limite):
     bloqueios += [linha.removeprefix("BLOQUEIO: ") for linha in linhas if linha.startswith("BLOQUEIO: ")]
     titulo = f"{acao['tipo']} da tarefa {tarefa} (branch {ramo})"
     if bloqueios:
-        return "deny", "\n".join([f"{titulo} barrado:", *(f"- {b}" for b in bloqueios)])
+        return "deny", "\n".join([f"{titulo} barrado:", *(f"- {b}" for b in bloqueios), *notas])
     if r.returncode:
         raise RuntimeError(f"checks.py saiu com {r.returncode}")
-    avisos = [f"- {linha}" for linha in linhas if linha.startswith("aviso: ")]
+    avisos = [*notas, *(f"- {linha}" for linha in linhas if linha.startswith("aviso: "))]
     return "ask", "\n".join([f"{titulo}: sem bloqueios. Confirme se você já liberou o envio.", *avisos])
 
 
@@ -313,6 +345,12 @@ def decide(entrada):
     for acao in acoes(comando, ferramenta == "PowerShell", pasta):
         planos = em_andamento(acao["pasta"])
         if not planos:
+            continue
+        if acao["tipo"] == "gh pr create" and acao["ramos"] == ["$"]:
+            if not all(re.fullmatch(r"plano-T\d+", p["arquivo"].stem) for p in planos):
+                respostas.setdefault("ask", []).append(
+                    "gh pr create: não li a branch do --head (está em variável), então não conferi a tarefa. "
+                    "Confirme só se você conferiu à mão, ou escreva a branch por extenso.")
             continue
         atual = git(acao["pasta"], "branch", "--show-current").strip()
         ramos = [branch_do(p) for p in planos] if "*" in acao["ramos"] else [r or atual for r in acao["ramos"]]
