@@ -76,6 +76,10 @@ def main():
             estourou = True
             encerra(processo)
             erro = processo.communicate()[1]
+        except KeyboardInterrupt:
+            # fora do Windows o claude está noutro grupo e não recebe o Ctrl+C do terminal
+            encerra(processo)
+            raise
     codigo = 124 if estourou else processo.returncode
 
     eventos = []
@@ -91,7 +95,9 @@ def main():
 
     print(f"saída {codigo} em {time.monotonic() - inicio:.0f} s")
     if estourou:
-        print(f"passou do prazo de {a.prazo:.0f} s e foi encerrado; para retomar: --retoma {ini.get('session_id')}")
+        sessao = ini.get("session_id") or a.retoma
+        dica = f"; para retomar: --retoma {sessao}" if sessao else ""
+        print(f"passou do prazo de {a.prazo:.0f} s e foi encerrado{dica}")
     if erro.strip():
         print("stderr:", erro.decode("utf-8", "replace").strip()[:600])
     if ini:
@@ -103,8 +109,9 @@ def main():
               "| de fila:", [t for t in tools if t in ("SendMessage", "ListAgents", "Agent", "Task", "CronCreate", "Monitor", "AskUserQuestion", "ScheduleWakeup")])
     print("ferramentas usadas:", usos)
     for e in fim:
+        # num --resume o custo vem somado com o dos turnos anteriores da sessão
         print("resultado:", e.get("subtype"), "| sessão:", e.get("session_id"), "| turnos:", e.get("num_turns"),
-              "| US$", round(e.get("total_cost_usd") or 0, 4))
+              "| US$ da sessão", round(e.get("total_cost_usd") or 0, 4))
         negadas = e.get("permission_denials") or []
         if negadas:
             print("negadas:", [(n.get("tool_name"), json.dumps(n.get("tool_input"), ensure_ascii=False)[:120]) for n in negadas])

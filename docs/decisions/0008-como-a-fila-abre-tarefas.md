@@ -2,6 +2,9 @@
 
 Status: aceita · 2026-11-30
 
+Corrigida em 30/11, depois do merge, sem mudar a decisão: o `evaluate` por branch conta o planejamento (a versão
+anterior dizia o contrário), e o custo de um turno retomado vem somado com o dos anteriores.
+
 ## Contexto
 A fila precisa abrir cada tarefa quando ela libera, gastando pouco na coordenação (16% e 27% do custo nas duas ondas
 medidas em 29/11). A #48 começou comparando as ferramentas de sessão do app desktop e o Projects. Em 30/11 o dev pôs um
@@ -21,6 +24,7 @@ Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambien
 | `--resume` de outra pasta | Manteve o contexto |
 | Duas tarefas em paralelo, cada uma com `--worktree` (`/gateflow:start 3` e `4`) | 48 s; as duas com saída 0. A 3 parou em "implemento?", com plano. A 4, que depende da 3, parou como "🔴 Blocked" **sem gravar plano**: só o texto final diz o porquê |
 | Teto de gasto estourado | Saída 1, `error_max_budget_usd` |
+| Custo e teto num `--resume` (Haiku, pasta vazia, conferido depois do merge) | `total_cost_usd` e `modelUsage` vieram somados com os turnos anteriores. O teto valeu só sobre o turno: com a sessão em US$ 0,0064, um turno com teto de US$ 0,005 terminou bem e o total foi a US$ 0,0067 |
 | Comando em segundo plano dentro do `-p` (15 s e 90 s) | O processo esperou e o modelo se acordou sozinho |
 | Chamada a partir do chat do desktop | Funcionou pelo executável em `CLAUDE_CODE_EXECPATH`; o chat foi acordado ao fim de turnos de 49 s a 78 s |
 | `claude` no PATH | Ausente nesta máquina, que usa o app |
@@ -63,6 +67,9 @@ Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambien
 - Responder `pode abrir` numa sessão `-p` aberta depois pelo dev, até a PR: a confirmação do portão ali não foi vista.
 - Sessão aberta por fora da fila, sem avisá-la: o programa não percebe e pode retomá-la ao mesmo tempo.
 - Espera longa: o máximo medido foi 90 s no terminal e 78 s a partir do chat do desktop.
+- O teto por turno num `--resume` foi visto uma vez, no Haiku, com turnos de uma só resposta.
+- O custo de um turno encerrado sem resultado, como o que passa do prazo: não se sabe se o total da retomada seguinte o
+  inclui.
 - Fechar o terminal ou o app com uma tarefa rodando.
 - Máquina que só tem o app e nunca fez login pelo executável; `claude` instalado como `.cmd` (npm no Windows);
   macOS e Linux.
@@ -76,8 +83,12 @@ Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambien
   modelo lendo a issue.
 - O `-p` rodou, com o plugin ativo, na pasta em que o `--bg` pediu confiança: a fila só roda em repositório em que o dev
   confia.
-- O título da sessão não existe no `-p`. O `evaluate` mostra "sem estado" nessas sessões e, por branch, deixa de fora o
-  planejamento feito antes de a branch da tarefa existir.
+- O título da sessão não existe no `-p`, e o `evaluate` mostra "sem estado" nessas sessões. Por branch, numa conversa
+  que chegou à branch da tarefa e não passou por outra entrega, ele conta também o planejamento feito na branch
+  provisória da worktree.
+- O gasto de uma sessão é o `total_cost_usd` do último resultado; somar os turnos conta em dobro. O de um turno é a
+  diferença para o anterior. Como `--max-budget-usd` vale por turno, para um teto por tarefa o programa passa a cada
+  retomada o que resta dele.
 - Com login da assinatura, `-p` e Agent SDK contam no limite do plano (página de suporte datada de 30/10/2026, que dá a
   mudança de cobrança de 15/06 como pausada). Um produto oferecido a terceiros precisa de chave de API
   ([termos](https://code.claude.com/docs/en/legal-and-compliance.md)): a tela própria, se for distribuída, cai nisso.
@@ -92,5 +103,7 @@ Num repositório de teste com duas tarefas independentes:
 4. Num terminal: `claude --desktop --resume <id>`.
 5. Portão: num repositório descartável com remoto local, branch de tarefa, `temp/plano-1.md` com a linha `Branch` e
    `temp/evidencia/evidencia-1/RESUMO.md`, pedir pelo mesmo script o `git push` da branch. A recusa sai em `negadas`.
+6. Custo e teto: rodar um turno curto no Haiku e retomar a sessão duas vezes. Dar à segunda retomada um `--teto` maior
+   que o gasto de um turno e menor que o total já gasto: ela termina bem e o custo impresso é o da sessão.
 
 No Git Bash, definir `MSYS_NO_PATHCONV=1` antes do passo 1, ou o `/gateflow:start` vira caminho de pasta.
