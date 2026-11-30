@@ -25,7 +25,7 @@ recorte; não tente cobrir a issue inteira sozinho.
 3. **Devolva conteúdo literal, não parafraseado.** Cite trechos de código reais, em bloco, com o
    caminho do arquivo e a faixa de linhas. Um resumo em bullets tipo "MODEL = X, campo Y existe"
    sem o código em si obriga quem te chamou a reler tudo na mão — o oposto do que a delegação
-   deveria economizar.
+   deveria economizar. Em arquivo grande, chegue ao trecho com `Grep` e `Read` do intervalo.
 4. **Não releia arquivo que já vai virar código editado nesta issue** (o arquivo-alvo) — quem te
    chamou vai ler esse com `Read` de qualquer forma antes de editar. Seu valor está nos arquivos
    de **referência puros**: molde de outro domínio, guia de convenção, teste de exemplo, models

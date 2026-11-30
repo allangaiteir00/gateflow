@@ -27,6 +27,13 @@ Os ângulos possíveis (referência — o prompt do chamador diz qual é o seu n
 9. **Contrato da issue** — releia cada item de "Critérios de aceite" um por um e confirme que
    existe teste/comportamento correspondente no diff final.
 
+## Leia o necessário
+
+O diff está no arquivo que o prompt indicar: leia-o uma vez (em partes, se não couber) e não o refaça
+com `git diff`; sem arquivo, peça-o ao git uma vez. Do código ao redor, ache com `Grep` e leia com
+`offset`/`limit` a função que o hunk toca; arquivo pequeno, ou ângulo que dependa do todo, lê-se
+inteiro. Saída salva em arquivo por ser grande demais se filtra, não se relê inteira.
+
 ## Antes de reportar um candidato: verifique-o você mesmo
 
 Não devolva um candidato só porque "parece estranho". Para cada um:
@@ -59,7 +66,8 @@ ACHADO 1.1 · impeditivo · caminho/do/arquivo:42
 - **Como você verificou** — o experimento rodado, a comparação feita, ou a evidência que descartou
   o falso positivo mais óbvio.
 
-O número é `<ângulo>.<ordem>`, com o ângulo da lista acima (`1.1`, `1.2`). A classificação é
+O número é `<ângulo>.<ordem>`, com o ângulo da lista acima (`1.1`, `1.2`). A linha é a do
+arquivo (pelo `@@` do hunk ou com `Grep`), não a que o `Read` do diff numera. A classificação é
 **impeditivo** (bloqueia a PR: bug real, invariante quebrada, contrato da issue não cumprido) ou
 **sugestão** (melhoria válida, mas a PR pode seguir sem ela).
 

@@ -1,0 +1,990 @@
+[
+ {
+  "nome": "defeitos-ajuste-a1-1",
+  "caso": "defeitos",
+  "lado": "ajuste",
+  "angulo": 1,
+  "usd": 0.158723,
+  "erro": false,
+  "turnos": 7,
+  "segundos": 79.6,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 14,
+   "outputTokens": 9943,
+   "cacheReadInputTokens": 75413,
+   "cacheCreationInputTokens": 12931
+  },
+  "ferramentas": {
+   "caracteres": 9287,
+   "chamadas": 6,
+   "por_tipo": {
+    "Grep": [
+     1,
+     279
+    ],
+    "Read do diff": [
+     1,
+     7201
+    ],
+    "Bash git ls-files": [
+     1,
+     881
+    ],
+    "Bash cat": [
+     1,
+     747
+    ],
+    "Bash PYTHONDONTWRITEBYTECODE=1": [
+     2,
+     179
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "defeitos-ajuste-a1-2",
+  "caso": "defeitos",
+  "lado": "ajuste",
+  "angulo": 1,
+  "usd": 0.174696,
+  "erro": false,
+  "turnos": 8,
+  "segundos": 84.7,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 16,
+   "outputTokens": 10966,
+   "cacheReadInputTokens": 95116,
+   "cacheCreationInputTokens": 13873
+  },
+  "ferramentas": {
+   "caracteres": 8437,
+   "chamadas": 7,
+   "por_tipo": {
+    "Bash cat": [
+     2,
+     7064
+    ],
+    "Bash git log": [
+     1,
+     1068
+    ],
+    "Bash PYTHONDONTWRITEBYTECODE=1": [
+     2,
+     179
+    ],
+    "Bash d=$(mktemp": [
+     2,
+     126
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "defeitos-ajuste-a1-3",
+  "caso": "defeitos",
+  "lado": "ajuste",
+  "angulo": 1,
+  "usd": 0.145773,
+  "erro": false,
+  "turnos": 7,
+  "segundos": 74.0,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 14,
+   "outputTokens": 8848,
+   "cacheReadInputTokens": 79809,
+   "cacheCreationInputTokens": 12321
+  },
+  "ferramentas": {
+   "caracteres": 8634,
+   "chamadas": 6,
+   "por_tipo": {
+    "Bash cat": [
+     2,
+     7417
+    ],
+    "Bash git status": [
+     1,
+     1008
+    ],
+    "Bash PYTHONDONTWRITEBYTECODE=1": [
+     2,
+     179
+    ],
+    "Bash python": [
+     1,
+     30
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "defeitos-antes-a1-1",
+  "caso": "defeitos",
+  "lado": "antes",
+  "angulo": 1,
+  "usd": 0.227283,
+  "erro": false,
+  "turnos": 10,
+  "segundos": 88.9,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 18,
+   "outputTokens": 13890,
+   "cacheReadInputTokens": 116106,
+   "cacheCreationInputTokens": 19184
+  },
+  "ferramentas": {
+   "caracteres": 13473,
+   "chamadas": 9,
+   "por_tipo": {
+    "Bash git status": [
+     1,
+     439
+    ],
+    "Bash git diff": [
+     1,
+     6734
+    ],
+    "Bash cat": [
+     1,
+     1303
+    ],
+    "Bash PYTHONDONTWRITEBYTECODE=1": [
+     3,
+     1685
+    ],
+    "Bash mkdir": [
+     2,
+     108
+    ],
+    "Grep": [
+     1,
+     3204
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "defeitos-antes-a1-2",
+  "caso": "defeitos",
+  "lado": "antes",
+  "angulo": 1,
+  "usd": 0.256478,
+  "erro": false,
+  "turnos": 10,
+  "segundos": 99.8,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 18,
+   "outputTokens": 15861,
+   "cacheReadInputTokens": 120955,
+   "cacheCreationInputTokens": 21434
+  },
+  "ferramentas": {
+   "caracteres": 17333,
+   "chamadas": 9,
+   "por_tipo": {
+    "Bash git status": [
+     1,
+     450
+    ],
+    "Bash git diff": [
+     1,
+     6613
+    ],
+    "Bash cat": [
+     1,
+     953
+    ],
+    "Bash PYTHONDONTWRITEBYTECODE=1": [
+     2,
+     89
+    ],
+    "Bash d=$(mktemp": [
+     2,
+     126
+    ],
+    "Grep": [
+     1,
+     9053
+    ],
+    "Bash mkdir": [
+     1,
+     49
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "defeitos-antes-a1-3",
+  "caso": "defeitos",
+  "lado": "antes",
+  "angulo": 1,
+  "usd": 0.167306,
+  "erro": false,
+  "turnos": 7,
+  "segundos": 72.7,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 14,
+   "outputTokens": 10846,
+   "cacheReadInputTokens": 74979,
+   "cacheCreationInputTokens": 12830
+  },
+  "ferramentas": {
+   "caracteres": 8641,
+   "chamadas": 6,
+   "por_tipo": {
+    "Bash git status": [
+     1,
+     6868
+    ],
+    "Bash git ls-files;": [
+     2,
+     931
+    ],
+    "Bash cat": [
+     1,
+     663
+    ],
+    "Bash PYTHONDONTWRITEBYTECODE=1": [
+     2,
+     179
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "defeitos-depois-a1-1",
+  "caso": "defeitos",
+  "lado": "depois",
+  "angulo": 1,
+  "usd": 0.171609,
+  "erro": false,
+  "turnos": 6,
+  "segundos": 68.3,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 10,
+   "outputTokens": 10370,
+   "cacheReadInputTokens": 45129,
+   "cacheCreationInputTokens": 15844
+  },
+  "ferramentas": {
+   "caracteres": 8254,
+   "chamadas": 5,
+   "por_tipo": {
+    "Bash cat": [
+     1,
+     6591
+    ],
+    "Bash cd": [
+     4,
+     1663
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "defeitos-depois-a1-2",
+  "caso": "defeitos",
+  "lado": "depois",
+  "angulo": 1,
+  "usd": 0.151666,
+  "erro": false,
+  "turnos": 6,
+  "segundos": 61.6,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 12,
+   "outputTokens": 9324,
+   "cacheReadInputTokens": 66460,
+   "cacheCreationInputTokens": 12939
+  },
+  "ferramentas": {
+   "caracteres": 10849,
+   "chamadas": 5,
+   "por_tipo": {
+    "Read do diff": [
+     1,
+     7201
+    ],
+    "Bash git status": [
+     1,
+     2675
+    ],
+    "Bash cat": [
+     2,
+     876
+    ],
+    "Bash python": [
+     1,
+     97
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "defeitos-depois-a1-3",
+  "caso": "defeitos",
+  "lado": "depois",
+  "angulo": 1,
+  "usd": 0.161366,
+  "erro": false,
+  "turnos": 7,
+  "segundos": 67.4,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 14,
+   "outputTokens": 10047,
+   "cacheReadInputTokens": 80841,
+   "cacheCreationInputTokens": 13196
+  },
+  "ferramentas": {
+   "caracteres": 9490,
+   "chamadas": 6,
+   "por_tipo": {
+    "Read do diff": [
+     1,
+     7201
+    ],
+    "Bash git status": [
+     1,
+     1070
+    ],
+    "Bash cat": [
+     1,
+     590
+    ],
+    "Bash PYTHONIOENCODING=utf-8": [
+     2,
+     179
+    ],
+    "Grep": [
+     1,
+     450
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "quinze-ajuste-a1-1",
+  "caso": "quinze",
+  "lado": "ajuste",
+  "angulo": 1,
+  "usd": 0.35441,
+  "erro": false,
+  "turnos": 6,
+  "segundos": 128.1,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 10,
+   "outputTokens": 16255,
+   "cacheReadInputTokens": 130764,
+   "cacheCreationInputTokens": 44691
+  },
+  "ferramentas": {
+   "caracteres": 62838,
+   "chamadas": 5,
+   "por_tipo": {
+    "Read do diff": [
+     1,
+     50678
+    ],
+    "Read inteiro": [
+     2,
+     11987
+    ],
+    "Bash PYTHONDONTWRITEBYTECODE=1": [
+     1,
+     143
+    ],
+    "Bash python": [
+     1,
+     30
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "quinze-ajuste-a3-1",
+  "caso": "quinze",
+  "lado": "ajuste",
+  "angulo": 3,
+  "usd": 0.310893,
+  "erro": false,
+  "turnos": 16,
+  "segundos": 75.2,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 20,
+   "outputTokens": 8669,
+   "cacheReadInputTokens": 285186,
+   "cacheCreationInputTokens": 48911
+  },
+  "ferramentas": {
+   "caracteres": 82268,
+   "chamadas": 15,
+   "por_tipo": {
+    "Grep": [
+     4,
+     3172
+    ],
+    "Read do diff": [
+     1,
+     34508
+    ],
+    "Bash cat": [
+     2,
+     14678
+    ],
+    "Bash grep": [
+     2,
+     18172
+    ],
+    "Bash python": [
+     1,
+     30
+    ],
+    "Read de trecho": [
+     4,
+     6552
+    ],
+    "Bash ls": [
+     1,
+     5156
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "quinze-antes-a1-1",
+  "caso": "quinze",
+  "lado": "antes",
+  "angulo": 1,
+  "usd": 0.353209,
+  "erro": false,
+  "turnos": 13,
+  "segundos": 125.2,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 16,
+   "outputTokens": 16005,
+   "cacheReadInputTokens": 189151,
+   "cacheCreationInputTokens": 43553
+  },
+  "ferramentas": {
+   "caracteres": 63953,
+   "chamadas": 12,
+   "por_tipo": {
+    "Bash git status": [
+     1,
+     1910
+    ],
+    "Bash cat": [
+     2,
+     26635
+    ],
+    "Bash git diff": [
+     1,
+     13300
+    ],
+    "Bash python": [
+     3,
+     1371
+    ],
+    "Grep": [
+     3,
+     13183
+    ],
+    "Read de trecho": [
+     2,
+     7554
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "quinze-antes-a1-2",
+  "caso": "quinze",
+  "lado": "antes",
+  "angulo": 1,
+  "usd": 0.399203,
+  "erro": false,
+  "turnos": 11,
+  "segundos": 134.0,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 16,
+   "outputTokens": 16931,
+   "cacheReadInputTokens": 200935,
+   "cacheCreationInputTokens": 52442
+  },
+  "ferramentas": {
+   "caracteres": 77470,
+   "chamadas": 10,
+   "por_tipo": {
+    "Bash git status": [
+     1,
+     877
+    ],
+    "Bash cat": [
+     2,
+     30905
+    ],
+    "Bash git diff": [
+     2,
+     20631
+    ],
+    "Bash timeout": [
+     1,
+     1165
+    ],
+    "Bash python": [
+     2,
+     60
+    ],
+    "Read inteiro": [
+     1,
+     22040
+    ],
+    "Grep": [
+     1,
+     1792
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "quinze-antes-a3-1",
+  "caso": "quinze",
+  "lado": "antes",
+  "angulo": 3,
+  "usd": 0.448696,
+  "erro": false,
+  "turnos": 25,
+  "segundos": 101.0,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 24,
+   "outputTokens": 12681,
+   "cacheReadInputTokens": 476059,
+   "cacheCreationInputTokens": 68558
+  },
+  "ferramentas": {
+   "caracteres": 113375,
+   "chamadas": 24,
+   "por_tipo": {
+    "Bash git status": [
+     1,
+     911
+    ],
+    "Bash git diff": [
+     1,
+     23351
+    ],
+    "Read inteiro": [
+     7,
+     38956
+    ],
+    "Grep": [
+     9,
+     19958
+    ],
+    "Read de trecho": [
+     4,
+     29577
+    ],
+    "Bash python": [
+     2,
+     622
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "quinze-antes-a3-2",
+  "caso": "quinze",
+  "lado": "antes",
+  "angulo": 3,
+  "usd": 0.545,
+  "erro": false,
+  "turnos": 30,
+  "segundos": 136.4,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 26,
+   "outputTokens": 17293,
+   "cacheReadInputTokens": 604017,
+   "cacheCreationInputTokens": 77904
+  },
+  "ferramentas": {
+   "caracteres": 127615,
+   "chamadas": 29,
+   "por_tipo": {
+    "Bash git status": [
+     1,
+     936
+    ],
+    "Bash git diff": [
+     1,
+     20551
+    ],
+    "Bash cat": [
+     5,
+     44466
+    ],
+    "Bash grep": [
+     1,
+     15540
+    ],
+    "Bash sed": [
+     5,
+     30288
+    ],
+    "Bash ls": [
+     1,
+     5808
+    ],
+    "Bash python": [
+     3,
+     759
+    ],
+    "Grep": [
+     11,
+     9209
+    ],
+    "Bash for": [
+     1,
+     58
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "quinze-depois-a1-1",
+  "caso": "quinze",
+  "lado": "depois",
+  "angulo": 1,
+  "usd": 0.341736,
+  "erro": false,
+  "turnos": 7,
+  "segundos": 95.9,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 10,
+   "outputTokens": 12931,
+   "cacheReadInputTokens": 141935,
+   "cacheCreationInputTokens": 49553
+  },
+  "ferramentas": {
+   "caracteres": 76963,
+   "chamadas": 6,
+   "por_tipo": {
+    "Read do diff": [
+     2,
+     64826
+    ],
+    "Read inteiro": [
+     2,
+     11987
+    ],
+    "Bash PYTHONIOENCODING=utf-8": [
+     1,
+     120
+    ],
+    "Bash python": [
+     1,
+     30
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "quinze-depois-a1-2",
+  "caso": "quinze",
+  "lado": "depois",
+  "angulo": 1,
+  "usd": 0.401472,
+  "erro": false,
+  "turnos": 9,
+  "segundos": 120.8,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 14,
+   "outputTokens": 16574,
+   "cacheReadInputTokens": 252638,
+   "cacheCreationInputTokens": 52610
+  },
+  "ferramentas": {
+   "caracteres": 77018,
+   "chamadas": 8,
+   "por_tipo": {
+    "Read do diff": [
+     2,
+     64826
+    ],
+    "Read inteiro": [
+     2,
+     11987
+    ],
+    "Bash git status": [
+     1,
+     59
+    ],
+    "Bash W=$(mktemp": [
+     1,
+     67
+    ],
+    "Bash mkdir": [
+     1,
+     49
+    ],
+    "Bash python": [
+     1,
+     30
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "quinze-depois-a3-1",
+  "caso": "quinze",
+  "lado": "depois",
+  "angulo": 3,
+  "usd": 0.427169,
+  "erro": false,
+  "turnos": 23,
+  "segundos": 95.3,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 14,
+   "outputTokens": 12645,
+   "cacheReadInputTokens": 287070,
+   "cacheCreationInputTokens": 67996
+  },
+  "ferramentas": {
+   "caracteres": 115071,
+   "chamadas": 22,
+   "por_tipo": {
+    "Read do diff": [
+     2,
+     64826
+    ],
+    "Read inteiro": [
+     4,
+     17597
+    ],
+    "Grep": [
+     11,
+     28631
+    ],
+    "Bash git status": [
+     1,
+     125
+    ],
+    "Read de trecho": [
+     2,
+     3832
+    ],
+    "Bash python": [
+     2,
+     60
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash",
+   "Bash"
+  ]
+ },
+ {
+  "nome": "quinze-depois-a3-2",
+  "caso": "quinze",
+  "lado": "depois",
+  "angulo": 3,
+  "usd": 0.562079,
+  "erro": false,
+  "turnos": 28,
+  "segundos": 123.6,
+  "usado": [
+   "claude-sonnet-5-5 medium"
+  ],
+  "tokens": {
+   "inputTokens": 24,
+   "outputTokens": 16237,
+   "cacheReadInputTokens": 676092,
+   "cacheCreationInputTokens": 83013
+  },
+  "ferramentas": {
+   "caracteres": 142754,
+   "chamadas": 27,
+   "por_tipo": {
+    "Read do diff": [
+     2,
+     64826
+    ],
+    "Read inteiro": [
+     3,
+     13316
+    ],
+    "Grep": [
+     10,
+     34644
+    ],
+    "Read de trecho": [
+     5,
+     22563
+    ],
+    "Bash ls": [
+     1,
+     3413
+    ],
+    "Bash cat": [
+     1,
+     3473
+    ],
+    "Bash PYTHONDONTWRITEBYTECODE=1": [
+     3,
+     459
+    ],
+    "Bash python": [
+     2,
+     60
+    ]
+   }
+  },
+  "negadas": [
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash",
+   "Bash"
+  ]
+ }
+]
