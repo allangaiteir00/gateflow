@@ -748,6 +748,20 @@ def relatorio(angulo, *classes, declara=None):
     return "\n\n".join([*achados, f"REVISÃO · ângulo {angulo} · achados: {quantos} · OK"])
 
 
+def chama_skill(ident, minuto, skill="code-review", **consumo):
+    """O subagente chamando uma skill."""
+    evento = pedido(ident, minuto, **{"saida": 1, **consumo})
+    evento["message"]["content"] = [{"type": "tool_use", "id": f"s-{ident}", "name": "Skill",
+                                     "input": {"skill": skill, "args": "medium --max-findings all main...HEAD"}}]
+    return evento
+
+
+def relatorio_da_skill(*classes):
+    """Relatório no formato do prompt da revisão local, com um achado por classe."""
+    achados = [f"ACHADO 1.{i} · {c} · app.py:{i}\nResumo e cenário de falha." for i, c in enumerate(classes, 1)]
+    return "\n\n".join([*achados, f"REVISÃO · code-review · achados: {len(classes)} · OK"])
+
+
 class RendimentoDaRevisao(Avaliacao):
     REVISOR = "gateflow:multi-angle-reviewer"
 
@@ -925,6 +939,37 @@ class RendimentoDaRevisao(Avaliacao):
         r = self.roda("--branch", BRANCH, "--projeto", "loja", "--salva")
         self.assertNotIn("Rendimento da revisão", r.stdout)
         self.assertEqual(self.registros()[-1]["revisao"], {})
+
+    def grava_pela_skill(self, principal, *execucoes, pais=None):
+        """Subagentes genéricos; pais liga o número de uma execução ao da que a abriu."""
+        self.grava(principal, *execucoes, agente="general-purpose")
+        for filho, pai in (pais or {}).items():
+            meta = self.casa / f".claude/projects/exemplo/aaaa1111/subagents/agent-{filho}.meta.json"
+            meta.write_text(json.dumps({"agentType": "general-purpose", "parentAgentId": str(pai)}), encoding="utf-8")
+
+    def test_revisao_pela_skill_conta_com_o_custo_do_que_ela_abriu(self):
+        principal = [pedido("m1", 0, saida=1), fala("m2", 10, "DECISÃO 1.1: aceito")]
+        chamou = [chama_skill("a1", 1, entrada=100_000), devolve("a2", 6, relatorio_da_skill("impeditivo", "sugestão"))]
+        # a skill roda num subagente próprio, que o dela abre; o dele abre outro
+        dentro = [pedido("f1", 2, entrada=200_000, saida=1), fala("f2", 5, '[{"file": "app.py", "line": 1}]')]
+        abaixo = [pedido("n1", 3, entrada=50_000, saida=1)]
+        self.grava_pela_skill(principal, chamou, dentro, abaixo, pais={1: 0, 2: 1})
+        dados = self.avalia_loja()["revisao"]
+        self.assertEqual(list(dados), ["code-review"])
+        revisao = dados["code-review"]
+        self.assertEqual((revisao["chamadas"], revisao["sem_contagem"], *self.contagem(revisao)), (1, 0, 2, 1, 1, 0, 1))
+        self.assertEqual(list(revisao["por_angulo"]), ["todos"])
+        self.assertAlmostEqual(revisao["usd"], (350_000 * 4 + 5 * 20) / 1e6, places=5)
+
+    def test_skill_de_revisao_sem_a_linha_final_fica_sem_contagem(self):
+        self.grava_pela_skill([pedido("m1", 0, saida=1)], [chama_skill("a1", 1), fala("a2", 2, "não rodou")])
+        dados = self.avalia_loja()["revisao"]["code-review"]
+        self.assertEqual((dados["chamadas"], dados["sem_contagem"], dados["achados"]), (1, 1, None))
+
+    def test_outra_skill_no_subagente_nao_e_revisao(self):
+        self.grava_pela_skill([pedido("m1", 0, saida=1)],
+                              [chama_skill("a1", 1, skill="simplify"), devolve("a2", 2, relatorio_da_skill("sugestão"))])
+        self.assertEqual(self.avalia_loja()["revisao"], {})
 
     def test_revisao_de_outra_branch_fica_de_fora(self):
         fora = {**devolve("b1", 2, relatorio("2", "sugestão")), "gitBranch": "feat/outra"}

@@ -85,7 +85,7 @@ Depois, abra uma sessão nova. Para atualizar sozinho: `/plugin` > Marketplaces 
 | Projeto novo | `/gateflow:setup-project o que é o projeto` |
 
 Skills internas, chamadas pelo fluxo: `implement-issue`, `implementation-workflow`, `evidence`, `review-pr`.
-Agentes: `issue-auditor`, `ux-designer`, `ui-tester`, `multi-angle-reviewer`.
+Agentes: `issue-auditor`, `ux-designer`, `ui-tester`. Sem revisão por IA no CI, a revisão do diff usa o `/code-review` do Claude Code, no Sonnet ([decisão 0007](docs/decisions/0007-revisor-e-seguranca.md)).
 
 O gate usa os comandos do projeto (`CLAUDE.md`, README, CI). Em projeto Django, o fluxo carrega também `skills/implementation-workflow/references/django.md`.
 

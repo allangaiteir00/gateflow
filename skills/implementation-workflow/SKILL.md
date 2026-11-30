@@ -49,8 +49,8 @@ quantidade de código. Três regras valem do início ao fim:
   Delegue por economia real de turnos (varredura ampla de arquivos de referência; conferência de
   saída volumosa de que só a conclusão interessa), nunca por hábito.
   Agente roda em `model: sonnet` quando o trabalho é mecânico — ler e citar, montar JSON, rodar
-  ferramenta (`issue-auditor`, `ui-tester`) — ou quando a medição mostrou que basta
-  (`multi-angle-reviewer`); o `ux-designer` usa o modelo da sessão.
+  ferramenta (`issue-auditor`, `ui-tester`) — ou quando a medição mostrou que basta (o subagente da
+  revisão local, seção 6); o `ux-designer` usa o modelo da sessão.
 
 Enquanto espera qualquer chamada em background (agente ou comando), **não chame ferramenta
 nenhuma** — nem agente "de preenchimento", nem `ScheduleWakeup` para conferir se terminou. O harness
@@ -178,8 +178,7 @@ instrumentação multiplica o tempo da suíte. Lacuna fecha com **teste novo**, 
 ## 6. Revisão: a do CI quando existir, sem fluxo próprio em paralelo
 
 **Projeto sem revisão por IA no CI** (nenhum job que poste a revisão na PR, e o modo Local): a
-revisão é o agente `multi-angle-reviewer` sobre o diff, antes da evidência (bloco **Revisão local**,
-abaixo).
+revisão é o `/code-review` sobre o diff, antes da evidência (bloco **Revisão local**, abaixo).
 
 **Projeto com revisão por IA no CI:** o primeiro round dela **é** a revisão (trate os achados pela
 seção 9). **Não construa uma segunda revisão equivalente por padrão** — revisão local só quando a PR
@@ -209,19 +208,29 @@ concreta, corrija só o que é real **e** está no escopo. O resto vai para a se
 **Releia o texto exato da restrição de escopo antes de descartar um achado como "fora de escopo".**
 "Não tocar o módulo X" pode não cobrir os testes dele.
 
-**Revisão local (projeto sem revisão por IA no CI, ou PR que ainda não pode ser aberta):** vertentes
-1-8 delegáveis ao agente `multi-angle-reviewer`, uma chamada por vertente, em paralelo, com o diff
-num arquivo que todas leem: gere uma vez
-(`git diff --merge-base <base> --output=temp/diff-<issue>.patch`, refeito depois de corrigir) e passe
-o caminho no prompt, com os arquivos novos ainda não rastreados; a 9 fica com você.
-1. Linha a linha (o hunk e a função ao redor) · 2. Comportamento removido (a invariante da linha
-deletada continua valendo?) · 3. Rastreamento cross-file (quem chama, quem é chamado) · 4. Reuso
-(reinventa algo do código compartilhado ou do design system?) · 5. Simplificação · 6. Eficiência (I/O
-redundante, N+1) · 7. Altitude (camada certa ou band-aid sobre infra compartilhada?) · 8. Convenções
-(só violação citável: regra exata + linha exata) · 9. **Contrato da issue** — releia cada critério de
-aceite e confirme que existe teste ou comportamento correspondente; é barato e não precisa de agente.
+**Revisão local (projeto sem revisão por IA no CI, ou PR que ainda não pode ser aberta):** é o
+`/code-review` do Claude Code, chamado por um subagente para rodar no Sonnet. Faça um commit do que
+faltar na branch da tarefa (no modo Local, não precisa ser o final) e chame um agente
+`general-purpose`, `model: sonnet`, em primeiro plano, com este prompt e a base preenchida
+(`origin/<base>` quando houver remoto):
 
-**Calibre o esforço ao tamanho do diff:** diff pequeno pede só os ângulos que se aplicam, não os oito.
+```text
+Chame a skill `code-review` com os argumentos `medium --max-findings all <base>...HEAD`. Quando ela
+voltar, não verifique nem corrija nada: devolva todos os achados, sem juntar nem cortar. Cada um
+começa por uma linha `ACHADO 1.<n> · <classe> · <arquivo>:<linha>`, com a classe `impeditivo`
+(severidade important) ou `sugestão` (as outras), seguida do resumo e do cenário de falha. Termine
+com a linha `REVISÃO · code-review · achados: <total> · <veredito>`, com o veredito
+`REQUER MUDANÇAS` (há impeditivo) ou `OK`, e nada depois dela.
+```
+
+O nível é sempre `medium`, escrito na chamada: sem ele, a skill repete o último que o dev digitou.
+Outro nível só a pedido do dev. Skill indisponível ou relato sem a linha `REVISÃO` é etapa que não
+rodou (seção 1). Ela não verifica o que acha: verifique cada achado (acima) e escreva na conversa
+`DECISÃO 1.<n>: aceito` ou `DECISÃO 1.<n>: descartado (motivo)`; aceito é o que procede, corrigido
+agora ou registrado. Ficam com você, porque ela só lê o `CLAUDE.md`: as **convenções** dos guias e
+de `docs/licoes.md` (só violação citável: regra exata + linha exata; divergindo, vale o guia) e o
+**contrato da issue** (releia cada critério de aceite e confirme que existe teste ou comportamento
+correspondente).
 
 **Segurança:** antes da evidência, com ou sem revisão no CI (salvo CI que já faça a de segurança),
 faça um commit do que faltar na branch da tarefa (no modo Local, não precisa ser o final) e rode
@@ -307,8 +316,9 @@ Front tem checklist próprio em `references/front.md`.
 - [ ] Rodada de teste escopada pelo diff, nunca repetida no mesmo estado de código; cada filtro e
       ordenação testado pelo ponto de entrada real.
 - [ ] Cobertura uma vez só, depois da revisão; lacuna fechada com teste.
-- [ ] Sem revisão por IA no CI: `multi-angle-reviewer` antes da evidência. Com ela: rodada anterior
-      lida antes de commitar e falha diagnosticada pelo *step*.
+- [ ] Sem revisão por IA no CI: `code-review` em subagente antes da evidência, e guias e contrato da
+      issue conferidos por você. Com ela: rodada anterior lida antes de commitar e falha
+      diagnosticada pelo *step*.
 - [ ] Antes da evidência, `checks.py seguranca`; se pedir, `security-review`.
 - [ ] Achados verificados antes de agir e varridos na branch inteira; N+1 fechado por contagem.
 - [ ] Bug real corrigido com teste; corpo da PR com desvios, o que foi mantido e os riscos.
