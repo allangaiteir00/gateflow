@@ -2,9 +2,10 @@
 
   python portao.py        (a entrada do hook, em JSON, vem pela stdin)
 Só age quando há plano em andamento (temp/plano-*.md) para a branch enviada; fora disso não imprime
-nada. Com bloqueio, nega; sem bloqueio, pede a confirmação do dev. A decisão vai no JSON e o código de
-saída é sempre 0. GATEFLOW_PORTOES=0 desliga. Trava contra descuido, não contra quem quer passar:
-alias, script e `bash -c` não são lidos.
+nada. Exceção: `gh pr create` com o `--head` em variável, havendo tarefa em andamento, pede a
+confirmação. Com bloqueio, nega; sem bloqueio, pede a confirmação do dev. A decisão vai no JSON e o
+código de saída é sempre 0. GATEFLOW_PORTOES=0 desliga. Trava contra descuido, não contra quem quer
+passar: alias, script e `bash -c` não são lidos.
 """
 
 import json
@@ -44,9 +45,13 @@ def sem_blocos(texto, ps):
         linhas.append(linha)
         for fim in re.findall(r"(?<!<)<<(?!<)-?[ \t]*['\"\\]?([A-Za-z_][\w.-]*)", linha):
             # sem a linha de fechamento não é heredoc (`1<<n`, `<<` entre aspas): nada é descartado
-            ate = next((i for i, outra in enumerate(resto) if outra.strip() == fim), None)
+            # dentro de `$(`, o Bash também fecha com `FIM)`, e o que vem depois de FIM é comando
+            com_parentese = fim + ")" if "$(" in linha else None
+            ate = next((i for i, outra in enumerate(resto) if outra.strip() == fim
+                        or (com_parentese and outra.lstrip().startswith(com_parentese))), None)
             if ate is not None:
-                del resto[:ate + 1]
+                sobra = resto[ate].strip().removeprefix(fim)
+                resto[:ate + 1] = [sobra] if sobra else []
     return "\n".join(linhas)
 
 
@@ -99,10 +104,11 @@ def le(texto, i, ps, dentro=False):
                     break
                 if c == '"' and texto.startswith("$(", i):  # o que está no $( ) roda mesmo entre aspas
                     internos, j = le(texto, i + 2, ps, dentro=True)
-                    todos += internos if ps else [["("], *internos, [")"]]
-                    palavra += texto[i:j + 1]
-                    i = j + 1
-                    continue
+                    if j < fim:  # sem achar o `)` a leitura se perdeu: o trecho segue como texto
+                        todos += internos if ps else [["("], *internos, [")"]]
+                        palavra += texto[i:j + 1]
+                        i = j + 1
+                        continue
                 aspas = c == '"' and d == escape and (ps or texto[i + 1:i + 2] in ('"', "\\", "$", "`", "\n"))
                 if aspas or (ansi and d == "\\"):
                     i += 1

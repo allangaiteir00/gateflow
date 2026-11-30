@@ -125,7 +125,7 @@ class Silencio(Base):
             "git push origin refs/tags/v1", "git push --help", "gh pr create --help",
             "gh pr create --dry-run --fill", "cat <<'FIM-DOC'\ngit push\nFIM-DOC", "cat <<FIM.\ngit push\nFIM.",
             "echo '$(git push)'", 'echo "\\$(git push)"', r"echo $'it\'s; git push'",
-            "git push -fno ci.skip origin",
+            "git push -fno ci.skip origin", 'git commit -m "$(cat <<EOF\ngit push\nEOF)"',
         )
         for comando in casos:
             with self.subTest(comando):
@@ -316,7 +316,8 @@ class Comandos(Base):
             'saida="$(git push 2>&1)"', 'echo "ok: $(git push)"', 'echo "$(echo "$(git push)")"',
             """echo "$(echo ')'; git push)" """, 'echo "$( (date); git push)"', 'echo "$((1+1))" && git push',
             r"echo $'it\'s' && git push", r"echo $'a\\' && git push", "git push -fo ci.skip origin",
-            "git push -od origin",
+            "git push -od origin", 'git commit -m "$(cat <<EOF\nit\'s\nEOF)" && git push',
+            'echo "$(echo ${x//(/_})" && git push',  # parêntese sem par: o trecho segue como texto
         )
         for comando in casos:
             with self.subTest(comando):
