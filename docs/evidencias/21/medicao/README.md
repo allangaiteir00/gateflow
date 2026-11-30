@@ -4,13 +4,14 @@ A decisão e a tabela com os números estão no [ADR 0007](../../../decisions/00
 
 | Programa | O que faz | Gasta uso |
 |---|---|---|
-| `comparacao.py` | roda o `multi-angle-reviewer` (ângulos 1, 2, 3 e 8) e o `/code-review medium` nos mesmos diffs | sim, teto de US$ 8 |
+| `comparacao.py` | roda o `multi-angle-reviewer` (ângulos 1, 2, 3 e 8) e o `/code-review medium`, com e sem o limite de achados, nos mesmos diffs | sim, teto de US$ 8 |
 | `fixture_loja.py` | monta o diff com 15 defeitos; o de 25 é o [`fixture_revisor.py`](../../13/medicao/fixture_revisor.py) | não |
 | `gatilho.py` | conta em quantas PRs mergeadas o `checks.py seguranca` pediria a revisão | não |
 | `sonda_seguranca.py` | uma execução do `/security-review` restrito a um intervalo | sim, teto de US$ 0,80 |
 
 ```
 python docs/evidencias/21/medicao/comparacao.py --execucoes 2 --brutos <pasta fora do repositório>
+python docs/evidencias/21/medicao/comparacao.py --bracos nativo-todos --execucoes 2
 python docs/evidencias/21/medicao/gatilho.py
 python docs/evidencias/21/medicao/sonda_seguranca.py
 ```
@@ -26,7 +27,7 @@ python docs/evidencias/21/medicao/sonda_seguranca.py
 No revisor, uma execução é a união dos quatro ângulos; o mesmo defeito visto por dois ângulos conta uma vez.
 
 ## Resultados guardados
-- `resultados/revisor/` e `resultados/nativo/`: o texto de cada chamada, com o caminho da máquina trocado por `<repo>`.
+- `resultados/revisor/`, `resultados/nativo/` e `resultados/nativo-todos/`: o texto de cada chamada, com o caminho da máquina trocado por `<repo>`.
 - `resultados/execucoes.json` e `gastos.jsonl`: tokens, US$ estimado, tempo, ferramentas e comandos negados.
 - `resultados/gatilho.json`: o que o gatilho disse de cada PR, até o commit anotado no arquivo.
 - `resultados/sondas.md`: `/security-review` com intervalo e `/verify` chamado pelo modelo.

@@ -795,6 +795,136 @@
      }
     }
    }
+  },
+  {
+   "braco": "nativo-todos",
+   "diff": "loja",
+   "execucao": 1,
+   "usd": 0.107153,
+   "segundos": 43.1,
+   "chamadas": {
+    "revisao": {
+     "usd": 0.1071533,
+     "erro": false,
+     "fim": "success",
+     "turnos": 0,
+     "segundos": 43.1,
+     "ferramentas": {
+      "Bash": 4
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 5977,
+       "cacheReadInputTokens": 112008,
+       "cacheCreationInputTokens": 14465,
+       "costUSD": 0.1071533
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "nativo-todos",
+   "diff": "linha",
+   "execucao": 1,
+   "usd": 0.115458,
+   "segundos": 48.1,
+   "chamadas": {
+    "revisao": {
+     "usd": 0.115458,
+     "erro": false,
+     "fim": "success",
+     "turnos": 0,
+     "segundos": 48.1,
+     "ferramentas": {
+      "Bash": 3,
+      "Glob": 1,
+      "Grep": 1,
+      "Read": 3
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 8,
+       "outputTokens": 7404,
+       "cacheReadInputTokens": 85345,
+       "cacheCreationInputTokens": 13147,
+       "costUSD": 0.115458
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "nativo-todos",
+   "diff": "linha",
+   "execucao": 2,
+   "usd": 0.104732,
+   "segundos": 43.1,
+   "chamadas": {
+    "revisao": {
+     "usd": 0.1047324,
+     "erro": false,
+     "fim": "success",
+     "turnos": 0,
+     "segundos": 43.1,
+     "ferramentas": {
+      "Bash": 4
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 6191,
+       "cacheReadInputTokens": 111449,
+       "cacheCreationInputTokens": 12663,
+       "costUSD": 0.1047324
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "nativo-todos",
+   "diff": "loja",
+   "execucao": 2,
+   "usd": 0.110456,
+   "segundos": 43.8,
+   "chamadas": {
+    "revisao": {
+     "usd": 0.11045569999999999,
+     "erro": false,
+     "fim": "success",
+     "turnos": 0,
+     "segundos": 43.8,
+     "ferramentas": {
+      "Bash": 3,
+      "Glob": 1,
+      "Grep": 1,
+      "Read": 4
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 12,
+       "outputTokens": 6085,
+       "cacheReadInputTokens": 132717,
+       "cacheCreationInputTokens": 14524,
+       "costUSD": 0.11045569999999999
+      }
+     }
+    }
+   }
   }
  ]
 }

@@ -3,8 +3,9 @@
   python docs/evidencias/21/medicao/comparacao.py --bracos revisor nativo --diffs linha loja --execucoes 2
 
 Uma execução do "revisor" são quatro chamadas em paralelo (ângulos 1, 2, 3 e 8), como na revisão local do fluxo,
-com o diff num arquivo. Uma execução do "nativo" é um `/code-review medium main...<branch>`. Os dois em Sonnet 5.5,
-esforço médio, com as mesmas ferramentas de leitura. Cada execução usa um repositório novo. O texto de cada
+com o diff num arquivo. Uma execução do "nativo" é um `/code-review medium main...<branch>`; o "nativo-todos" passa
+também `--max-findings all`, que tira o limite de achados. Todos em Sonnet 5.5, esforço médio, com as mesmas
+ferramentas de leitura. Cada execução usa um repositório novo. O texto de cada
 chamada fica em resultados/<braco>/, o consumo em resultados/execucoes.json e o gasto em resultados/gastos.jsonl.
 """
 
@@ -133,7 +134,8 @@ def roda(braco, diff, n, brutos):
         shutil.rmtree(plugin, ignore_errors=True)
     else:
         extras = ["--allowedTools", *LEITURA, "Task", "Agent", "Skill", "ReportFindings"]
-        chamadas = {"revisao": chama(raiz, extras, f"/code-review medium main...{branch}\n", 2.0,
+        limite, teto = ("--max-findings all ", 0.3) if braco == "nativo-todos" else ("", 2.0)
+        chamadas = {"revisao": chama(raiz, extras, f"/code-review medium {limite}main...{branch}\n", teto,
                                      bruto(f"{braco}-{diff}-{n}"))}
     usd = sum(c["usd"] for c in chamadas.values())
     pasta = RESULTADOS / braco
@@ -160,7 +162,8 @@ def roda(braco, diff, n, brutos):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--bracos", nargs="+", choices=("revisor", "nativo"), default=["revisor", "nativo"])
+    ap.add_argument("--bracos", nargs="+", choices=("revisor", "nativo", "nativo-todos"),
+                    default=["revisor", "nativo"])
     ap.add_argument("--diffs", nargs="+", choices=("linha", "loja"), default=["linha", "loja"])
     ap.add_argument("--execucoes", type=int, default=1)
     ap.add_argument("--primeira", type=int, default=1)
