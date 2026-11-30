@@ -1,0 +1,200 @@
+{
+ "ate": "3fad1a7249db279668739e5d2bbfff3ba61566e1",
+ "prs": 31,
+ "pedem": 13,
+ "prs_por_regra": {
+  "automação ou hook": 8,
+  "execução de comando": 7,
+  "segredo ou TLS": 2,
+  "permissões do Claude Code": 1
+ },
+ "detalhe": [
+  {
+   "pr": 1,
+   "pede": true,
+   "motivos": [
+    ".github/workflows/ci.yml: automação ou hook",
+    "tools/verifica.py: execução de comando"
+   ]
+  },
+  {
+   "pr": 2,
+   "pede": true,
+   "motivos": [
+    ".github/workflows/ci.yml: automação ou hook",
+    "tools/ux-check/check.js: segredo ou TLS",
+    "tools/ux-check/teste-check.mjs: segredo ou TLS"
+   ]
+  },
+  {
+   "pr": 30,
+   "pede": true,
+   "motivos": [
+    ".github/workflows/ci.yml: automação ou hook"
+   ]
+  },
+  {
+   "pr": 31,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 32,
+   "pede": true,
+   "motivos": [
+    "tools/evaluate.py: execução de comando"
+   ]
+  },
+  {
+   "pr": 33,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 34,
+   "pede": true,
+   "motivos": [
+    "tools/context.py: execução de comando"
+   ]
+  },
+  {
+   "pr": 35,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 36,
+   "pede": true,
+   "motivos": [
+    ".github/workflows/ci.yml: automação ou hook"
+   ]
+  },
+  {
+   "pr": 37,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 38,
+   "pede": true,
+   "motivos": [
+    "evals/roda.py: execução de comando",
+    "evals/roda.py: segredo ou TLS"
+   ]
+  },
+  {
+   "pr": 40,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 41,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 42,
+   "pede": true,
+   "motivos": [
+    ".github/workflows/ci.yml: automação ou hook"
+   ]
+  },
+  {
+   "pr": 44,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 45,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 46,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 47,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 56,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 57,
+   "pede": true,
+   "motivos": [
+    ".claude/settings.json: permissões do Claude Code"
+   ]
+  },
+  {
+   "pr": 60,
+   "pede": true,
+   "motivos": [
+    "hooks/hooks.json: automação ou hook",
+    "tools/retomada.py: execução de comando"
+   ]
+  },
+  {
+   "pr": 61,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 62,
+   "pede": true,
+   "motivos": [
+    "hooks/hooks.json: automação ou hook"
+   ]
+  },
+  {
+   "pr": 63,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 64,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 66,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 67,
+   "pede": true,
+   "motivos": [
+    "hooks/hooks.json: automação ou hook",
+    "tools/portao.py: execução de comando"
+   ]
+  },
+  {
+   "pr": 68,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 69,
+   "pede": false,
+   "motivos": []
+  },
+  {
+   "pr": 70,
+   "pede": true,
+   "motivos": [
+    "tools/checks.py: execução de comando"
+   ]
+  },
+  {
+   "pr": 71,
+   "pede": false,
+   "motivos": []
+  }
+ ]
+}

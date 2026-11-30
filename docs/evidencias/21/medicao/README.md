@@ -1,0 +1,32 @@
+# Medições da issue #21
+
+A decisão e a tabela com os números estão no [ADR 0007](../../../decisions/0007-revisor-e-seguranca.md).
+
+| Programa | O que faz | Gasta uso |
+|---|---|---|
+| `comparacao.py` | roda o `multi-angle-reviewer` (ângulos 1, 2, 3 e 8) e o `/code-review medium` nos mesmos diffs | sim, teto de US$ 8 |
+| `fixture_loja.py` | monta o diff com 15 defeitos; o de 25 é o [`fixture_revisor.py`](../../13/medicao/fixture_revisor.py) | não |
+| `gatilho.py` | conta em quantas PRs mergeadas o `checks.py seguranca` pediria a revisão | não |
+| `sonda_seguranca.py` | uma execução do `/security-review` restrito a um intervalo | sim, teto de US$ 0,80 |
+
+```
+python docs/evidencias/21/medicao/comparacao.py --execucoes 2 --brutos <pasta fora do repositório>
+python docs/evidencias/21/medicao/gatilho.py
+python docs/evidencias/21/medicao/sonda_seguranca.py
+```
+
+## Como a correção foi feita
+À mão, relato por relato, contra o gabarito de cada diff (em [`execucoes.json`](../resultados/execucoes.json)). Um defeito conta quando o relato descreve a causa certa no arquivo certo. A nota de cada execução está em [`notas.json`](../resultados/notas.json):
+
+- `na_lista`: defeitos entre os achados do relato.
+- `alem_do_limite`: defeitos que o `/code-review` só citou numa nota, por passarem do limite de 10 achados do esforço médio.
+- `nao_procedem`: achados falsos.
+- `fora_do_gabarito`: achados verdadeiros que o gabarito não previa.
+
+No revisor, uma execução é a união dos quatro ângulos; o mesmo defeito visto por dois ângulos conta uma vez.
+
+## Resultados guardados
+- `resultados/revisor/` e `resultados/nativo/`: o texto de cada chamada, com o caminho da máquina trocado por `<repo>`.
+- `resultados/execucoes.json` e `gastos.jsonl`: tokens, US$ estimado, tempo, ferramentas e comandos negados.
+- `resultados/gatilho.json`: o que o gatilho disse de cada PR, até o commit anotado no arquivo.
+- `resultados/sondas.md`: `/security-review` com intervalo e `/verify` chamado pelo modelo.
