@@ -1,3 +1,4 @@
+import subprocess
 import unittest
 
 from apoio import Caso
@@ -144,6 +145,20 @@ class AntesDaPR(Caso):
     def adr(self, nome="0003-minha.md"):
         self.escreve(self.projeto, f"docs/decisions/{nome}", "adr")
         self.commita(self.projeto)
+
+    def test_gh_ausente_ou_lento_nao_esconde_os_bloqueios(self):
+        self.resumo.unlink()
+        self.adr()
+        for erro in (FileNotFoundError("gh"), subprocess.TimeoutExpired("gh", 60)):
+            def falha(pedido, erro=erro):
+                raise erro
+
+            with self.subTest(type(erro).__name__):
+                self.gh["pr list"] = falha
+                r = self.checa()
+                self.assertEqual(r.codigo, 1, r.saida)
+                self.assertIn("BLOQUEIO: falta a evidência", r.saida)
+                self.assertIn("aviso: não consegui consultar o GitHub (gh pr list)", r.saida)
 
     def test_tudo_certo_libera(self):
         saida = self.libera(f"Closes #7\n\n## Evidência\n[RESUMO.md]({LINK})\n")
