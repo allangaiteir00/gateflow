@@ -55,6 +55,7 @@ PARADAS = {
                                 ' O hook do plugin ainda pede confirmação no app, e a negativa dele se resolve,'
                                 ' não se contorna.\n', ""),
         ("references/rules.md", 'versionada depois do "pode abrir" e', "versionada e"),
+        ("references/rules.md", "Irreversível, público, segredo", "Irreversível, segredo"),
         ("references/session-states.md", '"pode abrir" e PR aberta', "PR aberta"),
         ("references/modes.md", "; evidência antes do commit final", ""),
         ("skills/implement-issue/SKILL.md", "Fora dessas duas paradas", "Fora da parada no plano"),
@@ -68,7 +69,7 @@ PARADAS = {
         ("skills/evidence/SKILL.md", "O que você produz é **material para o dev decidir**, não uma entrega. Ele decide se a PR abre,\ne o que do texto vai para a PR. Você **não abre PR, não roda `gh pr create`, não\nposta comentário e não commita nada.**\n", ""),
         ("skills/evidence/SKILL.md", " e o estado: **PR NÃO ABERTA**", ""),
         ("skills/evidence/SKILL.md", 'depois do "pode abrir", com a evidência já versionada', "com a evidência já versionada"),
-        ("skills/evidence/SKILL.md", '2. **Não abra a PR, não poste, não commite.** Nem "para adiantar". O `temp/` existe justamente para\n   o material esperar pela decisão.\n3. **Termine dizendo o caminho do `RESUMO.md`**, e nada mais. Sem "quer que eu abra a PR?" — ele\n   responde quando decidir.\n', ""),
+        ("skills/evidence/SKILL.md", '2. **Não abra a PR, não poste, não commite.** Nem "para adiantar". O `temp/` existe justamente para\n   o material esperar pela decisão.\n3. **Termine com o caminho do `RESUMO.md`, o que falta decidir e os desvios:** cada pergunta inteira\n   (ou "nada a decidir") e uma linha por desvio; o caminho sozinho não basta. Sem "quer que eu abra a\n   PR?" — ele responde quando decidir.\n', ""),
         ("skills/implementation-workflow/SKILL.md", ', "pode abrir" ou nenhuma>', " ou nenhuma>"),
         ("skills/implementation-workflow/SKILL.md", ",\ne é o que o dev lê para decidir se a PR abre.", "."),
         ("skills/implementation-workflow/SKILL.md", 'Nada é publicado antes do\n"pode abrir"; com ele, o agente faz o push', "O agente faz o push"),

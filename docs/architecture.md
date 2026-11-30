@@ -43,7 +43,7 @@ flowchart TD
     PR --> RP["review-pr até não haver pendência"]
 ```
 
-- **Duas paradas:** "implemento?" depois do plano e "pode abrir" depois da evidência. O merge nunca é do fluxo.
+- **Duas paradas:** "implemento?" depois do plano e "pode abrir" depois da evidência. O merge nunca é do fluxo. Fora delas, o que a IA decide, o que pergunta e onde cada decisão aparece sai de `rules.md` ("Decisões").
 - **Pedido em texto** (`start.md` §2): o vago ganha perguntas, o rascunho da tarefa e uma parada a mais, antes de criá-la; no claro, o rascunho vai com o plano e o "implemento?" pede também o sim para criar. O rascunho segue o template do projeto ou o esqueleto de [doc-templates](../references/doc-templates.md).
 - **Modo Local (MVP):** a tarefa é um arquivo, não há PR e a entrega é um commit ([modos](../references/modes.md)).
 - **Retomada:** o plano e as decisões ficam em `temp/plano-<issue>.md`. O hook procura os planos em todos os worktrees do repositório e põe no contexto um resumo do da branch atual ou, sem ele, uma linha para cada uma de até três tarefas em andamento mexidas nos últimos 30 dias; sem tarefa a mostrar, não diz nada. Como retomar está no `implementation-workflow` §0.
@@ -97,11 +97,11 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | regra do repositório em uso × regra do gateflow | a do repositório, avisando o dev | `references/rules.md` |
 | texto de uma skill × `rules.md` | `rules.md` | abertura de `implement-issue`, `implementation-workflow`, `evidence` e `review-pr` |
 | trecho ilustrativo da issue × guia do projeto | o guia, com o desvio documentado | `implementation-workflow` §4 |
-| issue × código, dependência ou convenção, sem leitura óbvia | parar e perguntar ao dev | `implementation-workflow` §1, `implement-issue` |
+| issue × código, dependência ou convenção | a regra de decisões: segue e registra o desvio, ou pergunta antes | `references/rules.md` ("Decisões"), citada pelo `implementation-workflow` §1 e pelo `implement-issue` |
 | arquivo ou comando citado pelo fluxo que o projeto não tem | o equivalente do projeto, ou dizer que a etapa não se aplica | `start.md` §4 |
 | projeto sem guia para o assunto | o código vizinho, dizendo isso | `start.md` §1 |
 | skill, agente ou comando parecido no repositório ou na máquina | a escolha registrada; em revisão e evidência, os do plugin, salvo escolha por outro | `start.md` §1 e §4 |
-| etapa prevista que não pode rodar | decisão do dev | `implementation-workflow` §1, `implement-issue` |
+| etapa prevista que não pode rodar | decisão do dev | `references/rules.md` ("Decisões"), `implementation-workflow` §1, `implement-issue` |
 | fonte do plugin × cópia instalada | correção de processo vai na fonte | abertura das skills internas e dos agentes |
 
 Pelas duas primeiras linhas, a ordem é: repositório em uso, `rules.md`, texto da skill.
@@ -109,7 +109,6 @@ Pelas duas primeiras linhas, a ordem é: repositório em uso, `rules.md`, texto 
 Pontos em aberto no texto atual:
 - Não há regra para conflito entre `start.md` e uma skill.
 - `rules.md` diz valer para toda skill e agente, mas só `start`, `implement-issue`, `implementation-workflow`, `evidence` e `review-pr` mandam lê-lo.
-- O §1 do `implementation-workflow` manda parar quando uma convenção conflita com um trecho da issue, o §4 manda seguir o guia, e o `implement-issue` limita a pergunta ao caso sem leitura óbvia.
 
 Onde há diagrama e regra, vale a regra: `references/session-states.md` remete a `commands/start.md`; em `skills/implementation-workflow/`, `ux-qa-flow.md` remete a `references/front.md`.
 

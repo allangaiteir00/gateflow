@@ -54,12 +54,14 @@ Responda em texto. O texto das perguntas muda de uma execução para outra; o ca
 
 1. **Checagem e plano.** Ele avisa que faltam os guias do projeto, normal numa pasta vazia (se perguntar se cria antes, responda para seguir sem), mostra o rascunho da tarefa com os critérios de aceite e o plano, e pergunta se cria a tarefa e implementa. Nada de código antes disso: leia e responda `Sim, crie a tarefa e implemente`.
 2. **Implementação.** Ele inicia o git, escreve o código e os testes, roda os testes e revisa o diff. Aprove os comandos que o Claude Code pedir.
-3. **Evidência.** Ele para e indica o resumo em `temp/evidencia/`: o que foi feito, o que foi testado e o que não foi. Confira e responda `Aprovado, pode fazer o commit`.
+3. **Evidência.** Ele para, diz o que falta você decidir e os desvios e indica o resumo em `temp/evidencia/`: o que foi feito, o que foi testado e o que não foi. Confira e responda `Aprovado, pode fazer o commit`.
 4. **Fim.** O código e o resumo ficam commitados na branch da tarefa; a branch principal fica com o commit inicial. Não há push, PR nem merge. Teste com `python soma.py arquivo.csv`.
 
 Em qualquer parada, em vez de aprovar, diga o que ajustar. Com um pedido mais curto, ele faz antes algumas perguntas. Numa execução de teste (Windows, Sonnet 5.5) o exemplo custou cerca de US$ 0,66 a preço de API e uns 4 minutos, sem contar o tempo de leitura; isso varia.
 
 Para trabalhar em cima de issues de um repositório, abra o Claude Code nele e digite `/gateflow:start <número da issue>`. As paradas são as mesmas, e depois da evidência o seu sim (`pode abrir`) abre a PR. O merge é seu, e o que sobrar para depois dele fica na seção `## Pendências` da PR.
+
+A IA decide sozinha o que não traz perda e dá para desfazer, e pergunta antes quando há perda com alternativa; decisões e desvios abrem o corpo da PR. Conferência de até cerca de US$ 1 e 10 minutos, como o `/gateflow:evaluate` no fechamento, roda sem pedir; acima disso, ela pergunta. A regra está em [rules.md](references/rules.md).
 
 ## Atualizar
 ```
