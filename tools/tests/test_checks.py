@@ -174,6 +174,7 @@ class AntesDaPR(Caso):
             "título de outro nível": "### Pendências\nNenhuma\n",
             "seção só num comentário": "<!--\n## Pendências\nNenhuma\n-->\n",
             "seção só num bloco de código": "```\n## Pendências\nNenhuma\n```\n",
+            "seção só num bloco com til": "~~~\n## Pendências\nNenhuma\n~~~\n",
         }
         for nome, texto in casos.items():
             with self.subTest(nome):
@@ -185,10 +186,11 @@ class AntesDaPR(Caso):
             "só o comentário do template": "## Pendências\n\n<!-- Sem item, escreva\nNenhuma. -->\n",
             "texto solto": "## Pendências\nconferir depois\n",
             "Nenhuma em outra seção": "## Pendências\n\n## O que ficou de fora\nNenhuma\n",
+            "Nenhuma com um item na mesma linha": "## Pendências\nNenhuma além de medir depois da #14\n",
         }
         for nome, texto in casos.items():
             with self.subTest(nome):
-                self.bloqueia("seção Pendências do corpo da PR está vazia", self.corpo(texto))
+                self.bloqueia("não tem item nem a linha 'Nenhuma'", self.corpo(texto))
 
     def test_pendencia_fora_do_formato_bloqueia(self):
         casos = (
@@ -200,6 +202,8 @@ class AntesDaPR(Caso):
             "- [] espera · agente · medir",
             "* [ ] espera · agente · medir",
             "  - [ ] espera · agente · medir",
+            "- rodar a migração",
+            "1. rodar a migração",
         )
         for caixa in casos:
             with self.subTest(caixa):
@@ -214,9 +218,26 @@ class AntesDaPR(Caso):
             "- [x] tarefa sugerida · dev · abrir a issue do relatório: aberta",
             "- [X] Decisão · dev · escolher o nome",
             "- [ ] ação do dev · dev · publicar a versão",
+            "  - detalhe do item de cima",
+            "- [ ] Decisão · Dev · escolher o provedor",
         ))
-        for texto in (f"## Pendências\n{caixas}\n", "## Pendências \r\nNenhuma.\r\n"):
+        casos = (f"## Pendências\n{caixas}\n", "## Pendências \r\nNenhuma.\r\n", "## Pendências\n- Nenhuma\n",
+                 "## Pendências\n**Nenhuma.**\n", "## Pendências\nnenhuma\n")
+        for texto in casos:
             with self.subTest(texto):
+                self.libera(self.corpo(texto))
+
+    def test_comentario_e_bloco_de_codigo_nao_escondem_a_secao(self):
+        exemplo = "- [ ] exemplo solto"
+        casos = {
+            "comentário citado no meio da frase": "Tira o `<!--` do modelo.\n\n## Pendências\n<!-- x -->\nNenhuma\n",
+            "cerca fechada com recuo": "```\nx\n  ```\n\n## Pendências\nNenhuma\n\n```\ny\n```\n",
+            "exemplo em bloco com til": f"## Pendências\nNenhuma\n~~~\n{exemplo}\n~~~\n",
+            "exemplo em bloco recuado": f"## Pendências\nNenhuma\n    ```md\n    {exemplo}\n    ```\n",
+            "crases na mesma linha não abrem bloco": "```x``` é o comando\n## Pendências\nNenhuma\n```\ny\n```\n",
+        }
+        for nome, texto in casos.items():
+            with self.subTest(nome):
                 self.libera(self.corpo(texto))
 
     def test_caixa_fora_da_secao_nao_conta(self):

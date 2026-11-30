@@ -62,7 +62,7 @@ Se um agente obrigatório não rodar, diga qual e por quê na evidência.
    - Marque a caixa só com o item feito, com o resultado na linha (o dev pode marcar à mão). Caixa
      fora da seção não conta.
    - Modo Local: a mesma seção em `temp/pendencias/T<nnn>.md` da pasta principal (a primeira do
-     `git worktree list`), nunca no worktree.
+     `git worktree list`), nunca no worktree; se o git não ignorar `temp/` ali, ponha no `info/exclude`.
 4. Entregue os links da PR e do comentário.
 5. Ofereça `/gateflow:evaluate`.
 

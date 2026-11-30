@@ -60,7 +60,8 @@ Não releia a implementação para "se situar" — o diff é a fonte de verdade 
 7. **Sugestão não-bloqueante vira comentário na PR**, não issue nova — issue só com pedido explícito
    do usuário ou depois de perguntar (seção 10).
 8. **Se o corpo da PR não descreve mais o diff** (correções mudaram a entrega), reescreva o corpo
-   antes que um revisor gaste um round inteiro apontando isso.
+   antes que um revisor gaste um round inteiro apontando isso, mantendo as seções `## Pendências` e
+   `## Evidência`.
 
 ## Onde você para
 

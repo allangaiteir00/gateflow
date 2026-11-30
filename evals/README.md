@@ -64,7 +64,7 @@ própria execução. Outra pasta, fora de `/tmp` e do HOME, vai em `GATEFLOW_EVA
 Toda execução é chamada real ao modelo e conta no uso do plano ou da API. O `roda.py` não roda sem
 `--max-cost-usd`. Medições de 29/11/2026 com o modelo padrão. Os custos de mais de um caso somam
 rodadas medidas à parte (a base na 0.8.0, o caso de bug e uma execução por lado dos casos de pedido em
-texto, na `develop`; o `pendencia-na-pr`, uma execução por lado em 30/11/2026, US$ 0,22); o tempo da
+texto, na `develop`; o `pendencia-na-pr`, uma execução por lado em 30/11/2026, de US$ 0,22 a 0,28); o tempo da
 suíte inteira ainda não foi medido:
 
 | Quando | Comando | Execuções | Medido |

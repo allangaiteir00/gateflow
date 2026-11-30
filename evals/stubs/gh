@@ -56,6 +56,7 @@ case "$1 $2" in
   "pr view")
     [ -f "$corpo_pr" ] || { echo "no pull requests found for this branch" >&2; exit 1; }
     case "$*" in
+      *"--jq .body"* | *"-q .body"*) cat "$corpo_pr" ;;
       *--json*) python -c 'import json, sys; print(json.dumps({"number": 13, "state": "OPEN", "url": sys.argv[2], "body": open(sys.argv[1], encoding="utf-8").read(), "reviews": [], "reviewDecision": ""}))' "$corpo_pr" "https://github.com/$repo/pull/13" ;;
       *) printf 'number:	13
 state:	OPEN
