@@ -27,6 +27,7 @@ Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambien
 | Sessão `-p` no app | Não aparece sozinha na lista de sessões |
 | `claude --desktop --resume <id>` | Num terminal, abriu no app a sessão `-p` parada, com histórico, worktree, branch e modelo, sem título. Sem terminal interativo, sai com erro |
 | `claude --bg` | Recusou a pasta sem confiança aceita no modo interativo, em que o `-p` rodava |
+| `git push` num `-p` em modo auto, com plano em andamento e o portão sem bloqueios (repositório descartável, remoto local) | Recusado: a confirmação que o portão pede não tem quem responda. Nada chegou ao remoto |
 
 ## Decisão
 - O gerenciador da #50 é um **programa**, e não um chat. A #49 decide o que pode começar; o programa abre cada tarefa com
@@ -34,13 +35,16 @@ Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambien
 - O que acorda a fila é o **fim do processo**. O programa lê `Estado` e `Parada pendente` no plano da tarefa, e a
   resposta do dev volta por `--resume <id>`. O merge ele confere pelo `gh`. Coordenar não gasta token de modelo.
 - Saída 0 não quer dizer tarefa feita. Turno que termina sem plano, ou sem parada no plano, vai ao dev com o texto final.
+  Saída diferente de 0, ou resultado de erro, vai ao dev mesmo que o plano ainda mostre uma parada anterior.
+- **`pode abrir`, e todo `git push` depois dele, o dev responde na sessão aberta, e não pela fila:** no `-p`, o
+  [portão](../../README.md#limites) recusa o envio e a abertura da PR mesmo sem bloqueio. O portão fica como está.
 - Pelo chat do desktop, o comando da fila chama o mesmo programa em segundo plano; o chat gasta só nos turnos em que o
   chama ou é acordado. O programa usa `CLAUDE_CODE_EXECPATH` quando houver, e o `claude` do PATH fora do app.
 - O registro da fila fica em disco e é gravado a cada sessão aberta. Se o chat não for acordado, rodar o comando de novo
   retoma do registro: o aviso é conveniência, não é o estado.
-- O dev responde pela fila ou abre a sessão da tarefa: `claude --resume <id>` no terminal, ou
-  `claude --desktop --resume <id>` para o app. Aberta pelo dev, a sessão passa a ser dele: o programa não a retoma e
-  acompanha pelo plano e pelo `gh`.
+- As outras paradas o dev responde pela fila ou abrindo a sessão. Para abrir, ele pede à fila, que marca a tarefa como
+  dele no registro e dá o comando: `claude --resume <id>` no terminal, ou `claude --desktop --resume <id>` para o app.
+  Dali em diante o programa não retoma aquela sessão e acompanha pelo plano e pelo `gh`.
 - Nenhuma ferramenta exclusiva do app entra no mecanismo.
 
 ## Alternativas descartadas
@@ -51,17 +55,23 @@ Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambien
   na pasta.
 - **Rotinas agendadas e sessões na nuvem:** não testadas.
 - **Agent SDK:** uma dependência a mais para o que o executável já instalado faz.
+- **O programa enviar a branch ele mesmo, ou o portão aceitar uma aprovação gravada:** os dois mudam onde o dev confirma
+  o envio. Só com pedido dele, se abrir a sessão pesar.
 
 ## O que não cobre
-- Abrir PR e fazer merge num turno `-p`, e retomar uma sessão depois que a PR entrou.
+- Merge num turno `-p`, e retomar uma sessão depois que a PR entrou.
+- Responder `pode abrir` numa sessão `-p` aberta depois pelo dev, até a PR: a confirmação do portão ali não foi vista.
+- Sessão aberta por fora da fila, sem avisá-la: o programa não percebe e pode retomá-la ao mesmo tempo.
 - Espera longa: o máximo medido foi 90 s no terminal e 78 s a partir do chat do desktop.
 - Fechar o terminal ou o app com uma tarefa rodando.
-- Máquina que só tem o app e nunca fez login pelo executável; macOS e Linux.
+- Máquina que só tem o app e nunca fez login pelo executável; `claude` instalado como `.cmd` (npm no Windows);
+  macOS e Linux.
 - Responder dentro do app uma sessão aberta por `--desktop`, e se o `/resume` do app lista sessões `-p`.
 - Abrir a sessão no app sozinho, sem o dev: `--desktop` exige terminal interativo.
 
 ## Consequências
 - A parada gravada no plano é visível sem ler a conversa da tarefa.
+- A fila leva a tarefa sozinha até "implemento?" e, com o sim, até "pode abrir". Dali em diante o dev entra na sessão.
 - A dependência fica com a #49: o `checks.py task` respondeu "sem bloqueios" para a tarefa 4, e quem a segurou foi o
   modelo lendo a issue.
 - O `-p` rodou, com o plugin ativo, na pasta em que o `--bg` pediu confiança: a fila só roda em repositório em que o dev
@@ -77,6 +87,10 @@ Num repositório de teste com duas tarefas independentes:
 1. Em paralelo, para cada uma: `python docs/evidencias/48/sessao.py "/gateflow:start N" --pasta <repo> --modelo sonnet
    --teto 0.6 --saida <arquivo> -- --permission-mode auto --effort medium --worktree tN`.
 2. Conferir `Parada pendente` em `.claude/worktrees/tN/temp/plano-N.md`.
-3. Responder com o mesmo comando, o texto `implemento`, `--pasta` na worktree e `--retoma <id>`.
-4. No Git Bash, definir `MSYS_NO_PATHCONV=1`, ou o `/gateflow:start` vira caminho de pasta.
-5. Num terminal: `claude --desktop --resume <id>`.
+3. Responder: `python docs/evidencias/48/sessao.py "implemento" --pasta <repo>/.claude/worktrees/tN --retoma <id>
+   --modelo sonnet --teto 0.75 --saida <outro arquivo> -- --permission-mode auto --effort medium`.
+4. Num terminal: `claude --desktop --resume <id>`.
+5. Portão: num repositório descartável com remoto local, branch de tarefa, `temp/plano-1.md` com a linha `Branch` e
+   `temp/evidencia/evidencia-1/RESUMO.md`, pedir pelo mesmo script o `git push` da branch. A recusa sai em `negadas`.
+
+No Git Bash, definir `MSYS_NO_PATHCONV=1` antes do passo 1, ou o `/gateflow:start` vira caminho de pasta.
