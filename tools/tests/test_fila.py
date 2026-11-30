@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from apoio import Caso
 
 URL = "https://exemplo.invalid/o/r"
+FORA = "https://fora.invalid"
 ANTIGO = "2026-01-10T12:00:00Z"
 
 
@@ -30,7 +31,13 @@ class CasoFila(Caso):
 
     def issue(self, n, corpo="", aberta=True, subs=(), nativos=()):
         def vizinhas(numeros):
-            return {"nodes": [{"number": v, "repository": {"nameWithOwner": "o/r"}} for v in numeros]}
+            # a de outro repositório vem como (repositório, número, estado)
+            return {"nodes": [
+                {"number": v, "state": "OPEN", "url": f"{URL}/issues/{v}", "repository": {"nameWithOwner": "o/r"}}
+                if isinstance(v, int) else
+                {"number": v[1], "state": v[2], "url": f"{FORA}/{v[0]}/issues/{v[1]}",
+                 "repository": {"nameWithOwner": v[0]}}
+                for v in numeros]}
 
         self.issues[n] = {"number": n, "title": f"tarefa {n}", "state": "OPEN" if aberta else "CLOSED",
                           "url": f"{URL}/issues/{n}", "body": corpo, "subIssues": vizinhas(subs),
@@ -39,7 +46,7 @@ class CasoFila(Caso):
     def epic(self, n, *subs):
         self.issue(n, subs=subs)
         for s in subs:
-            if s not in self.issues:
+            if isinstance(s, int) and s not in self.issues:
                 self.issue(s)
 
     def pr(self, n, corpo="", estado="MERGED", base="develop", cabeca=None, ponta="0" * 40, fork=False,
@@ -224,6 +231,53 @@ class Bloqueio(CasoFila):
         self.pr(50, "Closes #2\nCloses #3")
         self.assertEqual(self.prontas(self.ok()), [4])
 
+    def test_bloqueio_por_epic_solta_quando_as_tarefas_dele_saem(self):
+        self.epic(1, 2)
+        self.epic(5, 6, 7)
+        self.issue(2, "- **Bloqueada por:** #5.")
+        self.assertIn("esperando #5, fora da fila", self.linha(self.ok("escopo", "1"), 2))
+        self.assertIn("espera #5", self.linha(self.ok("escopo", "1", "5"), 2))
+        self.pr(50, "Closes #6")
+        self.assertIn("espera #5", self.linha(self.ok(), 2))
+        self.pr(51, "Closes #7")
+        self.assertEqual(self.prontas(self.ok()), [2])
+
+    def test_epic_que_bloqueia_com_tarefa_fechada_sem_entrega(self):
+        self.epic(1, 2)
+        self.epic(5, 6)
+        self.issue(2, "- **Bloqueada por:** #5.")
+        self.issue(6, aberta=False)
+        linha = self.linha(self.ok("escopo", "1", "5"), 2)
+        self.assertIn(f"#6 fechada sem PR mergeada na develop: {URL}/issues/6", linha)
+
+    def test_bloqueio_de_outro_repositorio_segura_enquanto_aberto(self):
+        self.epic(1, 2)
+        self.issue(2, nativos=(("x/y", 2, "OPEN"),))
+        linha = self.linha(self.ok("escopo", "1"), 2)
+        self.assertIn(f"espera x/y#2: {FORA}/x/y/issues/2, de outro repositório", linha)
+        self.issue(2, nativos=(("x/y", 2, "CLOSED"),))
+        self.assertEqual(self.prontas(self.ok()), [2])
+
+    def test_sub_issue_de_outro_repositorio_aparece_e_nao_deixa_concluir(self):
+        self.issue(2, aberta=False)
+        self.pr(50, "Closes #2")
+        self.epic(1, 2, ("x/y", 8, "OPEN"))
+        self.epic(3, ("x/y", 9, "OPEN"))
+        self.issue(4, "- **Bloqueada por:** #1.")
+        saida = self.ok()
+        self.assertIn("#1 · 0 pendentes, 0 prontas, 1 em outro repositório", saida)
+        self.assertIn("#3 · 0 pendentes, 0 prontas, 1 em outro repositório", saida)
+        self.assertIn("tarefas soltas pendentes: 1", saida)
+        saida = self.ok("escopo", "1")
+        self.assertIn(f"fora deste repositório, sub-issue do #1: x/y#8: {FORA}/x/y/issues/8", saida)
+        self.assertNotIn("Fila concluída", saida)
+        self.assertIn("esperando #1, fora da fila", self.linha(self.ok("escopo", "4"), 4))
+        self.epic(1, 2, ("x/y", 8, "CLOSED"))
+        self.assertEqual(self.prontas(self.ok()), [4])
+        saida = self.ok("escopo", "1")
+        self.assertIn("Fila concluída", saida)
+        self.assertNotIn("fora deste repositório", saida)
+
     def test_bloqueio_que_nao_existe(self):
         self.epic(1, 2)
         self.issue(2, "- **Bloqueada por:** #77.")
@@ -254,6 +308,25 @@ class Linhas(CasoFila):
         )
         # a ordem é a da prioridade, que tem os testes dela
         self.assertEqual(sorted(self.prontas(saida)), list(numeros), saida)
+
+    def test_outro_formato_de_linha_e_visto_e_nao_libera(self):
+        numeros, saida = self.corpos(
+            "1. **Bloqueada por:** #10",
+            "> - **Bloqueada por:** #10",
+            "- [ ] **Bloqueada por:** #10",
+            "- [x] Bloqueada por #10",
+            "## Bloqueada por\n\n- #10",
+            "| Bloqueada por | #10 |",
+            "- __Bloqueada por:__ #10",
+            "- **Bloqueado por** #10",
+        )
+        self.assertEqual(self.prontas(saida), [], saida)
+        for n in numeros:
+            self.assertIn('linha "Bloqueada por" ilegível', self.linha(saida, n))
+
+    def test_bloqueado_no_masculino_e_lido(self):
+        numeros, saida = self.corpos("- **Bloqueado por:** #10.", "Texto sobre o que foi bloqueado.")
+        self.assertEqual(self.prontas(saida), list(numeros), saida)
 
     def test_linha_ilegivel_nao_libera_nem_adivinha(self):
         numeros, saida = self.corpos(
@@ -289,6 +362,15 @@ class Conflito(CasoFila):
                     saida = self.ok()
                     self.assertIn(f"evitar junto de #{andando}, em andamento", self.linha(saida, parada))
                     self.ok("libera", str(andando))
+
+    def test_linha_ilegivel_aparece_na_tarefa_em_andamento(self):
+        self.epic(1, 2, 3)
+        self.issue(2, "- **Evitar ao mesmo tempo:** a outra.")
+        self.branch("feat/2-algo")
+        self.branch("feat/3-algo")
+        saida = self.ok("escopo", "1")
+        self.assertIn(f'linha "Evitar ao mesmo tempo" ilegível: {URL}/issues/2', self.linha(saida, 2))
+        self.assertNotIn("ilegível", self.linha(saida, 3))
 
     def test_sem_conflito_as_duas_saem(self):
         self.epic(1, 2, 3)
@@ -366,6 +448,14 @@ class Prioridade(CasoFila):
         self.issue(2, aberta=False)
         self.pr(50, "Closes #2")
         self.assertEqual(self.prontas(self.ok()), [5, 4, 3])
+
+    def test_merge_sem_closes_nao_apaga_a_vez_do_que_saiu(self):
+        self.epic(1, 3, 4)
+        self.issue(4, "- **Bloqueada por:** #2.")
+        self.issue(2, aberta=False)
+        self.pr(50, "Closes #2", quando="2026-01-01T00:00:00Z")
+        self.pr(51, "docs: só um acerto", quando="2026-01-02T00:00:00Z")
+        self.assertEqual(self.prontas(self.ok("escopo", "1")), [4, 3])
 
     def test_para_concluir_em_texto_livre_nao_conta(self):
         self.epic(1, 3, 4, 5)
@@ -447,6 +537,76 @@ class Registro(CasoFila):
         self.mais_um("claude/2-algo", "voltei")
         self.assertIn("branch claude/2-algo", self.linha(self.ok(), 2))
 
+    def test_liberada_continua_solta_com_a_mesma_ponta_em_outra_referencia(self):
+        self.epic(1, 2)
+        self.ok("escopo", "1")
+        self.branch("claude/2-algo", envia=False)
+        self.ok("libera", "2")
+        self.git("push", "-q", "origin", "claude/2-algo", cwd=self.raiz)
+        self.assertEqual(self.prontas(self.ok()), [2])
+        self.git("branch", "-q", "-D", "claude/2-algo", cwd=self.raiz)
+        self.assertEqual(self.prontas(self.ok()), [2])
+
+    def test_branch_apagada_no_remoto_deixa_de_contar(self):
+        self.epic(1, 2)
+        self.ok("escopo", "1")
+        self.branch("feat/2-algo")
+        self.git("branch", "-q", "-D", "feat/2-algo", cwd=self.raiz)
+        self.assertIn("branch feat/2-algo", self.linha(self.ok(), 2))
+        # apagada por outra pessoa: a referência continua no clone
+        self.git("branch", "-q", "-D", "feat/2-algo", cwd=self.tmp / "origem.git")
+        self.assertEqual(self.prontas(self.ok()), [2])
+        self.assertTrue(self.git("rev-parse", "origin/feat/2-algo", cwd=self.raiz))
+
+    def test_nome_de_branch_de_fork_ou_de_robo_nao_conta(self):
+        self.epic(1, 2, 3, 4)
+        self.pr(50, "sem closes", estado="OPEN", cabeca="feat/2-algo", fork=True)
+        self.branch("dependabot/npm/lib-3")
+        self.pr(51, "sobe a lib", estado="OPEN", cabeca="dependabot/npm/lib-3")
+        self.branch("renovate/lib-4")
+        saida = self.ok("escopo", "1")
+        self.assertEqual(self.prontas(saida), [2, 3, 4])
+        self.pr(52, "Closes #2", estado="OPEN", cabeca="outra", fork=True)
+        self.assertIn(f"PR {URL}/pull/52", self.linha(self.ok(), 2))
+
+    def test_comando_grava_sobre_o_que_outro_gravou_enquanto_ele_lia(self):
+        self.epic(1, 2, 3)
+        self.ok("escopo", "1")
+        arquivo = self.raiz / ".git/gateflow/fila.json"
+
+        def outro_grava_no_meio(pedido):
+            dados = json.loads(arquivo.read_text(encoding="utf-8"))
+            dados["abertas"]["3"] = "outro_chat"
+            arquivo.write_text(json.dumps(dados), encoding="utf-8")
+            return self.responde(pedido)
+
+        self.gh["api graphql"] = outro_grava_no_meio
+        self.ok("abriu", "2")
+        abertas = json.loads(arquivo.read_text(encoding="utf-8"))["abertas"]
+        self.assertEqual(abertas, {"2": "", "3": "outro_chat"})
+
+    def test_trava_de_outro_comando(self):
+        self.epic(1, 2)
+        self.ok("escopo", "1")
+        trava = self.escreve(self.raiz, ".git/gateflow/fila.trava", "")
+        for args in (("abriu", "2"), ("limite", "3")):
+            self.recusa("registro da fila travado", *args, codigo=2)
+        self.assertEqual(self.prontas(self.ok()), [2])
+        trava.unlink()
+        self.ok("abriu", "2")
+        self.assertFalse(trava.exists())
+
+    def test_base_do_escopo_vale_nos_outros_comandos(self):
+        self.epic(1, 2, 3)
+        self.pr(52, "Closes #2", base="main")
+        self.git("push", "-q", "origin", "develop:main", cwd=self.raiz)
+        self.ok("escopo", "1", "--base", "main")
+        self.assertIn("base main", self.ok())
+        self.assertIn("`origin/main`", self.ok("pedido", "3"))
+        self.recusa("#2 já foi entregue", "abriu", "2")
+        self.assertIn("base develop", self.ok("escopo", "1"))
+        self.assertIn("base develop", self.ok())
+
     def test_libera_registro_de_sessao(self):
         self.epic(1, 2)
         self.ok("escopo", "1")
@@ -471,8 +631,21 @@ class Registro(CasoFila):
         self.branch("release/1.2.0")
         self.assertEqual(self.prontas(self.ok("escopo", "1")), [2])
 
+    def test_pedido_so_da_tarefa_pronta(self):
+        self.epic(1, 2, 3, 4)
+        self.issue(3, "- **Bloqueada por:** #2.")
+        self.issue(9)
+        self.recusa("sem escopo gravado", "pedido", "2")
+        self.ok("escopo", "1")
+        self.branch("feat/4-algo")
+        self.recusa("#3 não está pronta: espera #2", "pedido", "3")
+        self.recusa("#4 não está pronta: branch feat/4-algo", "pedido", "4")
+        self.recusa("#9 não está na fila", "pedido", "9")
+        self.assertIn("/gateflow:start 2", self.ok("pedido", "2"))
+
     def test_pedido(self):
         self.epic(1, 2)
+        self.ok("escopo", "1")
         saida = self.ok("pedido", "2")
         for trecho in ("/gateflow:start 2", "`origin/develop` atualizada", "worktree próprio",
                        "contra a `develop`", "`Closes #2`", "`## Pendências`"):
@@ -523,6 +696,15 @@ class Ci(CasoFila):
         self.assertIn("sem CI na develop", saida)
         self.assertEqual(self.pendencias(saida), [])
         self.assertIn("Fila concluída", saida)
+
+    def test_ci_vermelho_so_pende_na_tarefa_sem_merge_mais_novo(self):
+        self.epic(1, 2, 3)
+        self.pr(49, "Closes #2\nCloses #3", ci="FAILURE", quando="2026-01-01T00:00:00Z")
+        self.pr(50, "Closes #2", quando="2026-01-02T00:00:00Z")
+        saida = self.ok("escopo", "1")
+        self.assertEqual(self.pendencias(saida),
+                         [f"pendência: CI vermelho · #3 · no merge da PR #49 · {URL}/commit/49"])
+        self.assertIn("entregues: com pendência #3; concluídas #2", saida)
 
     def test_vale_o_ultimo_merge_da_tarefa(self):
         self.pr(49, "Closes #2", ci="FAILURE", quando="2026-01-01T00:00:00Z")
@@ -583,6 +765,27 @@ class CommitFora(CasoFila):
         (linha,) = self.pendencias(self.ok())
         self.assertIn('"depois do squash" em feat/2-x', linha)
 
+    def test_branch_local_parada_antes_da_ponta_mergeada_por_squash(self):
+        self.branch("feat/2-x")
+        clone = self.tmp / "clone"
+        self.git("clone", "-q", str(self.tmp / "origem.git"), str(clone), cwd=self.tmp)
+        self.git("switch", "-q", "feat/2-x", cwd=clone)
+        self.escreve(clone, "segundo.txt", "segundo")
+        ponta = self.commita(clone, "segundo")
+        self.git("push", "-q", "origin", "feat/2-x", cwd=clone)
+        self.git("switch", "-q", "develop", cwd=clone)
+        self.git("merge", "-q", "--squash", "feat/2-x", cwd=clone)
+        self.commita(clone, "feat: tudo junto")
+        self.git("push", "-q", "origin", "develop", cwd=clone)
+        # no GitHub a ponta fica na referência da PR, mesmo com a branch apagada
+        self.git("push", "-q", "origin", f"{ponta}:refs/pull/50/head", cwd=clone)
+        self.git("push", "-q", "origin", "--delete", "feat/2-x", cwd=clone)
+        self.entrega(ponta)
+        self.assertIn("Fila concluída", self.ok("escopo", "1"))
+        self.mais_um("feat/2-x", "nunca enviado", envia=False)
+        (linha,) = self.pendencias(self.ok())
+        self.assertIn('"trabalho" e mais 1 em feat/2-x', linha)
+
     def test_branch_apagada_com_pr_aberta_ou_de_fork(self):
         ponta = self.branch("feat/2-x")
         self.entrega(ponta, fork=True)
@@ -593,9 +796,9 @@ class CommitFora(CasoFila):
         self.pr(51, "outra parte", estado="OPEN", cabeca="feat/2-x")
         self.assertEqual(self.pendencias(self.ok()), [])
         self.prs.pop()
-        self.git("push", "-q", "origin", "--delete", "feat/2-x", cwd=self.raiz)
         self.git("branch", "-q", "-D", "feat/2-x", cwd=self.raiz)
-        self.git("remote", "prune", "origin", cwd=self.raiz)
+        self.assertEqual(len(self.pendencias(self.ok())), 1)
+        self.git("branch", "-q", "-D", "feat/2-x", cwd=self.tmp / "origem.git")
         self.assertEqual(self.pendencias(self.ok()), [])
 
 
@@ -659,9 +862,12 @@ class SoLe(CasoFila):
         self.epic(1, 2, 3)
         comum = self.raiz / ".git"
         self.ok()
-        self.ok("pedido", "2")
         self.assertFalse((comum / "gateflow").exists())
         self.ok("escopo", "1")
+        antes = (comum / "gateflow/fila.json").read_bytes()
+        self.ok()
+        self.ok("pedido", "2")
+        self.assertEqual((comum / "gateflow/fila.json").read_bytes(), antes)
         self.ok("abriu", "2")
         self.assertEqual([p.name for p in (comum / "gateflow").iterdir()], ["fila.json"])
         self.assertEqual(self.git("status", "--porcelain", cwd=self.raiz), "")

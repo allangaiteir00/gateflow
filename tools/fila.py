@@ -9,16 +9,19 @@
   python fila.py inclui <n>...                põe na fila a sub-issue nova ou o bloqueio de fora
   python fila.py pedido <n>                   o pedido da sessão da tarefa
 Aceita --base. Só lê o GitHub e o git (com `git fetch`) e só escreve o registro da fila, em
-<pasta comum do git>/gateflow/fila.json. `libera` e `inclui` só com o sim do dev.
+<pasta comum do git>/gateflow/fila.json (o `--base` do `escopo` fica nele). `libera` e `inclui` só
+com o sim do dev.
 Código de saída 1: pedido recusado. 2: não deu para ler.
 """
 
 import argparse
+import contextlib
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,6 +32,8 @@ from checks import FORA_DO_TEXTO, NENHUMA, SECAO_DE_PENDENCIAS, TIPOS_DE_PENDENC
 LIMITE_PADRAO = 5
 ESPERA_DO_CI = 600  # segundos depois do merge em que o CI ainda pode não ter aparecido
 BASES = ("develop", "main", "master")
+DE_ROBO = ("dependabot/", "renovate/")  # o número no nome é versão, não tarefa
+ESPERA_DA_TRAVA = 5  # segundos
 FECHA = re.compile(r"(?i)\b(?:closes|fixes|resolves) #(\d+)\b")
 TRECHO_DE_CODIGO = re.compile(r"`[^`\n]*`")
 ROTULOS = {"bloqueios": "Bloqueada por", "evitar": "Evitar ao mesmo tempo", "concluir": "Para concluir"}
@@ -46,8 +51,8 @@ CONSULTA_ISSUES = """query($owner: String!, $name: String!, $cursor: String) {
     pagina: issues(first: 50, after: $cursor) {
       pageInfo { hasNextPage endCursor }
       nodes { number title state url body
-        subIssues(first: 100) { nodes { number repository { nameWithOwner } } }
-        blockedBy(first: 50) { nodes { number repository { nameWithOwner } } } }
+        subIssues(first: 100) { nodes { number state url repository { nameWithOwner } } }
+        blockedBy(first: 50) { nodes { number state url repository { nameWithOwner } } } }
     }
   }
 }"""
@@ -109,6 +114,18 @@ def normaliza(corpo):
     return (corpo or "").replace("\r\n", "\n")
 
 
+def curto(ref):
+    return ref.removeprefix("refs/heads/").removeprefix("refs/remotes/origin/")
+
+
+def nomeia(n, ramo):
+    return not ramo.startswith(DE_ROBO) and bool(cita(n, ramo))
+
+
+def de_fora(vizinha):
+    return f"{vizinha['repository']['nameWithOwner']}#{vizinha['number']}: {vizinha['url']}"
+
+
 def corta(texto, limite):
     texto = "".join(c for c in texto if c.isprintable()).strip()
     return texto if len(texto) <= limite else texto[:limite - 1] + "…"
@@ -121,7 +138,9 @@ def numeros(lista):
 def dependencia(corpo, rotulo):
     """Os números da linha; [] sem linha ou com "nada"; None quando não dá para ler sem ambiguidade."""
     linhas = FORA_DO_TEXTO.sub("", corpo).split("\n")
-    candidata = re.compile(rf"(?i)\s*(?:[-*+]\s+)?(?:\*\*\s*)?{rotulo}\b")
+    # em lista, citação, caixa, tabela, título ou outro negrito, a linha é vista e dada como ilegível
+    nome = rotulo.replace("Bloqueada", "Bloquead[ao]")
+    candidata = re.compile(rf"(?i)[\s>|#]*(?:(?:[-*+]|\d+\.)\s+)?(?:\[[ x]?\]\s*)?[\s*_]*{nome}(?![^\W_])")
     achadas = [i for i, linha in enumerate(linhas) if candidata.match(linha)]
     if len(achadas) != 1:
         return None if achadas else []
@@ -148,16 +167,43 @@ class Registro:
         if not comum:
             encerra(2, "rode dentro do repositório da tarefa")
         self.arquivo = Path(comum) / "gateflow" / "fila.json"
-        self.dados = {"escopo": [], "conhecidas": {}, "limite": LIMITE_PADRAO, "abertas": {}, "liberadas": {}}
-        if not self.arquivo.exists():
-            return
+        self.dados = {}
+        self.le()
+
+    def le(self):
+        """Atualiza `dados` no lugar, para quem já os tem em mãos."""
+        lido = {"escopo": [], "conhecidas": {}, "limite": LIMITE_PADRAO, "abertas": {}, "liberadas": {}, "base": ""}
+        if self.arquivo.exists():
+            try:
+                salvo = json.loads(self.arquivo.read_text(encoding="utf-8"))
+                if any(not isinstance(salvo[chave], type(valor)) for chave, valor in lido.items()):
+                    raise ValueError
+            except (OSError, ValueError, KeyError, TypeError):
+                encerra(2, f"registro da fila ilegível: {self.arquivo} (conserte ou apague o arquivo)")
+            lido = salvo
+        self.dados.clear()
+        self.dados.update(lido)
+
+    @contextlib.contextmanager
+    def trava(self):
+        """Um comando grava por vez, sobre o que está no disco agora; saindo sem erro, grava."""
+        self.arquivo.parent.mkdir(parents=True, exist_ok=True)
+        trava = self.arquivo.with_suffix(".trava")
+        fim = time.monotonic() + ESPERA_DA_TRAVA
+        while True:
+            try:
+                trava.touch(exist_ok=False)
+                break
+            except OSError:
+                if time.monotonic() > fim:
+                    encerra(2, f"registro da fila travado; se nenhum outro comando está rodando, apague {trava}")
+                time.sleep(0.05)
         try:
-            lido = json.loads(self.arquivo.read_text(encoding="utf-8"))
-            if any(not isinstance(lido[chave], type(valor)) for chave, valor in self.dados.items()):
-                raise ValueError
-        except (OSError, ValueError, KeyError, TypeError):
-            encerra(2, f"registro da fila ilegível: {self.arquivo} (conserte ou apague o arquivo)")
-        self.dados = lido
+            self.le()
+            yield
+            self.grava()
+        finally:
+            trava.unlink(missing_ok=True)
 
     def grava(self):
         self.arquivo.parent.mkdir(parents=True, exist_ok=True)
@@ -180,12 +226,20 @@ class Fila:
             encerra(2, f"não achei a branch base {self.base}")
         self.issues = {}
         for repositorio, no in paginas(CONSULTA_ISSUES):
-            daqui = {campo: [v["number"] for v in no[campo]["nodes"]
-                             if v["repository"]["nameWithOwner"] == repositorio]
-                     for campo in ("subIssues", "blockedBy")}
+            daqui, fora = {}, {}
+            for campo in ("subIssues", "blockedBy"):
+                daqui[campo], fora[campo] = [], []
+                for v in no[campo]["nodes"]:
+                    if v["repository"]["nameWithOwner"] == repositorio:
+                        daqui[campo].append(v["number"])
+                    elif v["state"] == "OPEN":
+                        # de outro repositório não há como ver a entrega: vale o aberta ou fechada do GitHub
+                        fora[campo].append(v)
             self.issues[no["number"]] = {
                 "titulo": no["title"], "aberta": no["state"] == "OPEN", "url": no["url"],
-                "corpo": normaliza(no["body"]), "subs": daqui["subIssues"], "nativos": daqui["blockedBy"]}
+                "corpo": normaliza(no["body"]), "epic": bool(no["subIssues"]["nodes"]),
+                "subs": daqui["subIssues"], "subs_fora": fora["subIssues"],
+                "nativos": daqui["blockedBy"], "nativos_fora": fora["blockedBy"]}
         self.prs = [no for _, no in paginas(CONSULTA_PRS)]
         self.mergeadas = sorted((p for p in self.prs if p["state"] == "MERGED" and p["baseRefName"] == self.base),
                                 key=lambda p: p["mergedAt"])
@@ -193,12 +247,18 @@ class Fila:
         for p in self.mergeadas:
             for n in self.fechadas_por(p):
                 self.entregas.setdefault(n, []).append(p)
+        # sem prune, a referência de branch apagada no remoto continua no clone
+        remoto = git("ls-remote", "--heads", "origin")
+        if remoto is None:
+            encerra(2, "não consegui listar as branches do remoto")
+        no_servidor = {linha.split("\t")[1].removeprefix("refs/heads/") for linha in remoto.splitlines()}
         self.refs = {}
         formato = "--format=%(refname)%09%(objectname)%09%(symref)"
         for linha in (git("for-each-ref", formato, "refs/heads", "refs/remotes/origin") or "").splitlines():
             ref, sha, *simbolica = linha.split("\t")
-            nome = ref.removeprefix("refs/heads/").removeprefix("refs/remotes/origin/")
-            if not any(simbolica) and nome not in (*BASES, self.base):
+            nome = curto(ref)
+            apagada = ref.startswith("refs/remotes/") and nome not in no_servidor
+            if not any(simbolica) and not apagada and nome not in (*BASES, self.base):
                 self.refs[ref] = (nome, sha)
         self._dependencias = {}
 
@@ -214,14 +274,23 @@ class Fila:
     def pendente(self, n):
         return n in self.issues and self.issues[n]["aberta"] and not self.entregue(n)
 
+    def atendido(self, n):
+        """Entregue; o epic, quando todas as tarefas abaixo dele foram."""
+        if self.entregue(n):
+            return True
+        return (n in self.issues and self.issues[n]["epic"] and not self.externas(n)
+                and all(self.entregue(f) for f in self.arvore(n)))
+
     def pr_aberta(self, n):
-        return next((p for p in self.prs if p["state"] == "OPEN"
-                     and (n in self.fechadas_por(p) or cita(n, p["headRefName"]))), None)
+        # o nome da branch de um fork é de quem a abriu: só o `Closes` vale
+        return next((p for p in self.prs if p["state"] == "OPEN" and (n in self.fechadas_por(p) or (
+            not p["isCrossRepository"] and nomeia(n, p["headRefName"])))), None)
 
     def branches(self, n):
         """As branches da tarefa que valem: a liberada só volta quando a ponta muda."""
-        soltas = self.reg["liberadas"].get(str(n), {})
-        return {ref: sha for ref, (nome, sha) in self.refs.items() if cita(n, nome) and soltas.get(ref) != sha}
+        soltas = {(curto(ref), sha) for ref, sha in self.reg["liberadas"].get(str(n), {}).items()}
+        return {ref: sha for ref, (nome, sha) in self.refs.items()
+                if nomeia(n, nome) and (nome, sha) not in soltas}
 
     def andamento(self, n):
         if not self.pendente(n):
@@ -262,7 +331,7 @@ class Fila:
                 return
             vistas.add((n, nova_em))
             subs = self.issues[n]["subs"]
-            if not subs:
+            if not self.issues[n]["epic"]:
                 if n not in achadas or nova_em is None:
                     achadas[n] = nova_em
                 return
@@ -300,32 +369,45 @@ class Fila:
         motivos = []
         if nova_em:
             motivos.append(f"nova no #{nova_em}: só entra com o seu sim (inclui {n})")
-        motivos += [f'linha "{ROTULOS[chave]}" ilegível: {self.issues[n]["url"]}'
-                    for chave in ("bloqueios", "evitar") if self.dependencias(n)[chave] is None]
+        motivos += [self.ilegivel(n, chave) for chave in ("bloqueios", "evitar")
+                    if self.dependencias(n)[chave] is None]
+        motivos += [f"espera {de_fora(v)}, de outro repositório" for v in self.issues[n]["nativos_fora"]]
         na_fila = []
         for b in self.bloqueios(n):
-            if self.entregue(b):
+            if self.atendido(b):
                 continue
             if b not in self.issues:
                 motivos.append(f"espera #{b}, que não é issue deste repositório")
             elif not self.issues[b]["aberta"]:
-                motivos.append(f"#{b} fechada sem PR mergeada na {self.base}: {self.issues[b]['url']}")
-            elif b in fila:
-                na_fila.append(b)
+                motivos.append(self.sem_entrega(b))
             else:
-                motivos.append(f"esperando #{b}, fora da fila")
+                # no epic, o que falta são as tarefas abaixo dele
+                faltam = sorted(f for f in self.arvore(b) if not self.entregue(f))
+                if fechadas := [f for f in faltam if not self.issues[f]["aberta"]]:
+                    motivos += [self.sem_entrega(f) for f in fechadas]
+                elif set(faltam) <= fila.keys() and not self.externas(b):
+                    na_fila.append(b)
+                else:
+                    motivos.append(f"esperando #{b}, fora da fila")
         if na_fila:
             motivos.append(f"espera {numeros(na_fila)}")
         if juntas := sorted(c for c in self.conflitos(n) if self.andamento(c)):
             motivos.append(f"evitar junto de {numeros(juntas)}, em andamento")
         return motivos
 
+    def sem_entrega(self, n):
+        return f"#{n} fechada sem PR mergeada na {self.base}: {self.issues[n]['url']}"
+
+    def ilegivel(self, n, chave):
+        return f'linha "{ROTULOS[chave]}" ilegível: {self.issues[n]["url"]}'
+
     def prioridade(self, pendentes):
-        saiu = set(self.fechadas_por(self.mergeadas[-1])) if self.mergeadas else set()
+        # o último merge que entregou tarefa: o de documentação ou de versão não apaga a vez
+        saiu = set(next((f for p in reversed(self.mergeadas) if (f := self.fechadas_por(p))), []))
 
         def chave(n):
             concluir = self.dependencias(n)["concluir"]
-            pronta_para_concluir = concluir is not None and all(self.entregue(c) for c in concluir)
+            pronta_para_concluir = concluir is not None and all(self.atendido(c) for c in concluir)
             destrava = sum(n in self.bloqueios(m) for m in pendentes) if pronta_para_concluir else 0
             return (not saiu.intersection(self.bloqueios(n)), -destrava, n)
 
@@ -344,8 +426,8 @@ class Fila:
         for numero, (pr, tarefas) in sorted(prs.items()):
             quem = numeros(tarefas)
             # o CI que vale é o do último merge de cada tarefa
-            if any(self.entregas[n][-1]["number"] == numero for n in tarefas):
-                achados += [(tarefas, linha) for linha in self.ci(pr, quem, tem_ci)]
+            if ultimas := [n for n in tarefas if self.entregas[n][-1]["number"] == numero]:
+                achados += [(ultimas, linha) for linha in self.ci(pr, numeros(ultimas), tem_ci)]
             achados += [(tarefas, linha) for linha in self.caixas(pr, quem)]
         achados += self.commits_de_fora(prs)
         return achados, bool(prs) and not tem_ci
@@ -371,12 +453,15 @@ class Fila:
         achados = []
         for cabeca, (pr, tarefas) in sorted(cabecas.items()):
             commits = {}
-            for ref, (nome, _) in self.refs.items():
-                if nome != cabeca:
+            refs = [ref for ref, (nome, _) in self.refs.items() if nome == cabeca]
+            pontas = self.pontas(cabeca) if refs else []
+            for ref in refs:
+                # o que a PR levou não conta, mesmo com merge por squash: a branch parada antes da ponta
+                # mergeada não tem nada de fora, e na que passou dela o limite é a ponta
+                if any(git("merge-base", "--is-ancestor", ref, ponta) is not None for ponta in pontas):
                     continue
-                # o que a PR levou não conta, mesmo com merge por squash: o limite é a ponta mergeada
-                limite = next(([p["headRefOid"]] for p in reversed(self.mergeadas) if p["headRefName"] == cabeca
-                               and git("merge-base", "--is-ancestor", p["headRefOid"], ref) is not None), [])
+                limite = next(([p] for p in reversed(pontas)
+                               if git("merge-base", "--is-ancestor", p, ref) is not None), [])
                 saida = git("cherry", "-v", self.ref, ref, *limite)
                 if saida is None:
                     encerra(2, f"não consegui comparar {cabeca} com a {self.base}")
@@ -391,6 +476,17 @@ class Fila:
                 achados.append((tarefas, f"commit fora da base · {numeros(tarefas)} · {sha[:7]} "
                                 f"\"{corta(assunto, 60)}\"{resto} em {cabeca} · {pr['url']}"))
         return achados
+
+    def pontas(self, cabeca):
+        """As pontas que as PRs dessa branch levaram para a base, da mais antiga à mais nova."""
+        achadas = []
+        for p in self.mergeadas:
+            if p["headRefName"] == cabeca:
+                if git("cat-file", "-e", f"{p['headRefOid']}^{{commit}}") is None:
+                    # enviada de outra máquina e apagada do remoto: o GitHub ainda a guarda na PR
+                    git("fetch", "--quiet", "origin", f"refs/pull/{p['number']}/head")
+                achadas.append(p["headRefOid"])
+        return achadas
 
     def caixas(self, pr, quem):
         limpo = FORA_DO_TEXTO.sub("", normaliza(pr["body"]))
@@ -408,7 +504,7 @@ class Fila:
         return linhas
 
     def situa_espera(self, n):
-        if self.entregue(n) or any(p["number"] == n and p["state"] == "MERGED" for p in self.prs):
+        if self.atendido(n) or any(p["number"] == n and p["state"] == "MERGED" for p in self.prs):
             return f" · espera cumprida (#{n})"
         if n in self.issues and not self.issues[n]["aberta"]:
             return f" · #{n} fechada sem entrega"
@@ -419,7 +515,8 @@ class Fila:
     def titulo(self, n):
         return corta(self.issues[n]["titulo"], 60)
 
-    def estado(self):
+    def classifica(self):
+        """As tarefas do escopo por estado; `prontas` na ordem de prioridade."""
         escopo, limite = self.reg["escopo"], self.reg["limite"]
         tarefas = self.tarefas(escopo)
         pendentes = [n for n in sorted(tarefas) if self.pendente(n)]
@@ -436,13 +533,36 @@ class Fila:
                 espera[n] = [f"limite de {limite} sessões"]
             else:
                 prontas.append(n)
+        return SimpleNamespace(tarefas=tarefas, entregues=entregues, pendentes=pendentes, andando=andando,
+                               espera=espera, prontas=prontas, ocupadas=ocupadas)
+
+    def externas(self, raiz):
+        """[(issue, sub-issue aberta de outro repositório)] na árvore da issue."""
+        achadas, restam, vistas = [], [raiz], set()
+        while restam:
+            n = restam.pop()
+            if n in self.issues and n not in vistas:
+                vistas.add(n)
+                restam += self.issues[n]["subs"]
+                achadas += [(n, v) for v in self.issues[n]["subs_fora"]]
+        return achadas
+
+    def estado(self):
+        escopo, limite = self.reg["escopo"], self.reg["limite"]
+        c = self.classifica()
+        entregues, andando, espera = c.entregues, c.andando, c.espera
+        prontas, ocupadas = c.prontas, c.ocupadas
         print(f"Fila de {numeros(escopo)} · base {self.base} · {len(ocupadas)} de {limite} em andamento")
         for n in prontas:
             print(f"pronta #{n} · {self.titulo(n)}")
         for n, sinal in andando.items():
-            print(f"em andamento #{n} · {sinal} · {self.titulo(n)}")
+            aviso = f" · {self.ilegivel(n, 'evitar')}" if self.dependencias(n)["evitar"] is None else ""
+            print(f"em andamento #{n} · {sinal}{aviso} · {self.titulo(n)}")
         for n in sorted(espera):
             print(f"esperando #{n} · {'; '.join(espera[n])} · {self.titulo(n)}")
+        fora = sorted({(pai, de_fora(v)) for n in self.reg["escopo"] for pai, v in self.externas(n)})
+        for pai, qual in fora:
+            print(f"fora deste repositório, sub-issue do #{pai}: {qual}")
         achados, sem_ci = self.depois_do_merge(entregues)
         devendo = [n for n in entregues if any(n in tarefas_do_achado for tarefas_do_achado, _ in achados)]
         concluidas = [n for n in entregues if n not in devendo]
@@ -454,7 +574,7 @@ class Fila:
             print(f"sem CI na {self.base}: nenhum merge tem conferência para ler")
         for _, linha in achados:
             print(f"pendência: {linha}")
-        if not pendentes and not achados:
+        if not c.pendentes and not achados and not fora:
             print("Fila concluída: nada pendente.")
 
     def epics(self):
@@ -462,18 +582,21 @@ class Fila:
         print("Epics com pendência (grave o escopo com: fila.py escopo <epics ou tarefas>)")
         algum = False
         for n, issue in sorted(self.issues.items()):
-            if not issue["subs"] or n in filhas:
+            if not issue["epic"] or n in filhas:
                 continue
             # aqui nenhuma é "nova": o epic ainda não está em fila nenhuma
             tarefas = self.arvore(n)
             pendentes = [t for t in tarefas if self.pendente(t)]
-            if pendentes:
-                prontas = [t for t in pendentes if not self.andamento(t) and not self.motivos(t, tarefas, None)]
+            fora = self.externas(n)
+            if pendentes or fora:
+                na_fila = dict.fromkeys(tarefas)
+                prontas = [t for t in pendentes if not self.andamento(t) and not self.motivos(t, na_fila, None)]
                 algum = True
-                print(f"#{n} · {len(pendentes)} pendentes, {len(prontas)} prontas · {self.titulo(n)}")
+                resto = f", {len(fora)} em outro repositório" if fora else ""
+                print(f"#{n} · {len(pendentes)} pendentes, {len(prontas)} prontas{resto} · {self.titulo(n)}")
         if not algum:
             print("nenhum")
-        soltas = [n for n, i in self.issues.items() if self.pendente(n) and not i["subs"] and n not in filhas]
+        soltas = [n for n, i in self.issues.items() if self.pendente(n) and not i["epic"] and n not in filhas]
         print(f"tarefas soltas pendentes: {len(soltas)}")
 
     def arvore(self, raiz):
@@ -484,7 +607,7 @@ class Fila:
             if n in self.issues and n not in vistas:
                 vistas.add(n)
                 restam += self.issues[n]["subs"]
-                if not self.issues[n]["subs"]:
+                if not self.issues[n]["epic"]:
                     folhas.add(n)
         return folhas
 
@@ -547,6 +670,11 @@ class Fila:
         self.exige_pendente(n)
         if str(n) in self.reg["abertas"]:
             encerra(1, f"#{n} já tem sessão registrada; não abra outra")
+        c = self.classifica()
+        if n not in c.tarefas:
+            encerra(1, f"#{n} não está na fila; para entrar: inclui {n}")
+        if n not in c.prontas:
+            encerra(1, f"#{n} não está pronta: {c.andando.get(n) or '; '.join(c.espera[n])}")
         raiz = git("rev-parse", "--show-toplevel") or "."
         guia = "docs/conventions/pr_guide.md"
         regras = f" ({guia})" if (Path(raiz) / guia).is_file() else ""
@@ -588,32 +716,35 @@ def principal():
 
     registro = Registro()
     if args.cmd == "limite":
-        registro.dados["limite"] = args.valor
-        registro.grava()
+        with registro.trava():
+            registro.dados["limite"] = args.valor
         print(f"limite: {args.valor} sessões")
         return
-    if args.cmd in ("abriu", "inclui") and not registro.dados["escopo"]:
+    if args.cmd in ("abriu", "inclui", "pedido") and not registro.dados["escopo"]:
         encerra(1, "sem escopo gravado; comece por: fila.py escopo <epics ou tarefas>")
-    fila = Fila(getattr(args, "base", None), registro)
+    informada = getattr(args, "base", None)
+    # o escopo novo volta à base padrão; os outros comandos seguem a gravada com ele
+    fila = Fila(informada or (None if args.cmd == "escopo" else registro.dados["base"]), registro)
     if args.cmd == "pedido":
         print(fila.pedido(args.issue))
     elif args.cmd == "abriu":
-        fila.abriu(args.issue, args.sessao)
-        registro.grava()
+        with registro.trava():
+            fila.abriu(args.issue, args.sessao)
         print(f"registrada: #{args.issue}")
     elif args.cmd == "libera":
-        texto = fila.libera(args.issue)
-        registro.grava()
+        with registro.trava():
+            texto = fila.libera(args.issue)
         print(texto)
     elif args.cmd == "inclui":
-        for n in args.issues:
-            fila.inclui(n)
-        registro.grava()
+        with registro.trava():
+            for n in args.issues:
+                fila.inclui(n)
         print(f"na fila: {numeros(args.issues)}")
     elif args.cmd == "escopo":
-        fila.escopo(args.issues)
-        registro.dados["limite"] = args.limite or registro.dados["limite"]
-        registro.grava()
+        with registro.trava():
+            fila.escopo(args.issues)
+            registro.dados["limite"] = args.limite or registro.dados["limite"]
+            registro.dados["base"] = informada or ""
         fila.estado()
     elif args.cmd is None and registro.dados["escopo"]:
         fila.estado()

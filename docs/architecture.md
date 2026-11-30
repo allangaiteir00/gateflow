@@ -81,7 +81,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | `temp/` do projeto em uso | plano da tarefa (nunca commitado, e some com o worktree) e evidência antes do "pode abrir" |
 | `temp/pendencias/` da pasta principal do projeto em uso | no modo Local, o que sobra depois da entrega (fora do git, e não some com o worktree) |
 | `docs/evidencias/<n>/` do projeto em uso | evidência versionada, se o projeto não definir outra pasta |
-| `<pasta comum do git>/gateflow/fila.json` do projeto em uso | escopo, limite e sessões abertas da fila (`fila.py`); vale para todos os worktrees do clone |
+| `<pasta comum do git>/gateflow/fila.json` do projeto em uso | escopo, base, limite, sub-issues conhecidas, sessões abertas e branches liberadas da fila (`fila.py`); vale para todos os worktrees do clone |
 | `.claude/settings.local.json` do projeto em uso | usuário de teste e variáveis do `ux-check` |
 | `~/.gateflow/choices.json` | componente escolhido quando há parecidos (`preflight.py --escolha`) |
 | `~/.gateflow/evaluations.md` | histórico (`evaluate.py --salva`) |
