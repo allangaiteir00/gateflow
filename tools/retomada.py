@@ -27,6 +27,30 @@ def git(pasta, *args):
     return r.stdout if r.returncode == 0 else ""
 
 
+def vivo(pid):
+    if sys.platform != "win32":
+        try:
+            os.kill(pid, 0)
+        except PermissionError:
+            return True  # existe, mas não aceita o sinal
+        except OSError:
+            return False
+        return True
+    # no Windows, `os.kill(pid, 0)` manda Ctrl+C em vez de só conferir
+    import ctypes
+    from ctypes import wintypes
+
+    k = ctypes.WinDLL("kernel32")
+    k.OpenProcess.restype = wintypes.HANDLE
+    processo = wintypes.HANDLE(k.OpenProcess(0x1000, False, pid))  # consulta limitada
+    if not processo:
+        return False
+    codigo = wintypes.DWORD()
+    leu = k.GetExitCodeProcess(processo, ctypes.byref(codigo))
+    k.CloseHandle(processo)
+    return bool(leu) and codigo.value == 259  # ainda rodando
+
+
 def corta(texto):
     texto = "".join(c for c in texto if c.isprintable()).strip()
     return texto if len(texto) <= MAXIMO_POR_CAMPO else texto[:MAXIMO_POR_CAMPO - 1] + "…"

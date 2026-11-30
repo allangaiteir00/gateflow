@@ -75,6 +75,7 @@ Depois, abra uma sessão nova. Para atualizar sozinho: `/plugin` > Marketplaces 
 | Comando | Para quê |
 |---|---|
 | `/gateflow:start <tarefa>` | conduz a tarefa: checa o projeto, planeja, implementa, evidencia e abre a PR |
+| `/gateflow:fila <epics ou tarefas>` | abre várias tarefas, cada uma quando libera ([Fila de tarefas](#fila-de-tarefas)) |
 | `/gateflow:setup-project` | cria a documentação, em projeto novo ou existente |
 | `/gateflow:assess-project [mvp\|produto]` | avalia guias, ADRs, skills e CI; não cria arquivos |
 | `/gateflow:evaluate` | tokens, custo e tempo; a pedido, audita o processo |
@@ -90,6 +91,28 @@ Skills internas, chamadas pelo fluxo: `implement-issue`, `implementation-workflo
 Agentes: `issue-auditor`, `ux-designer`, `ui-tester`. Sem revisão por IA no CI, a revisão do diff usa o `/code-review` do Claude Code, no Sonnet. Com revisão no CI que não olha segurança, o `/security-review` entra quando a mudança tem contato externo ([decisão 0007](docs/decisions/0007-revisor-e-seguranca.md)).
 
 O gate usa os comandos do projeto (`CLAUDE.md`, README, CI). Em projeto Django, o fluxo carrega também `skills/implementation-workflow/references/django.md`.
+
+## Fila de tarefas
+Para um repositório com issues e PRs no GitHub, com a dependência escrita nas issues (`- **Bloqueada por:** #n`). No terminal ou no chat do app:
+
+```
+/gateflow:fila <epics ou tarefas>
+```
+
+Sem argumento, ele mostra os epics com pendência e pergunta quais; com uma fila já gravada, pergunta se retoma. Antes de abrir, mostra o que começa e o que espera, com o motivo, e pede um sim só.
+
+Quem coordena é um programa (`tools/gerente.py`), sem modelo: o chat só gasta quando você o chama ou quando o programa o acorda. Cada tarefa é uma sessão `claude -p`, em modo de permissão `auto`, no worktree `.claude/worktrees/fila-<n>`, com teto de **US$ 15 por tarefa** a preço de API (`--teto` muda; na assinatura, o uso conta no limite do plano) e até 5 em andamento (`--limite`). `--modelo` e `--esforco` valem para as tarefas; sem eles, o seu padrão.
+
+| Quando | O que você faz |
+|---|---|
+| a tarefa para em "implemento?" ou noutra pergunta | responde no chat da fila, ou pede para abrir a sessão dela |
+| a tarefa para em "pode abrir" | abre a sessão com o comando que a fila mostra e responde nela: no `claude -p` o [portão](#limites) recusa o push. Dali em diante a fila não retoma essa sessão |
+| a PR está aberta | faz o merge; a fila o percebe em cerca de 2 minutos e abre o que ele liberou |
+| sobra pendência depois do merge | a `conferência · agente` roda sozinha numa sessão nova (teto de US$ 1 e 10 minutos, sem `git push` nem `gh pr merge`); as outras só aparecem |
+
+Depois do merge, a fila copia o `temp/` da tarefa (plano e evidência) para `temp/fila/<n>/` da pasta principal e remove o worktree e a branch local. Ela mantém, e diz por quê, o que tiver mudança sem commit, commit que não foi na PR, arquivo ignorado pelo git que não se refaz, trava ou sessão aberta; resolvido, peça `limpa <n>`. Banco de dados e outros serviços ela não limpa.
+
+A fila só é dada como concluída sem tarefa nem pendência aberta; para fechar assim mesmo, peça para encerrar: as pendências continuam nas PRs. Fechado o chat, rodar o comando de novo retoma do registro em disco.
 
 ## Modos
 GitHub (padrão) e Local para MVP. Ver `references/modes.md`.
@@ -145,5 +168,6 @@ Todos os direitos reservados: [LICENSE](LICENSE). Publicar para terceiros ainda 
 - O `ux-check` entra por formulário de e-mail ou usuário e senha; outra tela se ajusta pelas variáveis `GATEFLOW_UX_CHECK_LOGIN_*`. Login em duas etapas ou por SSO não é coberto.
 - A retomada só enxerga o que está nesta máquina: apagar o worktree da tarefa apaga o plano junto. Sem o comando `python`, o hook não mostra nada nem acusa erro, e a retomada automática não acontece.
 - O portão é trava contra descuido, não barreira de segurança: alias, script, `bash -c` e comando montado em variável ou entre crases (no Bash) passam sem conferência; o texto de heredoc e de here-string não é lido, nem um `$()` dentro dele; e a branch é lida antes de o comando rodar (em `git switch outra && git push`, vale a anterior). Sem o comando `python`, se o hook passar de 120 s ou se ele falhar antes de achar o plano, o comando segue sem conferência. Sem ninguém para responder (`claude -p`), a confirmação vira recusa. Não foi verificado se ela aparece numa sessão em `bypassPermissions`.
+- Fila de tarefas: ensaiada só no Windows. Precisa do executável `claude` (o do app serve; instalado como `.cmd`, pelo npm no Windows, é recusado). Use só em repositório em que você confia: o `claude -p` não pergunta se a pasta é confiável. Fechar o terminal ou o app com tarefa rodando pode interrompê-la (não testado); o prazo de 10 minutos da conferência só vale com o programa rodando; sessão aberta por fora, sem pedir à fila, só é percebida enquanto está aberta.
 - Se houver outro hook de PR na máquina que procure evidência em outra pasta, ele continua valendo.
 - Histórico das avaliações: `~/.gateflow/evaluations.md`. Conversas e trechos que não contam: `~/.gateflow/exclusoes.json` (formato no cabeçalho de `tools/evaluate.py`).

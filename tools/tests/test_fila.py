@@ -590,7 +590,7 @@ class Registro(CasoFila):
         self.ok("escopo", "1")
         trava = self.escreve(self.raiz, ".git/gateflow/fila.trava", "")
         for args in (("abriu", "2"), ("limite", "3")):
-            self.recusa("registro da fila travado", *args, codigo=2)
+            self.recusa("registro travado", *args, codigo=2)
         self.assertEqual(self.prontas(self.ok()), [2])
         trava.unlink()
         self.ok("abriu", "2")
@@ -647,7 +647,7 @@ class Registro(CasoFila):
         self.epic(1, 2)
         self.ok("escopo", "1")
         saida = self.ok("pedido", "2")
-        for trecho in ("/gateflow:start 2", "`origin/develop` atualizada", "worktree próprio",
+        for trecho in ("/gateflow:start 2", "`origin/develop` atualizada", "já está num worktree próprio",
                        "contra a `develop`", "`Closes #2`", "`## Pendências`"):
             self.assertIn(trecho, saida)
         self.assertNotIn("pr_guide", saida)
@@ -802,6 +802,18 @@ class CommitFora(CasoFila):
         self.assertEqual(self.pendencias(self.ok()), [])
 
 
+class Abandonada(CasoFila):
+    def test_tarefa_fechada_sem_entrega_aparece_e_nao_deixa_concluir(self):
+        self.epic(1, 2, 3)
+        self.issue(2, aberta=False)
+        self.issue(3, aberta=False)
+        self.pr(50, "Closes #3")
+        saida = self.ok("escopo", "1")
+        self.assertIn(f"fechada sem entrega #2 · {URL}/issues/2 · tarefa 2", saida)
+        self.assertNotIn("fechada sem entrega #3", saida)
+        self.assertNotIn("Fila concluída", saida)
+
+
 class Caixas(CasoFila):
     def entrega(self, corpo):
         self.epic(1, 2)
@@ -829,6 +841,15 @@ class Caixas(CasoFila):
                       "- [ ] decisão · dev · sem a seção"):
             with self.subTest(corpo=corpo):
                 self.assertIn("Fila concluída", self.entrega(corpo))
+
+    def test_a_espera_depois_do_corte_continua_valendo(self):
+        self.issue(7, aberta=False)
+        longo = "medir " * 40
+        self.entrega(f"## Pendências\n\n- [ ] espera · agente · {longo}· depois de #7")
+        self.pr(60, "Closes #7")
+        (linha,) = self.pendencias(self.ok())
+        self.assertIn("…", linha)
+        self.assertIn("espera cumprida (#7)", linha)
 
     def test_corpo_com_crlf(self):
         saida = self.entrega("## Pendências\r\n\r\n- [ ] ação do dev · dev · publicar\r\n")

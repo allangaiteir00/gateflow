@@ -12,6 +12,9 @@ sys.stdout.reconfigure(encoding="utf-8")
 PLUGIN = Path(__file__).resolve().parents[1]
 HOME = Path.home() / ".claude"
 
+sys.path.insert(0, str(PLUGIN / "tools"))
+from retomada import vivo  # noqa: E402
+
 
 def roda(*cmd):
     try:
@@ -99,30 +102,6 @@ def de_outra_branch(arquivos, atual):
         if depois and depois[-1] != atual:
             outras.setdefault(depois[-1], []).append(arquivo)
     return outras
-
-
-def vivo(pid):
-    if sys.platform != "win32":
-        try:
-            os.kill(pid, 0)
-        except PermissionError:
-            return True  # existe, mas não aceita o sinal
-        except OSError:
-            return False
-        return True
-    # no Windows, `os.kill(pid, 0)` manda Ctrl+C em vez de só conferir
-    import ctypes
-    from ctypes import wintypes
-
-    k = ctypes.WinDLL("kernel32")
-    k.OpenProcess.restype = wintypes.HANDLE
-    processo = wintypes.HANDLE(k.OpenProcess(0x1000, False, pid))  # consulta limitada
-    if not processo:
-        return False
-    codigo = wintypes.DWORD()
-    leu = k.GetExitCodeProcess(processo, ctypes.byref(codigo))
-    k.CloseHandle(processo)
-    return bool(leu) and codigo.value == 259  # ainda rodando
 
 
 def raiz_de(pasta):
