@@ -63,8 +63,9 @@ Nenhum agente novo, nenhuma `description` alterada, nenhuma parada nem formato d
 
 **Revisão local** (`multi-angle-reviewer`):
 - ângulo 8, convenções: nenhum achado;
-- ângulo 1, linha a linha: 2 impeditivos, os dois aceitos e corrigidos em `4a65db6` (testes sem leitura na variante; linha do achado deslocada);
-- ângulo 9, contrato da issue: os desvios 1 e 2.
+- ângulo 1, linha a linha: 2 impeditivos, os dois aceitos e corrigidos em `4a65db6` (testes sem leitura na variante; linha do achado deslocada).
+
+**Contrato da issue** (ângulo 9): não rodou em revisor. Foi conferido pela própria conversa que fez a entrega, sem revisão independente, e o resultado são os desvios 1 e 2.
 
 **Gate:**
 - depois do merge da `develop` (`103e2de`), antes da PR: suíte inteira, 310 testes ok em 264 s; `verifica.py` ok (0.8.0, 12 componentes); `ruff check .` (0.15.4) ok; `claude plugin validate .` passou com os avisos que já existiam;
