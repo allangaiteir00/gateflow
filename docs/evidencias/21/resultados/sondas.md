@@ -1,5 +1,21 @@
 # Sondas de uma execução cada · CLI 2.1.330 · 2026-11-30
 
+## `/code-review` chamado pelo modelo, dentro do fluxo
+Diff de 15 defeitos num repositório novo, conversa principal em Opus 5.5, argumentos `medium --max-findings all main...<branch>` ([programa](../medicao/sonda_fluxo.py)). Nenhuma chamada negada nas 3 execuções, e nenhuma chave `codeReview*` na configuração global antes nem depois.
+
+| Quem chamou a skill | Tokens | US$ | Tempo | Modelo da revisão |
+|---|---|---|---|---|
+| a conversa principal | 156.395, todos em Opus | 0,335 | 47 s | claude-opus-5-5 |
+| subagente `general-purpose` com `model: sonnet` | 55.589 em Opus e 123.851 em Sonnet | 0,280 (0,162 em Sonnet) | 47 s | claude-sonnet-5-5 |
+| o mesmo, com o texto do `implementation-workflow` §6 | 58.387 em Opus e 96.059 em Sonnet | 0,319 (0,149 em Sonnet) | 58 s | claude-sonnet-5-5 |
+
+- Chamada pela conversa principal: 15 achados (12 important e 3 nit), não conferidos contra o gabarito.
+- Subagente em Sonnet, sem o texto do fluxo: 13 achados que cobrem os 15 defeitos.
+- Com o texto do fluxo: a skill devolveu 12 achados (10 important e 2 nit) e o subagente devolveu os 12, com as linhas `ACHADO` e a linha final `REVISÃO · code-review · achados: 12 · REQUER MUDANÇAS` ([relato](fluxo-loja.md)). Cobrem os 15 defeitos: o 1.5 junta `sem-transacao` e `pago-duas-vezes`, o 1.7 junta `centavos` e `total-sem-itens`, o 1.9 junta `email-sem-normalizar` e `excecao-sumiu`. Nenhum deles cita `nota.py` nem `cobranca.py`, os arquivos que quebram.
+- O `tools/evaluate.py` sobre essa conversa contou: revisor `code-review`, ângulo `todos`, 1 rodada, 1 chamada, 12 achados, 10 impeditivos, US$ 0,15 (os dois subagentes somados).
+
+Nos subagentes, a transcrição gravada mostra o `general-purpose` chamando a ferramenta `Skill` e, abaixo dele, um segundo subagente (`parentAgentId` no `.meta.json`) em que a revisão roda.
+
 ## `/security-review origin/develop...HEAD`
 Repositório de teste ([programa](../medicao/sonda_seguranca.py), versão arrumada do que rodou): uma injeção de comando já na `develop` e uma injeção de SQL no commit da tarefa.
 

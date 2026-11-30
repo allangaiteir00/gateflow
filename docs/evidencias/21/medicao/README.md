@@ -8,13 +8,17 @@ A decisão e a tabela com os números estão no [ADR 0007](../../../decisions/00
 | `fixture_loja.py` | monta o diff com 15 defeitos; o de 25 é o [`fixture_revisor.py`](../../13/medicao/fixture_revisor.py) | não |
 | `gatilho.py` | conta em quantas PRs mergeadas o `checks.py seguranca` pediria a revisão | não |
 | `sonda_seguranca.py` | uma execução do `/security-review` restrito a um intervalo | sim, teto de US$ 0,80 |
+| `sonda_fluxo.py` | o `/code-review` chamado pelo modelo, direto ou por subagente, no diff de 15; com `--prompt-do-fluxo`, usa o texto do fluxo e passa o `evaluate` na conversa | sim, teto de US$ 0,80 |
 
 ```
 python docs/evidencias/21/medicao/comparacao.py --execucoes 2 --brutos <pasta fora do repositório>
 python docs/evidencias/21/medicao/comparacao.py --bracos nativo-todos --execucoes 2
 python docs/evidencias/21/medicao/gatilho.py
 python docs/evidencias/21/medicao/sonda_seguranca.py
+python docs/evidencias/21/medicao/sonda_fluxo.py --prompt-do-fluxo --brutos <pasta fora do repositório>
 ```
+
+O braço `revisor` do `comparacao.py` usa `agents/multi-angle-reviewer.md`, que saiu do plugin nesta issue: para repetir, use um commit anterior à troca (por exemplo `a7664d6`).
 
 ## Como a correção foi feita
 À mão, relato por relato, contra o gabarito de cada diff (em [`execucoes.json`](../resultados/execucoes.json)). Um defeito conta quando o relato descreve a causa certa no arquivo certo. A nota de cada execução está em [`notas.json`](../resultados/notas.json):
@@ -30,4 +34,5 @@ No revisor, uma execução é a união dos quatro ângulos; o mesmo defeito vist
 - `resultados/revisor/`, `resultados/nativo/` e `resultados/nativo-todos/`: o texto de cada chamada, com o caminho da máquina trocado por `<repo>`.
 - `resultados/execucoes.json` e `gastos.jsonl`: tokens, US$ estimado, tempo, ferramentas e comandos negados.
 - `resultados/gatilho.json`: o que o gatilho disse de cada PR, até o commit anotado no arquivo.
-- `resultados/sondas.md`: `/security-review` com intervalo e `/verify` chamado pelo modelo.
+- `resultados/sondas.md`: `/code-review` dentro do fluxo, `/security-review` com intervalo e `/verify` chamado pelo modelo.
+- `resultados/fluxo-loja.md`: o relato da sonda com o texto do fluxo.
