@@ -339,6 +339,14 @@ class AntesDaPR(Caso):
         self.licoes("é" * 4000)
         self.libera()
 
+    def test_espaco_no_fim_conta_no_limite(self):
+        self.licoes("a" * 4000 + "\n")
+        self.bloqueia("docs/licoes.md passa de 4000 caracteres (4001)")
+
+    def test_marca_de_utf8_nao_conta_no_limite(self):
+        self.licoes("\ufeff" + "a" * 4000)
+        self.libera()
+
     def test_licoes_que_a_branch_nao_tocou_nao_bloqueia(self):
         self.git("switch", "-q", "develop", cwd=self.projeto)
         self.licoes("a" * 4001)
@@ -365,7 +373,8 @@ class AntesDaPR(Caso):
     def test_limite_vale_rodando_de_uma_subpasta(self):
         self.licoes("a" * 4001)
         r = self.roda("checks.py", "pr", "--issue", "7", cwd=self.projeto / "docs")
-        self.assertIn("passa de 4000 caracteres", r.saida)
+        self.assertEqual(r.codigo, 1, r.saida)
+        self.assertIn("BLOQUEIO: docs/licoes.md passa de 4000 caracteres", r.saida)
 
 
 if __name__ == "__main__":

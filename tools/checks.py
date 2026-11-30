@@ -19,9 +19,11 @@ LICOES, LIMITE_DAS_LICOES = "docs/licoes.md", 4000
 bloqueios, avisos = [], []
 
 
-def roda(*cmd):
+def roda(*cmd, inteiro=False):
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
-    return r.stdout.strip() if r.returncode == 0 else None
+    if r.returncode != 0:
+        return None
+    return r.stdout if inteiro else r.stdout.strip()
 
 
 def gh(*args):
@@ -89,7 +91,8 @@ def pr(a):
     elif a.body_file:
         confere_corpo(a)
     if not base:
-        avisos.append("não achei a branch base; atraso em relação a ela e números repetidos não foram conferidos")
+        avisos.append("não achei a branch base; atraso em relação a ela, números repetidos e o limite das lições "
+                      "não foram conferidos")
         return
     ref = f"origin/{base}" if roda("git", "rev-parse", "--verify", "-q", f"origin/{base}") else base
     ponta = a.head if a.head and roda("git", "rev-parse", "--verify", "-q", a.head) else "HEAD"
@@ -97,9 +100,11 @@ def pr(a):
         avisos.append(f"a branch está atrás de {ref}; atualize antes")
     if roda("git", "diff", "--name-only", f"{ref}...{ponta}", "--", f":/{LICOES}"):
         # sem arquivo na ponta (apagado), roda devolve None
-        tamanho = len((roda("git", "show", f"{ponta}:{LICOES}") or "").lstrip("﻿"))
+        texto = roda("git", "show", f"{ponta}:{LICOES}", inteiro=True) or ""
+        tamanho = len(texto.removeprefix("\ufeff"))
         if tamanho > LIMITE_DAS_LICOES:
-            bloqueios.append(f"{LICOES} passa de {LIMITE_DAS_LICOES} caracteres ({tamanho}); junte ou troque lições")
+            bloqueios.append(f"{LICOES} passa de {LIMITE_DAS_LICOES} caracteres ({tamanho}); "
+                             "junte ou troque lições e mostre o texto ao dev")
     meus = (roda("git", "diff", "--name-only", "--diff-filter=A", f"{ref}...{ponta}") or "").splitlines()
     novos = {(m[1], m[2]): f for f in meus if (m := NUMERADOS.match(f))}
     if novos:
