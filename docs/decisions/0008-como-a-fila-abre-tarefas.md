@@ -19,7 +19,7 @@ Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambien
 | `/gateflow:start 1` | Parou em "implemento?"; o cabeçalho do plano traz `Estado` e `Parada pendente`, legíveis por programa |
 | `--resume <id>` com a resposta | A mesma sessão implementou, revisou em subagente e parou em "pode abrir", sem permissão negada |
 | `--resume` de outra pasta | Manteve o contexto |
-| Duas sessões em paralelo, cada uma com `--worktree` | As duas terminaram com saída 0 |
+| Duas tarefas em paralelo, cada uma com `--worktree` (`/gateflow:start 3` e `4`) | 48 s; as duas com saída 0. A 3 parou em "implemento?", com plano. A 4, que depende da 3, parou como "🔴 Blocked" **sem gravar plano**: só o texto final diz o porquê |
 | Teto de gasto estourado | Saída 1, `error_max_budget_usd` |
 | Comando em segundo plano dentro do `-p` (15 s e 90 s) | O processo esperou e o modelo se acordou sozinho |
 | Chamada a partir do chat do desktop | Funcionou pelo executável em `CLAUDE_CODE_EXECPATH`; o chat foi acordado ao fim de turnos de 49 s a 78 s |
@@ -33,6 +33,7 @@ Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambien
   `claude -p` numa worktree própria, um processo por turno, com `--permission-mode auto` e `--max-budget-usd`.
 - O que acorda a fila é o **fim do processo**. O programa lê `Estado` e `Parada pendente` no plano da tarefa, e a
   resposta do dev volta por `--resume <id>`. O merge ele confere pelo `gh`. Coordenar não gasta token de modelo.
+- Saída 0 não quer dizer tarefa feita. Turno que termina sem plano, ou sem parada no plano, vai ao dev com o texto final.
 - Pelo chat do desktop, o comando da fila chama o mesmo programa em segundo plano; o chat gasta só nos turnos em que o
   chama ou é acordado. O programa usa `CLAUDE_CODE_EXECPATH` quando houver, e o `claude` do PATH fora do app.
 - O registro da fila fica em disco e é gravado a cada sessão aberta. Se o chat não for acordado, rodar o comando de novo
@@ -60,7 +61,9 @@ Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambien
 - Abrir a sessão no app sozinho, sem o dev: `--desktop` exige terminal interativo.
 
 ## Consequências
-- Cada parada da tarefa é visível sem ler a conversa dela.
+- A parada gravada no plano é visível sem ler a conversa da tarefa.
+- A dependência fica com a #49: o `checks.py task` respondeu "sem bloqueios" para a tarefa 4, e quem a segurou foi o
+  modelo lendo a issue.
 - O `-p` rodou, com o plugin ativo, na pasta em que o `--bg` pediu confiança: a fila só roda em repositório em que o dev
   confia.
 - O título da sessão não existe no `-p`. O `evaluate` mostra "sem estado" nessas sessões e, por branch, deixa de fora o
