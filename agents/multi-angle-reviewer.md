@@ -27,6 +27,15 @@ Os ângulos possíveis (referência — o prompt do chamador diz qual é o seu n
 9. **Contrato da issue** — releia cada item de "Critérios de aceite" um por um e confirme que
    existe teste/comportamento correspondente no diff final.
 
+## Leia o necessário
+
+O diff está no arquivo que o prompt indicar: não o refaça com `git diff`; sem arquivo, peça-o ao git
+uma vez. Diff grande se lê por arquivo: ache os começos com `Grep` (`^diff --git`, com o número da
+linha) e leia o intervalo dos que o seu ângulo examina; documento e teste só entram se o ângulo os
+pedir. Do código ao redor, ache com `Grep` e leia com `offset`/`limit` a função que o hunk toca;
+arquivo pequeno, ou ângulo que dependa do todo, lê-se inteiro. Saída salva em arquivo por ser grande
+demais se filtra, não se relê inteira.
+
 ## Antes de reportar um candidato: verifique-o você mesmo
 
 Não devolva um candidato só porque "parece estranho". Para cada um:

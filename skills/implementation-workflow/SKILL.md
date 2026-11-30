@@ -31,7 +31,11 @@ quantidade de código. Três regras valem do início ao fim:
 
 - **Carregue só o que a issue precisa.** Guia de convenção, referência deste diretório e doc de
   arquitetura entram quando o caso aparece — não "para ter em mãos". Issue sem front não abre
-  `references/front.md`; ajuste de estilo não abre `gate-detalhado.md`.
+  `references/front.md`; ajuste de estilo não abre `gate-detalhado.md`. A saída de ferramenta
+  também fica no contexto: de arquivo grande, ache a linha com `Grep` e leia o intervalo
+  (`offset`/`limit`), ampliando quando não bastar; diff, primeiro o `--stat`, depois por arquivo;
+  comando que só confirma roda no modo curto do próprio programa (`-q` ou equivalente); saída longa
+  vai para um arquivo, de que se lê o trecho que importa, nunca ele inteiro.
 - **A tarefa tem de sobreviver a um resumo do contexto e à troca de sessão.** Quem compacta é o
   Claude Code, pela janela configurada (`autoCompactWindow`), ou o dev, com `/compact`: o agente não
   executa esse comando. A cada troca de título e a cada parada (ao fazê-la e ao ser respondida),
@@ -42,7 +46,8 @@ quantidade de código. Três regras valem do início ao fim:
   longa, roda na skill `/review-pr`, isolada em subagente: carrega o diff e o achado do revisor, não o
   histórico da implementação.
 - **Subagente não herda contexto: cada chamada paga o próprio system prompt e relê tudo do zero.**
-  Delegue por economia real de turnos (varredura ampla de arquivos de referência), nunca por hábito.
+  Delegue por economia real de turnos (varredura ampla de arquivos de referência; conferência de
+  saída volumosa de que só a conclusão interessa), nunca por hábito.
   Agente roda em `model: sonnet` quando o trabalho é mecânico — ler e citar, montar JSON, rodar
   ferramenta (`issue-auditor`, `ui-tester`) — ou quando a medição mostrou que basta
   (`multi-angle-reviewer`); o `ux-designer` usa o modelo da sessão.
@@ -154,7 +159,8 @@ mudou contra a base, contando o não commitado e o untracked (`git diff --name-o
 arquivos de teste dos módulos que mudaram.
 
 **Nunca rode a mesma suíte duas vezes para extrair informação diferente do mesmo resultado.** Peça o
-formato certo de uma vez e **não corte a saída** (`tail`, `head`): o corte engole a lista de falhas.
+formato certo de uma vez (o curto do executor, que mantém a lista de falhas) e **não corte a saída**
+(`tail`, `head`): o corte engole a lista de falhas.
 
 **Teste que simula a própria camada testada não prova o caminho do cliente:** para cada filtro e cada
 ordenação que a tela ou a API expõe, tenha um teste atravessando o ponto de entrada real (requisição,
@@ -204,8 +210,10 @@ concreta, corrija só o que é real **e** está no escopo. O resto vai para a se
 "Não tocar o módulo X" pode não cobrir os testes dele.
 
 **Revisão local (projeto sem revisão por IA no CI, ou PR que ainda não pode ser aberta):** vertentes
-1-8 delegáveis ao agente `multi-angle-reviewer`, uma chamada por vertente, em paralelo, com o diff no
-prompt; a 9 fica com você.
+1-8 delegáveis ao agente `multi-angle-reviewer`, uma chamada por vertente, em paralelo, com o diff
+num arquivo que todas leem: gere uma vez
+(`git diff --merge-base <base> --output=temp/diff-<issue>.patch`, refeito depois de corrigir) e passe
+o caminho no prompt, com os arquivos novos ainda não rastreados; a 9 fica com você.
 1. Linha a linha (o hunk e a função ao redor) · 2. Comportamento removido (a invariante da linha
 deletada continua valendo?) · 3. Rastreamento cross-file (quem chama, quem é chamado) · 4. Reuso
 (reinventa algo do código compartilhado ou do design system?) · 5. Simplificação · 6. Eficiência (I/O
