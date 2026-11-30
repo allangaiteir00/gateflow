@@ -3,6 +3,9 @@
 - Issue: #48 · Branch: `docs/48-teste-abertura-fila` · base: `develop` (182e47a)
 - Commits: `abdbc45`, `9a1777f` (o ADR), `8b11f9f` (achados da revisão local)
 - PR autorizada pelo dev em 30/11/2026, contra a `develop`
+- Corrigida em 30/11, depois do merge: o `total_cost_usd` de um `--resume` é o acumulado da sessão, e eu o tinha lido
+  como o do turno. Mudaram o custo do turno retomado (US$ 0,34, não 0,58), o gasto dos testes (US$ 1,08, não 1,35) e a
+  frase sobre o `evaluate`, que conta o planejamento. O apêndice e a seção "O que sustenta isso" ficam como estavam
 
 ## O que foi posto para o dev decidir
 
@@ -39,7 +42,7 @@ que passa do prazo e sai com o código do `claude`.
 
 | Critério | Observado |
 |---|---|
-| Parada de tarefa e volta da resposta | `/gateflow:start 1` parou em "implemento?" (49 s, US$ 0,24); o plano trouxe `Parada pendente`. `--resume` com "implemento": implementou, revisou e parou em "pode abrir" (76 s, US$ 0,58), sem permissão negada. O envio depois dessa parada é recusado no `-p` |
+| Parada de tarefa e volta da resposta | `/gateflow:start 1` parou em "implemento?" (49 s, US$ 0,24); o plano trouxe `Parada pendente`. `--resume` com "implemento": implementou, revisou e parou em "pode abrir" (76 s, US$ 0,34; a sessão somava US$ 0,58), sem permissão negada. O envio depois dessa parada é recusado no `-p` |
 | O que faz a fila seguir depois do merge | **Não testado.** Decisão do ADR: o programa confere o merge pelo `gh` |
 | Paralelo, turnos seguidos e teto | `/gateflow:start 3` e `4` juntas: 48 s, saída 0; a 3 parou em "implemento?" (US$ 0,23), a 4 como bloqueada, sem plano (US$ 0,15). Teto estourado: saída 1, `error_max_budget_usd`. Limite de turnos seguidos: não há conversa coordenadora que o app possa deixar de acordar; um limite do plano não foi testado |
 | Espera em segundo plano | No terminal, o `-p` esperou 15 s e 90 s e se acordou. Pelo chat do desktop, o chat foi acordado ao fim de turnos de 49 s a 78 s. **Espera longa não testada** |
@@ -55,10 +58,11 @@ que passa do prazo e sai com o código do `claude`.
   feito, por decisão do dev de 30/11; o texto da issue foi ajustado.
 - O "Como testar" fala numa onda de duas tarefas. Uma foi até "pode abrir"; outras duas rodaram juntas só até a
   primeira parada. Nenhuma abriu PR nem teve merge.
-- O gasto somou cerca de US$ 1,35 a preço de API (um turno encerrado por prazo não informou o custo), em conferências de
-  menos de US$ 1 cada. Com o login da assinatura, conta no limite do plano, sem cobrança à parte.
-- Observado fora do escopo: no `-p` o título da sessão não existe, e o `evaluate.py --branch` mostra "sem estado" e
-  deixa de fora o planejamento (anotado para a #51). O `checks.py task` não lê "Bloqueada por" (anotado para a #49).
+- O gasto somou cerca de US$ 1,08 a preço de API (um turno encerrado por prazo não informou o custo), em conferências de
+  menos de US$ 1 cada. Com o login da assinatura, conta no limite do plano, sem cobrança à parte. A conferência do teto,
+  feita na correção, somou menos de US$ 0,01 e não entra nesse total.
+- Observado fora do escopo: no `-p` o título da sessão não existe, e o `evaluate.py --branch` mostra "sem estado"
+  (anotado para a #51). O planejamento ele conta. O `checks.py task` não lê "Bloqueada por" (anotado para a #49).
   O portão do gateflow barrou, nesta tarefa, um `git push` feito no repositório de ensaio.
 
 ## O que sustenta isso
