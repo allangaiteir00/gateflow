@@ -9,12 +9,16 @@ A decisão e a tabela com os números estão no [ADR 0007](../../../decisions/00
 | `gatilho.py` | conta em quantas PRs mergeadas o `checks.py seguranca` pediria a revisão | não |
 | `sonda_seguranca.py` | uma execução do `/security-review` restrito a um intervalo | sim, teto de US$ 0,80 |
 | `sonda_fluxo.py` | o `/code-review` chamado pelo modelo, direto ou por subagente, no diff de 15; com `--prompt-do-fluxo`, usa o texto do fluxo e passa o `evaluate` na conversa | sim, teto de US$ 0,80 |
+| `medicao_real.py` | segunda rodada: os dois revisores e o `/simplify` em duas mudanças reais deste repositório, e `/security-review` contra `/code-review` no diff de segurança | sim, teto de US$ 12 |
+| `fixture_seguranca.py` | monta o diff com 9 falhas de segurança e 3 trechos seguros | não |
 
 ```
 python docs/evidencias/21/medicao/comparacao.py --bracos nativo nativo-todos --execucoes 2 --brutos <pasta fora do repositório>
 python docs/evidencias/21/medicao/gatilho.py
 python docs/evidencias/21/medicao/sonda_seguranca.py
 python docs/evidencias/21/medicao/sonda_fluxo.py --prompt-do-fluxo --brutos <pasta fora do repositório>
+python docs/evidencias/21/medicao/medicao_real.py --ensaio
+python docs/evidencias/21/medicao/medicao_real.py --etapas seguranca revisores simplify --brutos <pasta fora do repositório>
 ```
 
 O braço `revisor` do `comparacao.py` usa `agents/multi-angle-reviewer.md`, que saiu do plugin nesta issue: para repeti-lo, use um commit anterior à troca (por exemplo `a7664d6`), com `--bracos revisor nativo`.
@@ -35,3 +39,5 @@ No revisor, uma execução é a união dos quatro ângulos; o mesmo defeito vist
 - `resultados/gatilho.json`: o que o gatilho disse de cada PR, até o commit anotado no arquivo.
 - `resultados/sondas.md`: `/code-review` dentro do fluxo, `/security-review` com intervalo e `/verify` chamado pelo modelo.
 - `resultados/fluxo-loja.md`: o relato da sonda com o texto do fluxo.
+- `resultados/real/`, `real.json` e `gastos-real.jsonl`: relatos, consumo e gasto da segunda rodada. Do `/simplify`, também o `.patch` do que ele mudou e o resultado dos testes depois; os arquivos `-bloqueado` são a primeira tentativa, em que a edição foi negada.
+- `resultados/notas-real.json` e `gabarito-seguranca.json`: a correção à mão da segunda rodada e o gabarito do diff de segurança.

@@ -220,7 +220,8 @@ voltar, não verifique nem corrija nada: devolva todos os achados, sem juntar ne
 começa por uma linha `ACHADO 1.<n> · <classe> · <arquivo>:<linha>`, com a classe `impeditivo`
 (severidade important) ou `sugestão` (as outras), seguida do resumo e do cenário de falha. Termine
 com a linha `REVISÃO · code-review · achados: <total> · <veredito>`, com o veredito
-`REQUER MUDANÇAS` (há impeditivo) ou `OK`, e nada depois dela.
+`REQUER MUDANÇAS` (há impeditivo) ou `OK`, e nada depois dela. Se a skill não existir ou falhar, não
+revise por conta própria: devolva só o erro, sem essas linhas.
 ```
 
 O nível é sempre `medium`, escrito na chamada: sem ele, a skill repete o último que o dev digitou.
@@ -236,8 +237,8 @@ correspondente).
 **Segurança:** antes da evidência, com ou sem revisão no CI (salvo CI que já faça a de segurança),
 faça um commit do que faltar na branch da tarefa (no modo Local, não precisa ser o final) e rode
 `python <RAIZ>/tools/checks.py seguranca [--base <base>]`. Se ele pedir, chame a skill
-`security-review` com o intervalo que ele imprimir, verifique os achados como os outros e ponha o
-resultado na evidência; avisando que ela não roda neste repositório, faça o que o aviso diz.
+`security-review` (do Claude Code, sem prefixo) com o intervalo que ele imprimir, verifique os achados
+como os outros e ponha o resultado na evidência; avisando que ela não roda neste repositório, faça o que o aviso diz.
 
 ## 7. Um bug real encontrado na revisão é corrigido ali mesmo, com teste
 
@@ -320,7 +321,7 @@ Front tem checklist próprio em `references/front.md`.
 - [ ] Sem revisão por IA no CI: `code-review` em subagente antes da evidência, e guias e contrato da
       issue conferidos por você. Com ela: rodada anterior lida antes de commitar e falha
       diagnosticada pelo *step*.
-- [ ] Antes da evidência, `checks.py seguranca`; se pedir, `security-review`.
+- [ ] Antes da evidência, `checks.py seguranca`; se pedir, `security-review` (salvo CI que já a faça).
 - [ ] Achados verificados antes de agir e varridos na branch inteira; N+1 fechado por contagem.
 - [ ] Bug real corrigido com teste; corpo da PR com desvios, o que foi mantido e os riscos.
 - [ ] `/evidence` entregue ao dev; push, PR e comentário só depois do "pode abrir".

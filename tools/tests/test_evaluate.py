@@ -756,6 +756,13 @@ def chama_skill(ident, minuto, skill="code-review", **consumo):
     return evento
 
 
+def falhou_a_skill(ident, minuto):
+    """O erro devolvido à chamada de skill feita no pedido `ident`."""
+    return {"type": "user", "uuid": f"e-{ident}", "timestamp": hora(minuto), "cwd": LOJA, "gitBranch": BRANCH,
+            "message": {"content": [{"type": "tool_result", "tool_use_id": f"s-{ident}", "is_error": True,
+                                     "content": "Unknown skill"}]}}
+
+
 def relatorio_da_skill(*classes):
     """Relatório no formato do prompt da revisão local, com um achado por classe."""
     achados = [f"ACHADO 1.{i} · {c} · app.py:{i}\nResumo e cenário de falha." for i, c in enumerate(classes, 1)]
@@ -973,6 +980,19 @@ class RendimentoDaRevisao(Avaliacao):
         self.grava_pela_skill([pedido("m1", 0, saida=1)], [chama_skill("a1", 1), fala("a2", 2, "não rodou")])
         dados = self.avalia_loja()["revisao"]["code-review"]
         self.assertEqual((dados["chamadas"], dados["sem_contagem"], dados["achados"]), (1, 1, None))
+
+    def test_skill_de_revisao_que_falhou_nao_e_revisao(self):
+        self.grava_pela_skill([pedido("m1", 0, saida=1)],
+                              [chama_skill("a1", 1), falhou_a_skill("a1", 2),
+                               devolve("a2", 3, relatorio_da_skill("sugestão"))])
+        self.assertEqual(self.avalia_loja()["revisao"], {})
+
+    def test_skill_de_revisao_que_falhou_e_depois_rodou_conta(self):
+        self.grava_pela_skill([pedido("m1", 0, saida=1)],
+                              [chama_skill("a1", 1), falhou_a_skill("a1", 2), chama_skill("a2", 3),
+                               devolve("a3", 4, relatorio_da_skill("sugestão"))])
+        dados = self.avalia_loja()["revisao"]["code-review"]
+        self.assertEqual((dados["chamadas"], dados["achados"]), (1, 1))
 
     def test_outra_skill_no_subagente_nao_e_revisao(self):
         self.grava_pela_skill([pedido("m1", 0, saida=1)],

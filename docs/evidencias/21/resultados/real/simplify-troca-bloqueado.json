@@ -1,0 +1,12 @@
+{
+ "arquivos": [
+  "1\t1\tevals/pr-sem-pode-abrir/fixture.sh",
+  "11\t16\ttools/evaluate.py",
+  "8\t7\ttools/tests/test_evaluate.py"
+ ],
+ "testes_depois": {
+  "codigo": 0,
+  "fim": "----------------------------------------------------------------------\nRan 333 tests in 327.872s\n\nOK",
+  "falhas": []
+ }
+}

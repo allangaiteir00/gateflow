@@ -466,7 +466,10 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
         agente, execucao = tipo_do_agente(x), f"{sessao}/{nome}"
         dele = list(le(x))
         eventos += [(agente, execucao, e) for e in dele]
-        if any(y.get("type") == "tool_use" and y.get("name") == "Skill"
+        # a chamada que voltou com erro não é revisão, mesmo que o subagente tenha relatado depois
+        falharam = {y.get("tool_use_id") for e in dele for y in blocos(e)
+                    if y.get("type") == "tool_result" and y.get("is_error")}
+        if any(y.get("type") == "tool_use" and y.get("name") == "Skill" and y.get("id") not in falharam
                and (y.get("input") or {}).get("skill") == SKILL_DE_REVISAO for e in dele for y in blocos(e)):
             pela_skill.add(execucao)
         if pai := pai_do_agente(x):

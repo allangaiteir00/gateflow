@@ -14,6 +14,14 @@ A regra foi fixada antes de rodar: **substituir** se o `/code-review` achar pelo
 
 Programas, relatos e notas em [docs/evidencias/21](../evidencias/21/medicao/README.md). As 12 execuções da comparação custaram US$ 2,58.
 
+Depois da troca houve uma segunda rodada, nas mesmas entradas para os dois lados, em Sonnet 5.5 e esforço médio:
+
+- **Duas mudanças reais deste repositório**, o gatilho de segurança (6 arquivos, 272 linhas) e a própria troca (11 arquivos, 328 linhas), sem `docs/evidencias/` e sem o histórico: o revisor antigo (ângulos 1, 2, 3 e 8) e o `/code-review medium --max-findings all`, 1 execução cada. Aqui não há gabarito: procede o achado confirmado no código ([notas](../evidencias/21/resultados/notas-real.json)). A regra, fixada antes: o `/code-review` continua se achar pelo menos os mesmos defeitos importantes gastando menos; perdendo algum, a decisão volta ao dev.
+- **Um diff com 9 falhas de segurança plantadas** e 3 trechos seguros: `/security-review` e `/code-review`, 2 execuções cada.
+- **O `/simplify`** sobre as duas mudanças reais, numa cópia que ele podia editar, com os testes rodados depois.
+
+Essa rodada custou US$ 7,64, dos quais US$ 1,81 numa primeira tentativa do `/simplify`, perdida porque a edição foi negada no caminho curto da pasta temporária do Windows.
+
 ## Decisão
 
 ### A revisão local é o `/code-review`, e o `multi-angle-reviewer` sai
@@ -36,6 +44,17 @@ Nenhum relatou achado falso. Fora do gabarito, achados verdadeiros: 1 do nosso, 
 
 No esforço médio o `/code-review` lista no máximo 10 achados, e assim não passa pela regra: em 3 das 4 execuções citou o restante numa nota; numa do diff de 25 não citou, e 12 defeitos sumiram. **Com `--max-findings all`** achou o mesmo que o nosso nos dois diffs, nas duas execuções, com 42% dos tokens e um quarto do US$. Pela regra, substitui.
 
+Nas mudanças reais ele continuou, pela regra:
+
+| Mudança | Revisor | Achados que procedem | Importantes achados | Tokens | US$ | Tempo |
+|---|---|---|---|---|---|---|
+| gatilho | nosso | 8 | 3 de 6 | 967 mil | 1,06 | 65 s |
+| gatilho | **`/code-review`** | **11** | **6 de 6** | 354 mil | 0,30 | 101 s |
+| troca | nosso | 1 | 1 de 3 | 1,61 milhão | 1,49 | 92 s |
+| troca | **`/code-review`** | **4** | **3 de 3** | 900 mil | 0,52 | 144 s |
+
+No total, 2,58 milhões de tokens e US$ 2,55 no nosso contra 1,25 milhão e US$ 0,83: metade dos tokens e um terço do US$. Importante, aqui, é o que o `/code-review` marcou assim e procede: dos 9, o nosso achou 4, todos como sugestão, e não marcou como impeditivo nenhum defeito que procede. O nosso achou 3 sugestões que o outro perdeu. O nosso relatou 1 achado e o `/code-review` 2 que só existiam porque a cópia não levava `docs/evidencias/`, e o `/code-review`, mais 1 que não procede. O tempo do nosso é o do ângulo mais lento, em paralelo: o `/code-review` demorou mais.
+
 ### Como o fluxo chama a revisão
 Um subagente `general-purpose` em Sonnet chama a skill `code-review` com `medium --max-findings all <base>...HEAD` e devolve os achados no formato que o `evaluate` lê ([`implementation-workflow`](../../skills/implementation-workflow/SKILL.md) §6). A skill roda no modelo de quem a chama: o subagente existe para a revisão não rodar no modelo da conversa principal. O nível vai escrito porque, sem ele, a skill repete o último que o dev digitou.
 
@@ -50,14 +69,32 @@ Uma execução de cada forma no diff de 15, com a conversa principal em Opus 5.5
 Na última, os achados de quebra fora do diff descrevem a mudança de contrato no arquivo certo, mas não citam o arquivo que quebra; os relatos da comparação citavam.
 
 ### `/security-review` quando o `checks.py seguranca` pedir
-Antes da evidência, o comando lê o diff desde a base e pede a revisão quando mudar um arquivo sensível pelo caminho (automação, hooks, permissões do Claude Code, ambiente, dependências, nome ligado a acesso ou segredo) ou quando uma linha adicionada ou removida casar com execução de comando, consulta ao banco, HTML ou desserialização sem proteção, segredo ou TLS. Texto e `docs/` ficam de fora. Arquivo de teste só conta pelas regras de automação, permissões e ambiente. As listas estão em [`tools/checks.py`](../../tools/checks.py). Vale com ou sem revisão no CI, salvo CI que já faça a revisão de segurança.
+Antes da evidência, o comando lê o diff desde a base e pede a revisão quando mudar um arquivo sensível pelo caminho (automação, hooks, permissões do Claude Code, ambiente, dependências, nome ligado a acesso ou segredo) ou quando uma linha adicionada ou removida casar com execução de comando, consulta ao banco, HTML ou desserialização sem proteção, segredo ou TLS. Arquivo `.md` e a pasta `docs/` da raiz ficam de fora. Arquivo de teste só conta pelas regras de automação, permissões e ambiente. As listas estão em [`tools/checks.py`](../../tools/checks.py). Vale com ou sem revisão no CI, salvo CI que já faça a revisão de segurança.
 
 Quando pede, o comando imprime o intervalo a revisar. Sem `origin/HEAD` o `/security-review` falha antes de começar, e o comando avisa como criar a referência (ou que, sem o remoto `origin`, a revisão não roda). Rodado na própria branch base, ele bloqueia em vez de liberar.
 
-- Nas 32 PRs já mergeadas deste repositório, 13 pediriam a revisão: automação ou hook em 8, execução de comando em 7, segredo ou TLS em 2, permissões do Claude Code em 1 ([contagem](../evidencias/21/resultados/gatilho.json)).
+- Nas 32 PRs já mergeadas deste repositório, 14 pediriam a revisão: automação ou hook em 8, execução de comando em 7, segredo ou TLS em 2, HTML sem proteção em 1 (um teste cujo nome o gatilho não reconhece como teste), permissões do Claude Code em 1 ([contagem](../evidencias/21/resultados/gatilho.json)).
 - Num repositório de teste, `/security-review origin/develop...HEAD` relatou só a falha do commit da tarefa e deixou de fora a que já estava na base: US$ 0,12 e 38 s, 1 execução ([sonda](../evidencias/21/resultados/sondas.md)).
 - No diff desta própria tarefa, antes e depois das correções da revisão local (36 e 38 arquivos): nenhum achado alto ou médio nas 2 execuções, US$ 0,30 cada, 41 e 50 s, cerca de 325 mil e 309 mil tokens. O gatilho pediu por causa das próprias expressões escritas em `tools/checks.py`, um pedido sem necessidade.
 - Sem `origin/HEAD`: falha com `ambiguous argument 'origin/HEAD...'`, sem gastar uso ([sondas](../evidencias/21/resultados/sondas.md)).
+
+No diff de 9 falhas, o `/code-review` achou mais, gastando menos:
+
+| Comando | Falhas achadas (execução 1 e 2) | Tokens, 2 execuções | US$, 2 execuções |
+|---|---|---|---|
+| `/code-review` | 9 e 9 | 196 mil | 0,20 |
+| `/security-review` | 8 e 7 | 807 mil | 0,41 |
+
+Nenhum dos dois apontou como falha de segurança um trecho seguro. A chave escrita no código fica fora pelos critérios do próprio `/security-review`; na execução 1, ele diz que não abriu as subtarefas por causa do teto de US$ 0,50 posto pela medição. O passo continua mesmo assim: um diff pequeno e inventado não basta para tirá-lo, e onde há revisão por IA no CI, sem a de segurança, ele é a única leitura local de segurança. Onde a revisão local já roda, vale rever com uso real.
+
+### `/simplify` fica fora do fluxo
+
+| Mudança | `/simplify`: tokens, US$ e tempo | `/code-review`: tokens, US$ e tempo |
+|---|---|---|
+| gatilho | 1,04 milhão, 0,76, 92 s | 354 mil, 0,30, 101 s |
+| troca | 1,60 milhão, 1,08, 110 s | 900 mil, 0,53, 144 s |
+
+Ele editou arquivos nas duas e os testes continuaram passando (324 e 333). O que fez foi limpeza pequena: juntou código repetido e testes, e acertou um item do checklist. Nenhum defeito importante. Custou cerca do dobro da revisão e, como muda o código, pediria testes e revisão de novo. Fica fora; o dev pode chamá-lo quando quiser.
 
 ### `/verify` fica fora do fluxo
 O modelo não consegue chamá-lo: a ferramenta recusa por `disable-model-invocation` e manda pedir ao usuário ([sonda](../evidencias/21/resultados/sondas.md)). Um passo que depende de o dev digitar um comando seria uma parada nova. A prova de que a mudança funciona continua sendo o gate do projeto e, em front, o `ui-tester`.
@@ -67,11 +104,11 @@ O modelo não consegue chamá-lo: a ferramenta recusa por `disable-model-invocat
 - O `/code-review` no limite padrão: perdeu 12 de 25 defeitos numa execução.
 - Combinar os dois: custo a mais sem defeito a mais.
 - Chamar a skill pela conversa principal: a revisão rodaria no modelo dela.
-- Pedir o `/security-review` em todo diff: 19 das 32 PRs não tocaram área sensível pelo critério acima.
+- Pedir o `/security-review` em todo diff: 18 das 32 PRs não tocaram área sensível pelo critério acima.
 - Julgamento do modelo como gatilho: não dá para conferir depois por que não rodou.
 
 ## Consequências
-- O que o nosso revisor olhava e o `/code-review` no esforço médio não olha: reuso, simplificação, eficiência, altitude, contrato da issue e as convenções fora do `CLAUDE.md` (guias e `docs/licoes.md`). Convenções dos guias e contrato da issue passam a ser conferidos pela conversa principal. Reuso, simplificação, eficiência e altitude ficam sem passo no fluxo: o `/simplify` cobre isso, mas aplica as correções e não foi medido.
+- O que o nosso revisor olhava e o `/code-review` no esforço médio não olha: reuso, simplificação, eficiência, altitude, contrato da issue e as convenções fora do `CLAUDE.md` (guias e `docs/licoes.md`). Convenções dos guias e contrato da issue passam a ser conferidos pela conversa principal. Reuso, simplificação, eficiência e altitude ficam sem passo no fluxo: o `/simplify` cobre isso e foi medido (acima).
 - A instrução da skill fala em até 6 candidatos por ângulo. Nos testes os relatos passaram disso (25 achados em três ângulos), mas nada garante que um diff grande não seja cortado.
 - A skill não verifica o que acha: quem verifica cada achado é a conversa principal.
 - O comportamento é do Claude Code e muda com ele, sem aviso do plugin. Foi medido na versão 2.1.330; skill indisponível ou relato fora do formato conta como etapa que não rodou.
@@ -79,7 +116,9 @@ O modelo não consegue chamá-lo: a ferramenta recusa por `disable-model-invocat
 - A descrição da skill diz que a escolha do limite fica até `--max-findings default`. Pelo que se lê no programa da CLI 2.1.330, ela só é gravada quando o argumento é digitado pelo usuário; nas sondas, a chamada pelo modelo não gravou chave `codeReview*` na configuração global.
 - A [comparação](../evidencias/21/medicao/comparacao.py) do braço "nosso" só roda a partir de um commit que ainda tenha o agente.
 - O gatilho de segurança é por texto. Pede revisão sem necessidade (uma linha que só cita `secret`, um `re.exec(texto)`, um arquivo `design-tokens.css` ou `AUTHORS`) e deixa passar o que não tem essas marcas, como um caminho de arquivo montado com o que o usuário digitou.
+- Arquivo novo sem `git add` só gera aviso: o fluxo faz commit antes de rodar o comando.
+- Arquivo cujo nome o git escreve entre aspas escapa das regras por linha (as por caminho valem). É raro, e o Windows nem aceita aspas no nome.
 - O `/security-review` não olha negação de serviço, limite de requisições nem segredo gravado em disco, e só relata o que julga ter mais de 80% de certeza.
 - Ele traz a lista de arquivos contra a branch padrão mesmo com o intervalo restrito. Nas 3 execuções com intervalo o relato ficou nele; quanto isso pesa no custo não foi medido.
-- **Não medido:** o `/code-review` em esforço acima do médio ou em outro modelo; menos ângulos no nosso revisor; se o `/security-review` acha algo que a revisão perde (no diff de 15, os três braços acharam os 3 defeitos de segurança); projetos grandes.
-- 2 execuções por diff, em projetos pequenos montados para o teste, mostram a direção, não provam.
+- **Não medido:** o `/code-review` em esforço acima do médio ou em outro modelo; menos ângulos no nosso revisor; se o `/security-review` acha algo que a revisão perde em projeto real (nos testes não achou); projetos grandes.
+- 1 ou 2 execuções por diff, em projetos pequenos, mostram a direção, não provam. Nas mudanças reais, quem corrigiu os relatos foi a conversa que implementou a tarefa.

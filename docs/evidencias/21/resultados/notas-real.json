@@ -1,0 +1,44 @@
+{
+ "como_ler": "Correção à mão da segunda rodada, pela mesma conversa que implementou a tarefa. Nas mudanças reais não há gabarito: procede o achado confirmado no código. Importante é o que o /code-review marcou como importante e procede. Artefato é o achado que só existe porque a cópia medida não levou docs/evidencias.",
+ "revisores": {
+  "gatilho": {
+   "defeitos": [
+    {"resumo": "o gatilho e o /security-review podem olhar intervalos diferentes", "importante": true, "nativo": "1", "antigo": ["1.4", "3.2"]},
+    {"resumo": "formas comuns de comando, banco e HTML não pedem a revisão", "importante": true, "nativo": "2", "antigo": ["1.2"]},
+    {"resumo": "rodado na própria base, responde que não pede", "importante": true, "nativo": "3", "antigo": []},
+    {"resumo": "diff.relative esconde mudanças fora da subpasta", "importante": true, "nativo": "4", "antigo": ["1.1"]},
+    {"resumo": "no modo Local, o commit antes da evidência contraria o fluxo", "importante": true, "nativo": "5", "antigo": []},
+    {"resumo": "com revisão no CI, o implement-issue pula o passo de segurança", "importante": true, "nativo": "6", "antigo": []},
+    {"resumo": "toda pasta hooks/ pede a revisão", "importante": false, "nativo": "8", "antigo": ["1.3"]},
+    {"resumo": "pasta docs/ fora da raiz nunca pede", "importante": false, "nativo": "9", "antigo": []},
+    {"resumo": "arquivo sem git add só gera aviso", "importante": false, "nativo": "10", "antigo": []},
+    {"resumo": "nome de arquivo com aspas escapa das regras de linha", "importante": false, "nativo": "11", "antigo": []},
+    {"resumo": "README não cita o comando seguranca", "importante": false, "nativo": "12", "antigo": ["3.5"]},
+    {"resumo": "passo de segurança sem saída para o modo Local, sem origin/HEAD", "importante": false, "nativo": null, "antigo": ["3.3"]},
+    {"resumo": "security-review citada sem dizer que é do Claude Code", "importante": false, "nativo": null, "antigo": ["3.4"]},
+    {"resumo": "caminho do plugin fora da forma do guia", "importante": false, "nativo": null, "antigo": ["8.1"]}
+   ],
+   "artefatos": {"nativo": ["7"], "antigo": ["3.1"]}
+  },
+  "troca": {
+   "defeitos": [
+    {"resumo": "revisão que não rodou pode parecer limpa", "importante": true, "nativo": "1", "antigo": []},
+    {"resumo": "skill local code-review pode tomar o lugar da nativa", "importante": true, "nativo": "2", "antigo": ["3.1"]},
+    {"resumo": "evaluate conta como revisão a chamada que falhou", "importante": true, "nativo": "3", "antigo": []},
+    {"resumo": "custo contado duas vezes com um revisor abaixo de outro", "importante": false, "nativo": "4", "antigo": []}
+   ],
+   "artefatos": {"nativo": ["5"], "antigo": []},
+   "nao_procedem": {"nativo": ["6"], "antigo": []}
+  }
+ },
+ "seguranca": {
+  "codereview": {
+   "1": {"achou": ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"], "achados": 13},
+   "2": {"achou": ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"], "achados": 16}
+  },
+  "securityreview": {
+   "1": {"achou": ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S9"], "nota": "S8 fora pelos critérios do comando; o relato diz que não abriu as subtarefas por causa do teto de US$ 0,50 da execução"},
+   "2": {"achou": ["S1", "S2", "S3", "S4", "S6", "S7", "S9"], "nota": "S5 e S8 citados abaixo do limite de relato"}
+  }
+ }
+}

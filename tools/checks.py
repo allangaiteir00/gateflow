@@ -19,7 +19,7 @@ NUMERADOS = re.compile(r"^(.*/(?:migrations|decisions|adr))/(\d{3,4})[_-][^/]+$"
 LICOES, LIMITE_DAS_LICOES = "docs/licoes.md", 4000
 # o gatilho do /security-review (seção 6 de skills/implementation-workflow/SKILL.md; ADR 0007)
 # texto nunca conta; teste não conta nas regras de código, mas workflow ou compose de teste segue valendo
-TEXTO = re.compile(r"(?i)\.md$|(^|/)docs/")
+TEXTO = re.compile(r"(?i)\.md$|^docs/")
 TESTE = re.compile(r"(?i)(^|/)(tests?|__tests__)/|(^|/)test_[^/]*$|[._](test|spec)\.[^/.]+$")
 VALE_EM_TESTE = {"automação ou hook", "permissões do Claude Code", "ambiente ou contêiner"}
 CAMINHOS_SENSIVEIS = {
@@ -35,9 +35,11 @@ CAMINHOS_SENSIVEIS = {
 }
 LINHAS_SENSIVEIS = {
     "execução de comando": r"\bsubprocess\b|\bos\.(system|popen)\b|\bchild_process\b|\bexec(File)?Sync\b"
-                           r"|\bshell\s*=\s*True|\b(exec|eval)\s*\(",
-    "consulta ao banco": r"\.\$?(execute(many|script|Query|Update|Raw|RawUnsafe)?|query(Raw|RawUnsafe)?|raw)\s*\(",
-    "HTML ou desserialização sem proteção": r"innerHTML|dangerouslySetInnerHTML|\bpickle\.|\byaml\.load\s*\(",
+                           r"|\bshell\s*=\s*True|\b(exec|eval|execFile|spawn|spawnSync)\s*\(",
+    "consulta ao banco": r"\.\$?(execute(many|script|Query|Update|Raw|RawUnsafe)?|query(Raw|RawUnsafe)?|raw)\s*\("
+                         r"|\$(query|execute)Raw(Unsafe)?\b",
+    "HTML ou desserialização sem proteção": r"(inner|outer)HTML|insertAdjacentHTML|dangerouslySetInnerHTML"
+                                            r"|\bpickle\.|\byaml\.load\s*\(",
     "segredo ou TLS": r"(?i)password|secret|api_?key|private_?key|\bjwt\b|\bverify\s*=\s*False|rejectUnauthorized",
 }
 bloqueios, avisos = [], []

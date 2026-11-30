@@ -1,11 +1,12 @@
 {
  "ate": "74eca0230ab7b76ba23eb3c124e0538235746f2e",
  "prs": 32,
- "pedem": 13,
+ "pedem": 14,
  "prs_por_regra": {
   "automação ou hook": 8,
   "execução de comando": 7,
   "segredo ou TLS": 2,
+  "HTML ou desserialização sem proteção": 1,
   "permissões do Claude Code": 1
  },
  "detalhe": [
@@ -84,8 +85,10 @@
   },
   {
    "pr": 40,
-   "pede": false,
-   "motivos": []
+   "pede": true,
+   "motivos": [
+    "tools/ux-check/teste-check.mjs: HTML ou desserialização sem proteção"
+   ]
   },
   {
    "pr": 41,

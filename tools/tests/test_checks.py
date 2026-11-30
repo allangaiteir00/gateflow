@@ -460,6 +460,13 @@ class Seguranca(Caso):
             "st.executeQuery(consulta)": "consulta ao banco",
             "db.$queryRawUnsafe(consulta)": "consulta ao banco",
             "execSync(comando)": "execução de comando",
+            "execFile(comando, args)": "execução de comando",
+            "spawn(comando)": "execução de comando",
+            "spawnSync(comando)": "execução de comando",
+            "caixa.outerHTML = nome": "HTML ou desserialização sem proteção",
+            "caixa.insertAdjacentHTML('beforeend', nome)": "HTML ou desserialização sem proteção",
+            "prisma.$queryRaw`select ${id}`": "consulta ao banco",
+            "prisma.$executeRaw`delete ${id}`": "consulta ao banco",
             "os.popen(comando)": "execução de comando",
             "tela.innerHTML = nome": "HTML ou desserialização sem proteção",
             "dados = pickle.loads(corpo)": "HTML ou desserialização sem proteção",
@@ -532,6 +539,10 @@ class Seguranca(Caso):
         self.git("rm", "-q", "antigo.py", cwd=self.projeto)
         self.commita(self.projeto, "apaga")
         self.pede("antigo.py: execução de comando")
+
+    def test_pasta_docs_fora_da_raiz_e_codigo(self):
+        self.muda("src/app/docs/rota.py", "eval(x)\n")
+        self.pede("src/app/docs/rota.py: execução de comando")
 
     def test_documento_e_teste_ficam_de_fora(self):
         for caminho in ("guia.md", "docs/exemplo.py", "tests/apoio.py", "test_app.py", "app.test.js", "app_test.go"):
