@@ -22,6 +22,8 @@ FORMATO_DA_PENDENCIA = "- [ ] <tipo> · <agente|dev> · <o que fazer>"
 TIPOS_DE_PENDENCIA = "conferência|espera|tarefa sugerida|decisão|ação do dev"
 PENDENCIA = re.compile(rf"- \[[ xX]\] (?i:(?:{TIPOS_DE_PENDENCIA}) · (?:agente|dev)) · \S")
 NENHUMA = re.compile(r"(?i)[ \t]*(?:[-*+] )?\**nenhuma\.?\**\.?[ \t]*$")
+# o conteúdo da seção, até o próximo título ou a assinatura; fila.py lê a mesma
+SECAO_DE_PENDENCIAS = re.compile(r"(?ms)^## Pendências[ \t]*$(.*?)(?=^##? |^🤖|\Z)")
 # comentário e bloco de código, só os que abrem a linha: `<!--` citado no meio da frase não abre nada
 FORA_DO_TEXTO = re.compile(r"(?ms)^[ \t]*(?:<!--.*?-->|(?P<cerca>`{3,}|~{3,})[^`\n]*$.*?^[ \t]*(?P=cerca))")
 # o gatilho do /security-review (seção 6 de skills/implementation-workflow/SKILL.md; ADR 0007)
@@ -129,7 +131,7 @@ def confere_corpo(a):
 def confere_pendencias(corpo):
     # o que está em comentário ou bloco de código fala do formato: não é a seção nem pendência
     limpo = FORA_DO_TEXTO.sub("", corpo)
-    secoes = re.findall(r"(?ms)^## Pendências[ \t]*$(.*?)(?=^##? |^🤖|\Z)", limpo)
+    secoes = SECAO_DE_PENDENCIAS.findall(limpo)
     if not secoes:
         bloqueios.append("o corpo da PR não tem a seção '## Pendências' (o que sobra para depois do merge; "
                          "sem item, 'Nenhuma')")
@@ -246,31 +248,37 @@ def pr(a):
                     bloqueios.append(f"número {m[2]} em {m[1]} também usado pela PR #{p['number']}")
 
 
-ap = argparse.ArgumentParser()
-sub = ap.add_subparsers(dest="cmd", required=True)
-sub.add_parser("task").add_argument("issue")
-p = sub.add_parser("pr")
-p.add_argument("--issue", required=True)
-p.add_argument("--base")
-p.add_argument("--base-opcional", action="store_true")  # o push não tem como informar a base (portao.py)
-p.add_argument("--head")
-p.add_argument("--body-file")
-sub.add_parser("seguranca").add_argument("--base")
-args = ap.parse_args()
-pede = False
-if args.cmd == "seguranca":
-    pede = seguranca(args)
-elif args.cmd == "task":
-    tarefa(args.issue)
-else:
-    pr(args)
-for x in dict.fromkeys(bloqueios):
-    print(f"BLOQUEIO: {x}")
-for x in dict.fromkeys(avisos):
-    print(f"aviso: {x}")
-if not bloqueios:
+def principal():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("task").add_argument("issue")
+    p = sub.add_parser("pr")
+    p.add_argument("--issue", required=True)
+    p.add_argument("--base")
+    p.add_argument("--base-opcional", action="store_true")  # o push não tem como informar a base (portao.py)
+    p.add_argument("--head")
+    p.add_argument("--body-file")
+    sub.add_parser("seguranca").add_argument("--base")
+    args = ap.parse_args()
+    pede = False
     if args.cmd == "seguranca":
-        print("segurança: pede /security-review" if pede else "segurança: não pede")
+        pede = seguranca(args)
+    elif args.cmd == "task":
+        tarefa(args.issue)
     else:
-        print("sem bloqueios")
-sys.exit(1 if bloqueios else 0)
+        pr(args)
+    for x in dict.fromkeys(bloqueios):
+        print(f"BLOQUEIO: {x}")
+    for x in dict.fromkeys(avisos):
+        print(f"aviso: {x}")
+    if not bloqueios:
+        if args.cmd == "seguranca":
+            print("segurança: pede /security-review" if pede else "segurança: não pede")
+        else:
+            print("sem bloqueios")
+    sys.exit(1 if bloqueios else 0)
+
+
+# fila.py importa este arquivo para ler as pendências do mesmo jeito
+if __name__ == "__main__":
+    principal()

@@ -50,6 +50,7 @@ flowchart TD
 - **Revisão local:** quando o projeto não tem revisão por IA no CI, quando a PR ainda não pode ser aberta ou a pedido do dev. É o `/code-review` do Claude Code, não um agente do plugin: um `general-purpose` em `sonnet` o chama ([ADR 0007](decisions/0007-revisor-e-seguranca.md)).
 - **Sob demanda:** `references/bug-fix.md` só quando a tarefa é correção de bug (`start.md` §4): reproduzir e achar a causa antes do plano, teste que falha antes da correção. Dentro de `implementation-workflow`, `references/front.md` entra se a issue tocar front, `references/django.md` se houver `manage.py`, `references/gate-detalhado.md` quando o sintoma aparecer e `ux-qa-flow.md` quando se quiser o diagrama.
 - **Fora do caminho:** `assess-project` só lê e encaminha para `setup-project`, que cria o que o dev aprovar a partir de `references/doc-templates.md`. Os dois rodam `preflight.py`; `assess-project` roda também `context.py` e, se o dev quiser reduzir o contexto inicial, lê o roteiro em `skills/assess-project/references/`. `evaluate` roda `evaluate.py` e, a pedido, audita o processo.
+- **Fila de tarefas:** `tools/fila.py` diz, sem modelo, quais tarefas de um escopo (epics e tarefas soltas) podem começar. Lê o GitHub e o git, com `git fetch`, e só escreve o registro dele; nenhum comando o chama ainda.
 
 ## Contratos entre peças
 Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do plugin, o cabeçalho do plano e, na PR para a `main`, a seção do `CHANGELOG.md` são conferidos.
@@ -64,10 +65,11 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | Linhas `intervalo: ` e `aviso: ` e a linha final `segurança: pede /security-review` ou `segurança: não pede` do `checks.py seguranca` ([ADR 0007](decisions/0007-revisor-e-seguranca.md)) | `checks.py` | `implementation-workflow` §6, só com revisão no CI sem a de segurança: com "pede" e contato externo no que ele apontou (ou dúvida), ou contato externo que as listas não viram, a skill `security-review` nesse intervalo, antes da evidência |
 | `temp/evidencia/evidencia-<n>/RESUMO.md` | `evidence` | `checks.py pr` bloqueia sem o arquivo |
 | Corpo da PR com `Closes #<n>` e link do `RESUMO.md` num commit | `evidencia_pr.py` gera a seção `## Evidência`; o link exige pasta commitada e enviada | `checks.py pr --body-file` confere os dois |
-| Seção `## Pendências` do corpo da PR: caixas `<tipo> · <agente\|dev> · <o que fazer>`, ou `Nenhuma` (no modo Local, em `temp/pendencias/T<nnn>.md` da pasta principal) | o fluxo, pelo `rules.md` ("Fechamento"), do apêndice da `evidence` até depois do merge | `checks.py pr --body-file` bloqueia a seção ausente, vazia ou com caixa fora do formato; o arquivo do modo Local não é conferido |
+| Seção `## Pendências` do corpo da PR: caixas `<tipo> · <agente\|dev> · <o que fazer>`, ou `Nenhuma` (no modo Local, em `temp/pendencias/T<nnn>.md` da pasta principal) | o fluxo, pelo `rules.md` ("Fechamento"), do apêndice da `evidence` até depois do merge | `checks.py pr --body-file` bloqueia a seção ausente, vazia ou com caixa fora do formato; `fila.py` mostra as caixas abertas das PRs que entregaram; o arquivo do modo Local não é conferido |
 | Número de migration ou ADR (`migrations/`, `decisions/`, `adr/`) | a tarefa | `checks.py pr` bloqueia número já usado por PR aberta |
 | `docs/licoes.md` do projeto em uso, uma linha por lição, até 4 000 caracteres ([ADR 0005](decisions/0005-licoes-no-projeto.md)) | `implement-issue`, com o que o dev viu na evidência; na revisão da PR, só com o sim | o plano (`implementation-workflow` §1) e a conferência de convenções da revisão local (§6) leem; `checks.py pr` bloqueia a PR que o passa do limite |
-| Base do projeto: `develop` quando existir | `rules.md` | `checks.py pr` escolhe `develop`, `main` ou `master`, nessa ordem |
+| Base do projeto: `develop` quando existir | `rules.md` | `checks.py pr` e `fila.py` escolhem `develop`, `main` ou `master`, nessa ordem |
+| Linhas `- **Bloqueada por:** #n`, `- **Evitar ao mesmo tempo:** #n` e `- **Para concluir:** #n` da issue (ou `nada`, `nenhuma`; o que vai entre parênteses não conta) | quem escreve a issue | `fila.py`: linha de bloqueio ou de conflito em outro formato deixa a tarefa fora das prontas, com aviso |
 | Formato do JSON de fluxo e as `action` de `tools/ux-check/check.js` | o cabeçalho do `check.js` | `ui-tester` e `references/front.md` mandam rodar `check.js --flow` |
 | Nome e pasta de cada guia do projeto em uso | `setup-project`, ou o dev | `preflight.py` (`GUIAS`) só dá "ok" ao que casa com os padrões; `start` e `assess-project` partem disso |
 | Caminhos com `${CLAUDE_PLUGIN_ROOT}`, `<plugin>` ou `<RAIZ>` | todo Markdown | `verifica.py` falha se o arquivo citado não existir |
@@ -79,6 +81,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | `temp/` do projeto em uso | plano da tarefa (nunca commitado, e some com o worktree) e evidência antes do "pode abrir" |
 | `temp/pendencias/` da pasta principal do projeto em uso | no modo Local, o que sobra depois da entrega (fora do git, e não some com o worktree) |
 | `docs/evidencias/<n>/` do projeto em uso | evidência versionada, se o projeto não definir outra pasta |
+| `<pasta comum do git>/gateflow/fila.json` do projeto em uso | escopo, limite e sessões abertas da fila (`fila.py`); vale para todos os worktrees do clone |
 | `.claude/settings.local.json` do projeto em uso | usuário de teste e variáveis do `ux-check` |
 | `~/.gateflow/choices.json` | componente escolhido quando há parecidos (`preflight.py --escolha`) |
 | `~/.gateflow/evaluations.md` | histórico (`evaluate.py --salva`) |
