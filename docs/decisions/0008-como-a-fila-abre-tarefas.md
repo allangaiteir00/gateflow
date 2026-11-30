@@ -67,6 +67,9 @@ Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambien
 - Responder `pode abrir` numa sessão `-p` aberta depois pelo dev, até a PR: a confirmação do portão ali não foi vista.
 - Sessão aberta por fora da fila, sem avisá-la: o programa não percebe e pode retomá-la ao mesmo tempo.
 - Espera longa: o máximo medido foi 90 s no terminal e 78 s a partir do chat do desktop.
+- O teto por turno num `--resume` foi visto uma vez, no Haiku, com turnos de uma só resposta.
+- O custo de um turno encerrado sem resultado, como o que passa do prazo: não se sabe se o total da retomada seguinte o
+  inclui.
 - Fechar o terminal ou o app com uma tarefa rodando.
 - Máquina que só tem o app e nunca fez login pelo executável; `claude` instalado como `.cmd` (npm no Windows);
   macOS e Linux.
@@ -80,11 +83,12 @@ Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambien
   modelo lendo a issue.
 - O `-p` rodou, com o plugin ativo, na pasta em que o `--bg` pediu confiança: a fila só roda em repositório em que o dev
   confia.
-- O título da sessão não existe no `-p`, e o `evaluate` mostra "sem estado" nessas sessões. Por branch, ele conta
-  também o planejamento feito na branch provisória da worktree.
+- O título da sessão não existe no `-p`, e o `evaluate` mostra "sem estado" nessas sessões. Por branch, numa conversa
+  que chegou à branch da tarefa e não passou por outra entrega, ele conta também o planejamento feito na branch
+  provisória da worktree.
 - O gasto de uma sessão é o `total_cost_usd` do último resultado; somar os turnos conta em dobro. O de um turno é a
-  diferença para o anterior. Como `--max-budget-usd` vale por turno, um teto por tarefa o programa calcula e passa a
-  cada retomada.
+  diferença para o anterior. Como `--max-budget-usd` vale por turno, para um teto por tarefa o programa passa a cada
+  retomada o que resta dele.
 - Com login da assinatura, `-p` e Agent SDK contam no limite do plano (página de suporte datada de 30/10/2026, que dá a
   mudança de cobrança de 15/06 como pausada). Um produto oferecido a terceiros precisa de chave de API
   ([termos](https://code.claude.com/docs/en/legal-and-compliance.md)): a tela própria, se for distribuída, cai nisso.

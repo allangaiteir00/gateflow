@@ -76,6 +76,10 @@ def main():
             estourou = True
             encerra(processo)
             erro = processo.communicate()[1]
+        except KeyboardInterrupt:
+            # fora do Windows o claude está noutro grupo e não recebe o Ctrl+C do terminal
+            encerra(processo)
+            raise
     codigo = 124 if estourou else processo.returncode
 
     eventos = []
@@ -91,7 +95,9 @@ def main():
 
     print(f"saída {codigo} em {time.monotonic() - inicio:.0f} s")
     if estourou:
-        print(f"passou do prazo de {a.prazo:.0f} s e foi encerrado; para retomar: --retoma {ini.get('session_id')}")
+        sessao = ini.get("session_id") or a.retoma
+        dica = f"; para retomar: --retoma {sessao}" if sessao else ""
+        print(f"passou do prazo de {a.prazo:.0f} s e foi encerrado{dica}")
     if erro.strip():
         print("stderr:", erro.decode("utf-8", "replace").strip()[:600])
     if ini:
