@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 EVALUATE = Path(__file__).resolve().parents[1] / "evaluate.py"
@@ -1004,6 +1005,265 @@ class RendimentoDaRevisao(Avaliacao):
         dados = self.revisao([pedido("m1", 0, saida=1), fala("m2", 9, "DECISÃO 1.1: aceito", branch="feat/outra")],
                              [devolve("a1", 1, relatorio("1", "sugestão"))], [fora])[self.REVISOR]
         self.assertEqual((dados["chamadas"], *self.contagem(dados)), (1, 1, 0, 0, 0, 1))
+
+
+GERENTE, TAREFA, NETA, ACEITA, SOLTA = (f"{str(n) * 8}-0000-4000-8000-000000000000" for n in range(1, 6))
+
+
+def abre(ident, minuto, texto="Faça a parte A", ferramenta="mcp__ccd_session__start_session", **consumo):
+    """Uma resposta pedindo uma sessão nova; a chamada se chama c-<ident>."""
+    evento = pedido(ident, minuto, **(consumo or {"saida": 5_000}))
+    evento["message"]["content"] = [{"type": "tool_use", "id": f"c-{ident}", "name": ferramenta,
+                                     "input": {"prompt": texto}}]
+    return evento
+
+
+def aberta(ident, minuto, local):
+    """O resultado da chamada feita no pedido `ident`, com a sessão que o app criou."""
+    texto = f'Started session "parte" (session_id: {local}, name: parte). It runs on its own.'
+    return resultado(f"r-{ident}", minuto, f"c-{ident}", [{"type": "text", "text": texto}])
+
+
+def terminou(local, filha):
+    return (f'<system-reminder>The session "parte" you started ({local}) finished a turn. '
+            f"Its Claude Code session is {filha}.</system-reminder>")
+
+
+def aceitou(local):
+    return f"<system-reminder>The user started your proposal task_1 as session {local}.</system-reminder>"
+
+
+def do_app(ident, minuto, texto="aviso", **extra):
+    return mensagem(ident, minuto, texto, origem=None, turnOrigin="host_synthetic", **extra)
+
+
+def no_corte(minuto):
+    """O mesmo instante de hora(minuto), escrito como o --ate espera."""
+    return datetime.fromisoformat(hora(minuto).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%dT%H:%M")
+
+
+class Onda(Avaliacao):
+    def gerente(self, *eventos, **extra):
+        self.conversa(GERENTE, *eventos, **extra)
+
+    def onda(self, *extra):
+        return self.avalia("--onda", GERENTE[:8], *extra)
+
+    def recusa(self, *args):
+        r = self.roda(*args)
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        return r.stderr
+
+
+class Coordenacao(Onda):
+    """US$ 20 por milhão de saída: 5 mil custam 0,10; cache escrito sai a 5 por milhão."""
+
+    def setUp(self):
+        super().setUp()
+        self.gerente(
+            mensagem("d0", 0), pedido("g0", 1, saida=50_000),
+            mensagem("d1", 2), abre("g1", 3, saida=100_000), aberta("g1", 3, "local_tarefa"),
+            mensagem("p1", 5, "recado", origem=None, origin={"kind": "peer", "from": "local_tarefa"}),
+            pedido("g2", 6, saida=5_000),
+            do_app("a1", 7, terminou("local_tarefa", TAREFA)), pedido("g3", 8, escrito=200_000),
+            mensagem("ci", 9, "<ci-monitor-event>falhou</ci-monitor-event>", origem=None),
+            abre("g4", 9, texto="outra"), decidido("r-g4", 9, "c-g4", "recusado", "reject", "user"),
+            mensagem("n1", 11, "pronto", origem="task-notification"),
+            abre("g5", 12, ferramenta="mcp__ccd_session__hand_off_to_session"),
+            mensagem("d2", 13, aceitou("local_aceita") + terminou("local_aceita", ACEITA) + "siga"),
+            pedido("g6", 14, saida=5_000),
+            subagente=[pedido("s1", 10, saida=5_000)])
+        self.conversa(TAREFA, abre("t1", 4, saida=100_000), aberta("t1", 4, "local_neta"),
+                      do_app("t2", 15, terminou("local_neta", NETA)))
+        self.conversa(NETA, pedido("n", 16, saida=50_000))
+        self.conversa(ACEITA, pedido("a", 17, saida=50_000))
+        self.conversa(SOLTA, pedido("x", 18, saida=1_000_000))
+
+    def test_gerenciador_contra_tarefas(self):
+        registro = self.onda()
+        c = registro["coordenacao"]
+        self.assertEqual(c["gerenciador"], {"conversas": 1, "pedidos": 6, "contexto_medio": 33333, "usd": 3.5})
+        self.assertEqual(c["tarefas"], {"conversas": 3, "pedidos": 3, "contexto_medio": 0, "usd": 4.0})
+        self.assertEqual((c["onda"]["conversas"], c["onda"]["pedidos"], c["onda"]["usd"]), (4, 9, 7.5))
+        self.assertEqual((c["fatia_gerenciador"], c["antes_usd"], c["sem_transcricao"]), (0.4667, 1.0, 0))
+        self.assertEqual(sorted(registro["conversas"]), [GERENTE, TAREFA, NETA, ACEITA])
+        self.assertEqual((registro["tipo"], registro["alvo"]), ("onda", f"onda {GERENTE[:8]}"))
+        self.assertTrue(registro["chave"].endswith(f"|onda={GERENTE}"), registro["chave"])
+        self.assertNotIn("ate", registro)
+
+    def test_despertares_por_origem(self):
+        c = self.onda()["coordenacao"]
+        origens = {nome: (o["turnos"], o["pedidos"], o["usd"], o["abriram"]) for nome, o in c["origens"].items()}
+        # turnos, pedidos, US$, abriram; o subagente soma no custo do turno em que rodou
+        self.assertEqual(origens, {"mensagem do dev": (2, 2, 2.1, 1), "recado de sessão": (1, 1, 0.1, 0),
+                                   "aviso do app": (1, 1, 1.0, 0), "evento de CI": (1, 1, 0.2, 0),
+                                   "tarefa em segundo plano": (1, 1, 0.1, 1)})
+        self.assertEqual(c["despertares"], {"automaticos": 4, "automaticos_usd": 1.4, "sem_abrir": 3,
+                                            "sem_abrir_usd": 1.3})
+        self.assertEqual(c["regravacoes"], {"pedidos": 1, "usd": 1.0})
+
+    def test_relatorio(self):
+        saida = self.roda("--onda", GERENTE[:8]).stdout
+        for trecho in ("| gerenciador, desde a 1ª abertura | 1 | 6 | 33k | 3.50 | 47% |",
+                       "| tarefas | 3 | 3 | 0 | 4.00 | 53% |", "fora da onda: US$ 1.00.",
+                       "| aviso do app | 1 | 1 | 1.00 | 0 | 1 |",
+                       "Despertares automáticos (turno sem mensagem do dev): 4 (US$ 1.40); sem abrir tarefa: 3 "
+                       "(US$ 1.30).", "mais de 100k escritos): 1 (US$ 1.00)."):
+            self.assertIn(trecho, saida)
+        self.assertNotIn("fora da conta", saida)
+
+    def test_recorte_sem_onda_nao_muda(self):
+        registro = self.avalia_loja()
+        self.assertNotIn("coordenacao", registro)
+        self.assertNotIn("ate", registro)
+        self.assertNotIn("onda=", registro["chave"])
+        self.assertNotIn("Coordenação da onda", self.roda("--branch", BRANCH, "--projeto", "loja").stdout)
+
+
+class OrigemDoTurno(Onda):
+    def origens(self, *eventos):
+        self.gerente(mensagem("d1", 0), abre("g1", 1), *eventos)
+        return {nome: (o["turnos"], o["pedidos"]) for nome, o in self.onda()["coordenacao"]["origens"].items()}
+
+    def test_recado_sem_id_de_sessao_e_outro(self):
+        origens = self.origens(mensagem("p1", 2, "pronto", origem=None, origin={"kind": "peer", "from": "agente"}),
+                               pedido("g2", 3, saida=1))
+        self.assertEqual(origens["outro"], (1, 1))
+
+    def test_mensagem_da_fila_fica_no_turno_em_andamento(self):
+        na_fila = {"type": "attachment", "uuid": "q1", "timestamp": hora(2), "cwd": LOJA, "gitBranch": BRANCH,
+                   "attachment": {"type": "queued_command", "prompt": "pronto",
+                                  "origin": {"kind": "peer", "from": "local_tarefa"}}}
+        self.assertEqual(self.origens(na_fila, pedido("g2", 3, saida=1)), {"mensagem do dev": (1, 2)})
+
+    def test_so_ferramenta_de_abrir_sessao_abre_tarefa(self):
+        self.gerente(mensagem("d1", 0), abre("g1", 1), mensagem("d2", 2),
+                     abre("g2", 3, ferramenta="mcp__outro__restart_session"))
+        self.assertEqual(self.onda()["coordenacao"]["origens"]["mensagem do dev"]["abriram"], 1)
+
+    def test_recusa_depois_do_corte_vale(self):
+        self.gerente(mensagem("d1", 0), abre("g1", 1), mensagem("d2", 2), abre("g2", 3),
+                     decidido("r-g2", 5, "c-g2", "recusado", "reject", "user"))
+        self.assertEqual(self.onda("--ate", no_corte(4))["coordenacao"]["origens"]["mensagem do dev"]["abriram"], 1)
+
+    def test_evento_do_proprio_app_nao_abre_turno(self):
+        origens = self.origens(mensagem("i1", 2, "[Request interrupted by user]", origem=None),
+                               mensagem("m1", 2, "texto de uma skill", origem=None, isMeta=True),
+                               compactou("k1", 2, 9, 1), pedido("g2", 3, saida=1))
+        self.assertEqual(origens, {"mensagem do dev": (1, 2)})
+
+    def test_sem_campo_de_origem_vale_o_texto(self):
+        origens = self.origens(mensagem("n1", 2, "<task-notification>fim", origem=None), pedido("g2", 3, saida=1),
+                               do_app("a1", 4), pedido("g3", 5, saida=1),
+                               mensagem("d2", 6, aceitou("local_x") + "siga", origem=None), pedido("g4", 7, saida=1),
+                               mensagem("a2", 8, terminou("local_y", NETA), origem=None), pedido("g5", 9, saida=1))
+        self.assertEqual(origens, {"mensagem do dev": (2, 2), "tarefa em segundo plano": (1, 1),
+                                   "aviso do app": (2, 2)})
+
+
+class LigacaoDasSessoes(Onda):
+    def abriu(self, *eventos):
+        self.gerente(mensagem("d1", 10), abre("g1", 11), aberta("g1", 11, "local_tarefa"), *eventos)
+
+    def inicio(self, minuto, texto="Antes de tudo. Faça a parte A", como="host_synthetic"):
+        return mensagem(f"i{minuto}", minuto, texto, origem=None, turnOrigin=como)
+
+    def ligadas(self):
+        c = self.onda()["coordenacao"]
+        return c["tarefas"]["conversas"], c["sem_transcricao"]
+
+    def test_sem_aviso_vale_a_primeira_mensagem_com_o_pedido(self):
+        self.abriu()
+        self.conversa(TAREFA, self.inicio(12), abre("t1", 13), do_app("t2", 14, terminou("local_neta", NETA)))
+        self.conversa(NETA, pedido("n", 15, saida=1))
+        self.assertEqual(self.ligadas(), (2, 0))
+
+    def test_filha_iniciada_antes_do_resultado_da_chamada(self):
+        self.gerente(mensagem("d1", 10), abre("g1", 11), aberta("g1", 14, "local_tarefa"))
+        self.conversa(TAREFA, self.inicio(12), pedido("t", 13, saida=1))
+        self.assertEqual(self.ligadas(), (1, 0))
+
+    def test_gerenciador_bifurcado_fica_com_o_historico_que_a_filha_copiou(self):
+        marca = {"type": "derived-from", "sessions": [{"via": "fork"}]}
+        historico = [mensagem("d1", 10), abre("g1", 11)]
+        self.gerente(marca, *historico, aberta("g1", 11, "local_tarefa"),
+                     do_app("a1", 15, terminou("local_tarefa", TAREFA)))
+        # a filha começa no mesmo instante e para antes: sem a precedência, viria primeiro
+        self.conversa(TAREFA, marca, *historico, pedido("t", 12, saida=5_000))
+        c = self.onda()["coordenacao"]
+        self.assertEqual((c["gerenciador"]["usd"], c["tarefas"]["usd"]), (0.1, 0.1))
+
+    def test_conversa_anterior_do_dev_ou_com_outro_texto_nao_e_a_filha(self):
+        self.abriu()
+        self.conversa(TAREFA, self.inicio(9), pedido("t", 12, saida=1))
+        self.conversa(NETA, self.inicio(12, como="human"), pedido("n", 13, saida=1))
+        self.conversa(ACEITA, self.inicio(14, texto="outro assunto"), pedido("a", 15, saida=1))
+        self.assertEqual(self.ligadas(), (0, 1))
+
+    def test_duas_candidatas_ficam_de_fora(self):
+        self.abriu()
+        self.conversa(TAREFA, self.inicio(12), pedido("t", 13, saida=1))
+        self.conversa(NETA, self.inicio(14), pedido("n", 15, saida=1))
+        self.assertEqual(self.ligadas(), (0, 1))
+
+    def test_sem_conversa_o_relatorio_diz_quantas_faltam(self):
+        self.abriu(do_app("a1", 12, aceitou("local_nuvem")), pedido("g2", 13, saida=1))
+        r = self.roda("--onda", GERENTE[:8])
+        self.assertIn("Sessões abertas sem conversa achada (na nuvem, por exemplo), fora da conta: 2.", r.stdout)
+
+    def test_aviso_citado_fora_do_lembrete_nao_liga(self):
+        citado = terminou("local_x", NETA).replace("<system-reminder>", "").replace("</system-reminder>", "")
+        self.abriu(mensagem("d2", 12, citado), do_app("a1", 13, terminou("local_tarefa", TAREFA)))
+        self.conversa(TAREFA, pedido("t", 14, saida=1))
+        self.conversa(NETA, pedido("n", 14, saida=1))
+        self.assertEqual(self.ligadas(), (1, 0))
+
+
+class Corte(Onda):
+    def setUp(self):
+        super().setUp()
+        self.gerente(pedido("g0", 0, saida=1), mensagem("d1", 0), abre("g1", 1), aberta("g1", 1, "local_tarefa"),
+                     mensagem("d2", 20), abre("g2", 21, texto="depois"), aberta("g2", 21, "local_depois"),
+                     do_app("a1", 30, terminou("local_tarefa", TAREFA)))
+        self.conversa(TAREFA, pedido("t1", 2, saida=50_000), pedido("t2", 20, saida=5_000),
+                      pedido("t3", 22, saida=500_000))
+
+    def test_o_instante_entra_e_o_aviso_posterior_ainda_liga(self):
+        registro = self.onda("--ate", no_corte(20))
+        c = registro["coordenacao"]
+        self.assertEqual((c["tarefas"]["usd"], c["gerenciador"]["usd"], c["sem_transcricao"]), (1.1, 0.10002, 0))
+        corte = datetime.strptime(no_corte(20), "%Y-%m-%dT%H:%M").astimezone().isoformat(timespec="minutes")
+        self.assertEqual(registro["ate"], corte)
+        self.assertTrue(registro["chave"].endswith(f"|onda={GERENTE}|ate={corte}"), registro["chave"])
+        self.onda()
+        self.assertEqual(len(self.registros()), 2)
+        self.assertIn("Corte: eventos até", self.roda("--onda", GERENTE[:8], "--ate", no_corte(20)).stdout)
+
+    def test_corta_qualquer_recorte(self):
+        self.assertEqual(self.avalia_loja("--ate", no_corte(2))["total"]["saida"], 1 + 5_000 + 50_000)
+
+    def test_sem_abertura_no_recorte_nao_ha_onda(self):
+        self.assertIn("não abriu sessão no recorte", self.recusa("--onda", GERENTE[:8], "--ate", no_corte(0)))
+
+
+class ErrosDaOnda(Onda):
+    def test_argumentos(self):
+        for outro in (("--branch", BRANCH), ("--dia", "2026-03-10"), ("--sessao", "1"), ("--projeto", "loja")):
+            self.assertIn("--onda não combina", self.recusa("--onda", "1", *outro))
+        self.assertIn("informe o começo do id", self.recusa("--onda", ""))
+        for ate in ("2026-03-10", "ontem", ""):
+            self.assertIn("--ate: use", self.recusa("--onda", "1", "--ate", ate))
+
+    def test_conversa(self):
+        self.gerente(mensagem("d1", 0), pedido("g1", 1, saida=1))
+        self.conversa(GERENTE[:-1] + "1", pedido("g2", 1, saida=1))
+        self.assertIn("nenhuma conversa com esse id", self.recusa("--onda", "9"))
+        self.assertIn("mais de uma conversa", self.recusa("--onda", GERENTE[:8]))
+        self.assertIn("não abriu sessão no recorte", self.recusa("--onda", GERENTE))
+        exclusoes = self.casa / ".gateflow/exclusoes.json"
+        exclusoes.parent.mkdir()
+        exclusoes.write_text(json.dumps({"sessoes": [GERENTE]}), encoding="utf-8")
+        self.assertIn("está nas exclusões", self.recusa("--onda", GERENTE))
 
 
 if __name__ == "__main__":
