@@ -10,7 +10,15 @@
   autorizada pelo dev em 30/11. Conferido nela: o gasto refeito a partir dos registros; três turnos no Haiku, que
   mostraram o `--max-budget-usd` de um turno retomado valendo só sobre o turno (uma observação); `verifica.py`,
   `claude plugin validate .`, ruff 0.15.4 e `git diff --check`. Não rodados ali: `tools/tests` (nada em `tools/` mudou;
-  ficam com o CI) e o `sessao.py` depois da troca do rótulo
+  ficam com o CI)
+- Revisão local da correção, rodada depois de a PR abrir (o fluxo a pede antes da evidência): `code-review` médio, por
+  subagente no Sonnet, 7 sugestões e nenhum impeditivo. Seis aceitas e corrigidas: duas já existentes no `sessao.py`
+  (Ctrl+C fora do Windows deixava o turno rodando; a dica de retomada saía com `None`) e quatro de texto no ADR (teto
+  por tarefa, duas lacunas em "O que não cobre" e a condição para o `evaluate` contar o planejamento). Descartada a do
+  apêndice, que fica como estava; o item dele sobre o planejamento está respondido nesta correção
+- `sessao.py` depois das mudanças: com processo simulado, o Ctrl+C encerra o turno e a dica sai certa com e sem id; de
+  verdade, um prazo estourado (saída 124) e um turno no Haiku (US$ 0,0035, rótulo "US$ da sessão"). O Ctrl+C em macOS
+  ou Linux não foi testado
 
 ## O que foi posto para o dev decidir
 
@@ -67,7 +75,7 @@ que passa do prazo e sai com o código do `claude`.
   menos de US$ 1 cada. Com o login da assinatura, conta no limite do plano, sem cobrança à parte. A conferência do teto,
   feita na correção, somou menos de US$ 0,01 e não entra nesse total.
 - Observado fora do escopo: no `-p` o título da sessão não existe, e o `evaluate.py --branch` mostra "sem estado"
-  (anotado para a #51). O planejamento ele conta. O `checks.py task` não lê "Bloqueada por" (anotado para a #49).
+  (anotado para a #51). O planejamento ele conta, na conversa que chegou à branch da tarefa. O `checks.py task` não lê "Bloqueada por" (anotado para a #49).
   O portão do gateflow barrou, nesta tarefa, um `git push` feito no repositório de ensaio.
 
 ## O que sustenta isso
