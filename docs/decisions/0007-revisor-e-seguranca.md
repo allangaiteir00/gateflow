@@ -92,7 +92,7 @@ O passo continua na segunda linha porque ali ele é a única leitura local de se
 ### O gatilho: o comando aponta, e a conversa confere o contato externo
 O dev pediu que o peso da revisão acompanhe a mudança: sem interação externa, ela não precisa rodar. São dois passos.
 
-1. **O comando.** `checks.py seguranca` lê o diff desde a base e aponta o arquivo sensível pelo caminho (automação, hooks, permissões do Claude Code, ambiente, dependências, nome ligado a acesso ou segredo) e a linha adicionada ou removida que casar com entrada de fora (rota, dado de requisição, webhook), chamada de rede, execução de comando, consulta ao banco, HTML ou desserialização sem proteção, segredo ou TLS. Arquivo `.md` e a pasta `docs/` da raiz ficam de fora. Arquivo de teste só conta pelas regras de automação, permissões e ambiente. As listas estão em [`tools/checks.py`](../../tools/checks.py). Sem item apontado, o passo termina aí.
+1. **O comando.** `checks.py seguranca` lê o diff desde a base e aponta o arquivo sensível pelo caminho (automação, hooks, permissões do Claude Code, ambiente, dependências, nome ligado a acesso ou segredo) e a linha adicionada ou removida que casar com entrada de fora (rota, dado de requisição, webhook), chamada de rede, execução de comando, consulta ao banco, HTML ou desserialização sem proteção, segredo ou TLS. Arquivo `.md` e a pasta `docs/` da raiz ficam de fora. Arquivo de teste só conta pelas regras de automação, permissões e ambiente. As listas estão em [`tools/checks.py`](../../tools/checks.py). Sem item apontado, o passo termina aí, salvo a conversa saber de um contato externo que as listas não viram: então a revisão roda do mesmo jeito.
 2. **A conferência.** Havendo itens, a conversa os abre: algum recebe dado ou acesso de fora, fala com outro sistema, traz código de terceiro ou muda quem pode o quê? Com um que seja, ou na dúvida, o `/security-review` roda. Sem nenhum, é dispensado, e a evidência lista cada item e o porquê, antes do "pode abrir".
 
 Quando pede, o comando imprime o intervalo a revisar. Sem `origin/HEAD` o `/security-review` falha antes de começar, e o comando avisa como criar a referência (ou que, sem o remoto `origin`, a revisão não roda). Rodado na própria branch base, ele bloqueia em vez de liberar.
@@ -107,7 +107,7 @@ Quando pede, o comando imprime o intervalo a revisar. Sem `origin/HEAD` o `/secu
 | Mudança | `/simplify`: tokens, US$ e tempo | `/code-review`: tokens, US$ e tempo |
 |---|---|---|
 | gatilho | 1,04 milhão, 0,76, 92 s | 354 mil, 0,30, 101 s |
-| troca | 1,60 milhão, 1,08, 110 s | 900 mil, 0,53, 144 s |
+| troca | 1,60 milhão, 1,08, 110 s | 900 mil, 0,52, 144 s |
 
 Ele editou arquivos nas duas e os testes continuaram passando (324 e 333). O que fez foi limpeza pequena: juntou código repetido e testes, e acertou um item do checklist. Nenhum defeito importante. Custou cerca do dobro da revisão e, como muda o código, pediria testes e revisão de novo. Fica fora; o dev pode chamá-lo quando quiser.
 
@@ -133,7 +133,7 @@ O modelo não consegue chamá-lo: a ferramenta recusa por `disable-model-invocat
 - A [comparação](../evidencias/21/medicao/comparacao.py) do braço "nosso" só roda a partir de um commit que ainda tenha o agente.
 - Sem revisão por IA no CI, a segurança fica com o `/code-review`, que não é uma revisão de segurança: achou as 9 falhas de um diff pequeno; em diff grande não foi medido.
 - A dispensa é julgamento do modelo e pode errar. Ela fica escrita na evidência, que o dev lê antes de a PR abrir.
-- O comando do gatilho é por texto. Aponta sem necessidade (uma linha que só cita `secret`, um `re.exec(texto)`, um arquivo `design-tokens.css` ou `AUTHORS`) e deixa passar o que não tem essas marcas, como um caminho de arquivo montado com o que o usuário digitou, outra biblioteca de rede ou um consumidor de fila. A conferência não alcança o que o comando não apontou.
+- O comando do gatilho é por texto. Aponta sem necessidade (uma linha que só cita `secret`, um `re.exec(texto)`, um arquivo `design-tokens.css` ou `AUTHORS`) e deixa passar o que não tem essas marcas, como um caminho de arquivo montado com o que o usuário digitou, outra biblioteca de rede ou um consumidor de fila. Contra isso há só a conversa, que chama a revisão quando sabe de um contato externo não apontado, o que também é julgamento.
 - Arquivo novo sem `git add` só gera aviso: o fluxo faz commit antes de rodar o comando.
 - Arquivo cujo nome o git escreve entre aspas escapa das regras por linha (as por caminho valem). É raro, e o Windows nem aceita aspas no nome.
 - O `/security-review` não olha negação de serviço, limite de requisições nem segredo gravado em disco, e só relata o que julga ter mais de 80% de certeza.

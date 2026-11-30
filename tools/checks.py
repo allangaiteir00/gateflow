@@ -42,17 +42,19 @@ LINHAS_SENSIVEIS = {
                                             r"|\bpickle\.|\byaml\.load\s*\(",
     "segredo ou TLS": r"(?i)password|secret|api_?key|private_?key|\bjwt\b|\bverify\s*=\s*False|rejectUnauthorized",
     # contato externo: rota e dado de requisição recebem de fora; a chamada de rede fala com terceiro
-    "entrada de fora": r"@[\w.]+\.(route|get|post|put|patch|delete|websocket|api_route)\(\s*f?[\"'](/|[\"'])"
-                       r"|\b(app|router)\.(get|post|put|patch|delete|all|use)\(\s*[\"'`]/"
+    "entrada de fora": r"@[\w.]+\.(route|get|post|put|patch|delete|websocket|api_route)\(\s*($|f?[\"'](/|[\"']))"
+                       r"|\b(app|router|\w+Router)\.(get|post|put|patch|delete|all|use|route)\(\s*($|[\"'`]/)"
                        r"|@(Get|Post|Put|Patch|Delete|Request)(Mapping\b|\()|\[Http(Get|Post|Put|Patch|Delete)\b"
-                       r"|\.Map(Get|Post|Put|Patch|Delete)\(|\bHandleFunc\(|\bre_path\(|\burlpatterns\b"
+                       r"|\.Map(Get|Post|Put|Patch|Delete)\(|\bHandleFunc\(|\burlpatterns\b|\brouter\.register\("
+                       r"|\bre_path\(|(?<![.\w])path\(\s*($|r?[\"'][^\"']*[\"']\s*,)"
                        r"|\bexport\s+(async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE)\b"
-                       r"|\brequest\.(args|form|json|files|data|values|cookies|headers|get_json|GET|POST|body)\b"
-                       r"|\breq\.(body|query|params|headers|cookies|files)\b|(?i:webhook)",
+                       r"|\brequest\.(args|form|json|files|data|values|cookies|headers|get_json|body|GET|POST|FILES"
+                       r"|META|query_params|path_params)\b|\breq\.(body|query|params|headers|cookies|files?)\b"
+                       r"|(?i:webhook)",
     "chamada de rede": r"\b(requests|httpx)\.(get|post|put|patch|delete|head|request|stream|Session|(Async)?Client)\("
-                       r"|\burllib\.request\b|\burlopen\(|(?<![.\w])fetch\(|\baxios\b|\bHttpClient\b"
-                       r"|\bnew\s+(WebSocket|XMLHttpRequest)\b|\bhttps?\.(get|request|Get|Post|NewRequest)\("
-                       r"|\bsocket\.socket\(",
+                       r"|\burllib\.request\b|\burlopen\(|(?<![.\w])fetch\(|\b(window|globalThis)\.fetch\("
+                       r"|\baiohttp\.|\baxios\b|\bHttpClient\b|\bnew\s+(WebSocket|XMLHttpRequest)\b"
+                       r"|\bhttps?\.(get|request|Get|Post|NewRequest)\(|\bsocket\.socket\(",
 }
 bloqueios, avisos = [], []
 

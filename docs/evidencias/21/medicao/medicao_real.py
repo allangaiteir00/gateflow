@@ -182,6 +182,7 @@ def um_simplify(mudanca, brutos):
     raiz = repositorio_real(mudanca)
     extras = ["--permission-mode", "acceptEdits", "--allowedTools", *comparacao.LEITURA, *ESCRITA, *EXTRAS]
     if not chama(f"simplify-{mudanca}", raiz, extras, f"/simplify main...{BRANCH}\n", 2.2, brutos):
+        shutil.rmtree(raiz, ignore_errors=True)
         return
     comum.git(raiz, "add", "-A", "-N")
     patch = comum.git(raiz, "diff")

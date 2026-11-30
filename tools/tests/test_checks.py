@@ -506,6 +506,21 @@ class Seguranca(Caso):
             "https.request(opcoes, trata)": "chamada de rede",
             "resp, err := http.Get(url)": "chamada de rede",
             "s = socket.socket()": "chamada de rede",
+            "@router.post(": "entrada de fora",
+            "app.get(": "entrada de fora",
+            '    path("pedidos/<int:pk>/", views.detalhe),': "entrada de fora",
+            "    path(": "entrada de fora",
+            're_path(r"^pedidos/$", lista)': "entrada de fora",
+            'router.register(r"pedidos", Pedidos)': "entrada de fora",
+            "anexo = request.FILES['anexo']": "entrada de fora",
+            'quem = request.META["REMOTE_ADDR"]': "entrada de fora",
+            "pagina = request.query_params": "entrada de fora",
+            "pedido = request.path_params": "entrada de fora",
+            "usersRouter.get('/x', trata)": "entrada de fora",
+            "router.route('/x')": "entrada de fora",
+            "const anexo = req.file": "entrada de fora",
+            "await window.fetch(url)": "chamada de rede",
+            "async with aiohttp.ClientSession() as s:": "chamada de rede",
         }
         for linha, regra in casos.items():
             with self.subTest(linha):
@@ -524,6 +539,8 @@ class Seguranca(Caso):
             "@property",
             '@mock.patch("modulo.funcao")',
             "const total = req.total",
+            'junto = os.path.join("a", "b")',
+            "const perfil = req.filename",
         )
         for linha in casos:
             with self.subTest(linha):

@@ -241,8 +241,9 @@ faça um commit do que faltar na branch da tarefa e rode
 algum item tem contato externo (recebe dado ou acesso de fora, fala com outro sistema, traz código
 de terceiro ou muda quem pode o quê)? Com um que seja, ou na dúvida, chame a skill `security-review`
 (do Claude Code, sem prefixo) com o intervalo que ele imprimir e verifique os achados como os outros;
-avisando que ela não roda neste repositório, faça o que o aviso diz. Sem nenhum, dispense. Ponha na
-evidência o resultado ou, na dispensa, cada item apontado e o porquê.
+avisando que ela não roda neste repositório, faça o que o aviso diz. Sem nenhum, dispense. As listas
+são por texto: sabendo de contato externo que elas não apontaram, chame do mesmo jeito, com o
+intervalo desde a base. Ponha na evidência o resultado ou, na dispensa, cada item apontado e o porquê.
 
 ## 7. Um bug real encontrado na revisão é corrigido ali mesmo, com teste
 
