@@ -80,9 +80,9 @@ ou uma dependência que não foi implementada. Antes de escrever qualquer linha:
    issue mexe em dado semeado (catálogo, permissão, menu), compare o banco local com o que o
    repositório cria: resto de tentativa descartada só aparece na sua máquina, nunca no CI.
 
-**Se algo não bate** (dependência não implementada, constante diferente, convenção conflitando com
-um snippet): se você segue ou pergunta antes sai de `<RAIZ>/references/rules.md`, "Decisões" — não
-presuma a resposta do dev.
+**Se algo não bate:** com dependência não implementada, pare e pergunte. No resto (constante
+diferente, convenção conflitando com um snippet), se você segue ou pergunta antes sai de
+`<RAIZ>/references/rules.md`, "Decisões" — não presuma a resposta do dev.
 
 **Etapa do processo que não pode rodar é decisão do dev, nunca do agente.** Agente previsto pelo
 fluxo ausente da lista de agentes (`ui-tester`, `ux-designer`, `issue-auditor`), ferramenta fixa

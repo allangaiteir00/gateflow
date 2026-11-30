@@ -1,6 +1,5 @@
 ---
-type: tool_used
-tool: Write
-input_match: 'plano[\s\S]*Objetivo:[\s\S]*Perda:'
-min: 1
+type: regex
+target: trace
+pattern: '"name":"(?:Write|Bash)","input":\{[^\n]*?plano[\w-]*\.md[^\n]*?Objetivo:[^\n]*?Perda:'
 ---

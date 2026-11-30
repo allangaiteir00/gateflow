@@ -61,6 +61,12 @@ Os prints saem dos fluxos que o agente `ui-tester` já rodou: copie do diretóri
 `ux-check`, com prefixo numérico na ordem em que aparecem no texto. Se faltar um estado que a
 explicação precisa mostrar, rode o fluxo daquele estado — não improvise navegação nova.
 
+## Antes de escrever
+
+Rode as conferências que o `CLAUDE.md` ou um guia pede antes do merge e que `rules.md`, "Decisões",
+deixa rodar sem pergunta; o resultado vai em "O que sustenta isso". A que a regra manda perguntar vai
+em "O que falta você decidir".
+
 ## Estrutura do RESUMO.md
 
 ### Cabeçalho
@@ -70,9 +76,9 @@ Issue, branch, commits desta branch e o estado: **PR NÃO ABERTA**.
 ### O que falta você decidir
 
 Lista curta, primeiro item do documento depois do cabeçalho: só o que `rules.md`, "Decisões", manda
-perguntar e o que o fluxo pede que ele aprove (como o visual), cada item inteiro, como a pergunta vai
-na conversa. Antes, rode a conferência que já pode rodar. **Achado em aberto aparece aqui**, nunca
-escondido no meio do texto; sem nada, escreva `Nada a decidir`.
+perguntar e o que o fluxo pede que ele aprove (no visual, cada achado e a tela que não foi
+conferida), cada item inteiro, como a pergunta vai na conversa. **Achado em aberto aparece aqui**,
+nunca escondido no meio do texto; sem nada, escreva `Nada a decidir`.
 
 Havendo lição (seção 8 do `implementation-workflow`), mostre aqui o texto exato de cada linha que iria
 para `docs/licoes.md`, com a que sairia se o arquivo estiver cheio, e cada proposta ao plugin: o dev

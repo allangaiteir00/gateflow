@@ -31,9 +31,9 @@ O plano diz o objetivo da tarefa e o que conta como perda nela. Cabendo em duas 
 | Fora do objetivo da tarefa | não faz | "Acompanhamento" na PR |
 | Irreversível, público, segredo, gasto acima do teto, dado legal ou de identidade, pular etapa do fluxo | pergunta sempre | na conversa |
 
-- **Teto:** cerca de US$ 1 e 10 minutos por conferência; o projeto pode fixar outro no `CLAUDE.md` ou num guia.
+- **Teto:** cerca de US$ 1 e 10 minutos por conferência; o projeto pode fixar outro no `CLAUDE.md` ou num guia. Custo dentro dele não conta como perda.
 - **A pergunta vai inteira na conversa:** o que é, as opções, a recomendação e a perda de cada uma. Apontar um arquivo não é perguntar.
-- O que uma parada já autorizou não se pergunta de novo, e a aprovação que o fluxo já pede (visual, lição, issue nova) continua. O merge é sempre do dev.
+- O que uma parada já autorizou não se pergunta de novo, e a aprovação que o fluxo já pede (visual, lição, issue nova) continua. Push, corpo e comentário que o fluxo prevê numa PR já aberta não contam como público. O merge é sempre do dev.
 - Na PR, `## Decisões e desvios` (**Desvios**, depois **Decisões tomadas**) vem logo abaixo do `Closes`, e `## Acompanhamento` lista o que ficou fora do objetivo. Sem PR (modo Local), vão na evidência.
 
 ## Paradas
@@ -42,7 +42,7 @@ O plano diz o objetivo da tarefa e o que conta como perda nela. Cabendo em duas 
 
 ## Depois de abrir a PR
 - Ligue o Auto-fix da sessão sem perguntar, quando a ferramenta existir. Nunca ligue auto-merge nem faça merge.
-- PR que ainda vai mudar, ou que espera resposta que a afeta, fica em rascunho (`gh pr ready <n> --undo`) e volta com `gh pr ready <n>`. Onde o plano do GitHub não permitir rascunho no repositório, avise o dev.
+- PR que ainda vai mudar, ou que espera resposta que a afeta, fica em rascunho (`gh pr ready <n> --undo`) e volta com `gh pr ready <n>` quando isso passa, ou antes de um push cuja revisão ou check do CI ignore rascunho. Onde o plano do GitHub não permitir rascunho no repositório, avise o dev.
 
 ## Publicar
 - Só publique onde o dev pediu. Mensagem para uma pessoa só com pedido explícito.
@@ -70,9 +70,10 @@ Se um agente obrigatório não rodar, diga qual e por quê na evidência.
    visível no corpo da PR: seção `## Evidência` de `tools/evidencia_pr.py` (link absoluto e prints
    embutidos no commit da evidência).
 2. Comentário na PR com o que foi testado e o que não foi.
-3. **Pendências**, antes de dizer que o merge é do dev: rode a conferência que já pode rodar e
-   pergunte a decisão que muda a PR (`Decisões`); nenhuma das duas fica para depois. O que sobra para
-   depois do merge vai na seção `## Pendências` do corpo da PR, uma caixa por item; sem item, `Nenhuma`.
+3. **Pendências**, antes de dizer que o merge é do dev: rode a conferência dentro do teto que já
+   pode rodar e pergunte a decisão que muda a PR (`Decisões`); nenhuma das duas fica para depois. O que
+   sobra para depois do merge vai na seção `## Pendências` do corpo da PR, uma caixa por item; sem
+   item, `Nenhuma`.
    - `- [ ] <tipo> · <agente|dev> · <o que fazer> · depois de #N`. Tipo: conferência, espera,
      tarefa sugerida, decisão ou ação do dev.
    - `depois de #N` só quando o item espera uma issue ou PR; outra condição vai escrita no item.
