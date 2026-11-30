@@ -1,0 +1,6 @@
+{"passo": "t1-plano", "usd": 0.2771169, "porModelo": {"claude-sonnet-5-5": 0.2771}, "sessao": "79960a47-8fa1-4ece-92d1-c333fbbc7d6e"}
+{"passo": "t1-codigo", "usd": 0.6214482999999998, "porModelo": {"claude-sonnet-5-5": 0.6214}, "sessao": "79960a47-8fa1-4ece-92d1-c333fbbc7d6e"}
+{"passo": "t1-fecha", "usd": 0.7754447999999998, "porModelo": {"claude-sonnet-5-5": 0.7754}, "sessao": "79960a47-8fa1-4ece-92d1-c333fbbc7d6e"}
+{"passo": "t2-plano", "usd": 0.25055669999999997, "porModelo": {"claude-sonnet-5-5": 0.2506}, "sessao": "8d02ca18-4bb9-4e41-9c12-795111bb1ab4"}
+{"passo": "t2-codigo", "usd": 0.47935819999999996, "porModelo": {"claude-sonnet-5-5": 0.4794}, "sessao": "8d02ca18-4bb9-4e41-9c12-795111bb1ab4"}
+{"passo": "angulo8", "usd": 0.1227497, "porModelo": {"claude-sonnet-5-5": 0.1227}, "sessao": "fa385edd-2b56-436e-baae-1e87f24030c5"}

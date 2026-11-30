@@ -326,6 +326,56 @@ class AntesDaPR(Caso):
         self.libera()
         self.assertEqual(self.chamadas_gh, [])
 
+    def licoes(self, texto):
+        self.escreve(self.projeto, "docs/licoes.md", texto)
+        self.commita(self.projeto)
+
+    def test_licoes_acima_do_limite_bloqueia(self):
+        self.licoes("a" * 4001)
+        self.bloqueia("docs/licoes.md passa de 4000 caracteres (4001)")
+
+    def test_licoes_no_limite_libera(self):
+        # o limite conta caracteres: acentuado, o mesmo texto tem o dobro de bytes
+        self.licoes("é" * 4000)
+        self.libera()
+
+    def test_espaco_no_fim_conta_no_limite(self):
+        self.licoes("a" * 4000 + "\n")
+        self.bloqueia("docs/licoes.md passa de 4000 caracteres (4001)")
+
+    def test_marca_de_utf8_nao_conta_no_limite(self):
+        self.licoes("\ufeff" + "a" * 4000)
+        self.libera()
+
+    def test_licoes_que_a_branch_nao_tocou_nao_bloqueia(self):
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.licoes("a" * 4001)
+        self.git("push", "-q", cwd=self.projeto)
+        self.git("switch", "-q", "feat/tela", cwd=self.projeto)
+        self.git("merge", "-q", "--ff-only", "develop", cwd=self.projeto)
+        self.libera()
+
+    def test_licoes_apagadas_liberam(self):
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.licoes("a")
+        self.git("push", "-q", cwd=self.projeto)
+        self.git("switch", "-q", "feat/tela", cwd=self.projeto)
+        self.git("merge", "-q", "--ff-only", "develop", cwd=self.projeto)
+        self.git("rm", "-q", "docs/licoes.md", cwd=self.projeto)
+        self.commita(self.projeto)
+        self.libera()
+
+    def test_limite_e_medido_na_head_informada(self):
+        self.licoes("a" * 4001)
+        self.git("switch", "-q", "develop", cwd=self.projeto)
+        self.bloqueia("docs/licoes.md passa de 4000 caracteres (4001)", None, "--head", "feat/tela")
+
+    def test_limite_vale_rodando_de_uma_subpasta(self):
+        self.licoes("a" * 4001)
+        r = self.roda("checks.py", "pr", "--issue", "7", cwd=self.projeto / "docs")
+        self.assertEqual(r.codigo, 1, r.saida)
+        self.assertIn("BLOQUEIO: docs/licoes.md passa de 4000 caracteres", r.saida)
+
 
 if __name__ == "__main__":
     unittest.main()

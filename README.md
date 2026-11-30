@@ -43,6 +43,9 @@ O gate usa os comandos do projeto (`CLAUDE.md`, README, CI). Em projeto Django, 
 ## Modos
 GitHub (padrão) e Local para MVP. Ver `references/modes.md`.
 
+## Lições
+O que uma tarefa ensina sobre o projeto fica em `docs/licoes.md` do repositório dele, versionado, e é lido no plano e na revisão local seguintes. O texto aparece na evidência antes de ser gravado. Vai até 4 000 caracteres (`checks.py pr` barra a PR que passa disso). O que valeria em qualquer projeto vira proposta ao plugin. A tarefa seguinte só vê a lição quando ela chega à branch de onde essa tarefa sai ([decisão 0005](docs/decisions/0005-licoes-no-projeto.md)).
+
 ## Retomada
 O plano e as decisões de cada tarefa ficam em `temp/plano-<issue>.md`, fora do git. Um hook do plugin (`tools/retomada.py`) mostra ao Claude a tarefa em andamento quando a sessão começa, é retomada ou limpa e depois que o contexto é resumido; mostra a tarefa da branch atual ou, sem ela, até três mexidas nos últimos 30 dias; sem nenhuma, não mostra nada. Numa sessão nova, peça para continuar a tarefa ou rode `/gateflow:start <issue>`.
 

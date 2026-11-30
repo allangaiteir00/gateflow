@@ -57,7 +57,8 @@ A issue é um contrato, mas contrato não é garantia — ela pode assumir um es
 ou uma dependência que não foi implementada. Antes de escrever qualquer linha:
 
 1. Leia a issue inteira e os guias que o projeto indica para o assunto (`CLAUDE.md`, índice de
-   documentação) — só os que se aplicam.
+   documentação) — só os que se aplicam. Existindo `docs/licoes.md` (seção 8), leia-o também: o plano
+   anota em `## Decisões` as lições que valem para a tarefa.
 2. **Verifique no código atual** cada dependência que a issue cita (`Depende de #NN`, uma classe que
    ela assume existir): grep pelo nome, e `gh issue view NN --json state`.
 3. Se a issue cita um projeto de referência, leia o arquivo real antes de portar — não invente a
@@ -238,6 +239,15 @@ real, e **o que não rodou e por quê**) e o corpo da PR pronto no apêndice. Na
 Depois do "pode abrir", a evidência é versionada e o corpo da PR ganha a seção `## Evidência`
 gerada por `tools/evidencia_pr.py`: link absoluto para o `RESUMO.md` e os prints embutidos, no
 commit da evidência (passo 1 do `implement-issue`). Quem abre a PR vê a evidência sem clonar.
+
+**Lição da tarefa.** Antes da evidência, veja o que custou retrabalho ou surpreendeu e não se deduz
+do código nem dos guias; não haver lição é resposta válida. Lição do **projeto** é uma linha de
+`docs/licoes.md` (título `# Lições`): `- <o que fazer e por quê> (#<n> ou T<nnn>)`, sem segredo nem
+dado pessoal. O arquivo vai até 4 000 caracteres: cheio, junte ou troque uma antiga. Onde lição e
+guia divergem, vale o guia. Lição de **processo** (valeria em qualquer projeto) não entra no arquivo:
+é proposta ao plugin, com arquivo, seção e texto, sem nome de projeto, aplicada na pasta fonte ou
+aberta como issue do plugin só com o sim. **Nada é gravado sem o dev ver o texto**: ele vai na
+evidência, e o arquivo só muda depois da aprovação.
 
 ## 9. Depois da PR aberta: responder à revisão sem se desviar do escopo
 
