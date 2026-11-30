@@ -30,8 +30,9 @@ pelo aviso do app que traz o id da conversa da filha (lido sem o corte). Sem o a
 conversa iniciada pelo app depois do pedido que o traz na primeira mensagem. O que não se acha (sessão na nuvem, por
 exemplo) fica fora, e o relatório diz quantas faltam. A coordenação é o gerenciador a partir do turno da primeira
 abertura de sessão; a fatia é ela sobre ela mais as tarefas. A origem do turno é a que o app grava (origin e
-turnOrigin), não o começo do texto: a fala do dev chega com avisos grudados antes. Abriu tarefa o turno com chamada
-de abrir sessão sem erro, proposta inclusive. Regravação é o pedido com mais de 100k de cache escrito.
+turnOrigin), não o começo do texto: a fala do dev chega com avisos grudados antes. A mensagem que entra pela fila, no
+meio de um turno, não abre outro. Abriu tarefa o turno com chamada de abrir sessão sem erro, proposta inclusive.
+Regravação é o pedido com mais de 100k de cache escrito.
 --salva grava o texto em ~/.gateflow/evaluations.md e uma linha JSON em ~/.gateflow/evaluations.jsonl;
 reavaliar o mesmo recorte do mesmo projeto substitui a linha.
 """
@@ -118,7 +119,7 @@ except ValueError:
 if not (a.branch or a.dia or a.sessao or a.onda):
     a.branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
     if a.branch in ("", "main", "master", "develop"):
-        sys.exit("na branch base: informe --branch, --dia ou --sessao")
+        sys.exit("na branch base: informe --branch, --dia, --sessao ou --onda")
 if a.dia and not (a.projeto or a.branch):
     a.projeto = [Path.cwd().name]
 
@@ -292,13 +293,17 @@ def recebido(e):
     return None
 
 
+def abre_sessao(x):
+    return x.get("type") == "tool_use" and str(x.get("name")).split("__")[-1] in ABRE_SESSAO
+
+
 def origem_do_turno(e):
-    """Quem abriu um turno com este evento; None quando ele não abre turno."""
-    texto = recebido(e)
+    """Quem abriu um turno com este evento; None quando ele não abre turno, como a mensagem da fila (attachment),
+    que entra no turno em andamento."""
+    texto = None if e.get("type") == "attachment" else recebido(e)
     if texto is None:
         return None
-    origem = e.get("origin") or (e.get("attachment") or {}).get("origin")
-    origem = origem if isinstance(origem, dict) else {}
+    origem = e["origin"] if isinstance(e.get("origin"), dict) else {}
     tipo = origem.get("kind")
     limpo = LEMBRETE.sub("", texto).strip()
     if tipo == "human":
@@ -357,13 +362,13 @@ def sessoes_da_onda(comeco):
                     continue
                 no_recorte = not (fora(t) or (ATE and t > ATE))
                 for x in blocos(e):
-                    if x.get("type") == "tool_use" and str(x.get("name")).endswith(ABRE_SESSAO):
-                        chamadas[x.get("id")] = str((x.get("input") or {}).get("prompt") or "").strip()
+                    if abre_sessao(x):
+                        chamadas[x.get("id")] = (t, str((x.get("input") or {}).get("prompt") or "").strip())
                     elif no_recorte and x.get("type") == "tool_result" and x.get("tool_use_id") in chamadas:
                         saida = "".join(str(y.get("text") or "") for y in partes_de(x.get("content")))
                         for local in ABERTA.findall(saida):
                             abertas.add(local)
-                            pedidas[local] = (t, chamadas[x["tool_use_id"]])
+                            pedidas[local] = chamadas[x["tool_use_id"]]
                 texto = recebido(e)
                 if texto is None:
                     continue
@@ -568,13 +573,14 @@ for f in ARQUIVOS:
 
 
 def ordem(grupo):
-    """A bifurcação vem depois: o histórico que ela copiou fica com a conversa de origem."""
+    """A bifurcação vem depois: o histórico que ela copiou fica com a conversa de origem. Antes de todas vem o
+    gerenciador da onda, que é a origem das que abriu mesmo sendo ele uma bifurcação."""
     sessao, arquivos = grupo
     bifurcada = any('"via":"fork"' in f.read_text(encoding="utf-8", errors="ignore") for f in arquivos)
     horarios = [h for f in arquivos for e in le(f) if (h := hora(e.get("timestamp")))]
     inicio, fim = (min(horarios).timestamp(), max(horarios).timestamp()) if horarios else (0, 0)
     # entre bifurcações do mesmo começo, quem parou antes é a mais antiga da cadeia
-    return bifurcada, inicio, fim, sessao
+    return sessao != GERENCIADOR, bifurcada, inicio, fim, sessao
 
 
 estados, semprec, recortadas = collections.defaultdict(collections.Counter), set(), 0
@@ -584,7 +590,7 @@ registrado, alheias = collections.defaultdict(set), set()
 por_agente, usd_tipo = collections.defaultdict(collections.Counter), collections.Counter()
 saidas, por_conversa = collections.defaultdict(collections.Counter), []
 revisoes = []
-do_gerenciador = []
+do_gerenciador, recusadas = [], set()
 for sessao, arquivos in sorted(grupos.items(), key=ordem):
     principal, subagentes = [], {}
     for f in arquivos:
@@ -595,6 +601,10 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
     for e in principal:
         unicos.setdefault(e.get("uuid") or id(e), e)
     principal = sorted(unicos.values(), key=lambda e: e["timestamp"])
+    if sessao == GERENCIADOR:
+        # sem o corte: a recusa de uma chamada de antes dele pode ter chegado depois
+        recusadas = {x.get("tool_use_id") for e in principal for x in blocos(e)
+                     if x.get("type") == "tool_result" and x.get("is_error")}
     # cada evento com o agente que o gerou e a execução dele (None na conversa principal)
     eventos = [("desconhecido" if e.get("isSidechain") else "principal", None, e) for e in principal]
     # execuções que chamaram a skill de revisão, e quem abriu cada subagente
@@ -828,16 +838,13 @@ def custo(respostas):
     return round(sum(r["usd"] for r in respostas), 6)
 
 
-def turnos_de(eventos):
+def turnos_de(eventos, falharam):
     """Turnos de uma conversa, em ordem; abriu é ter chamado uma ferramenta de abrir sessão sem erro."""
-    falharam = {x.get("tool_use_id") for e in eventos for x in blocos(e)
-                if x.get("type") == "tool_result" and x.get("is_error")}
     turnos = []
     for e in eventos:
         if origem := origem_do_turno(e):
             turnos.append({"origem": origem, "quando": hora(e["timestamp"]), "abriu": False, "respostas": []})
-        elif turnos and any(x.get("type") == "tool_use" and str(x.get("name")).endswith(ABRE_SESSAO)
-                            and x.get("id") not in falharam for x in blocos(e)):
+        elif turnos and any(abre_sessao(x) and x.get("id") not in falharam for x in blocos(e)):
             turnos[-1]["abriu"] = True
     return turnos
 
@@ -845,7 +852,7 @@ def turnos_de(eventos):
 def coordenacao():
     """O gerenciador contra as tarefas da onda."""
     dele = next((c for c in por_conversa if c["id"] == GERENCIADOR), None)
-    turnos = turnos_de(do_gerenciador)
+    turnos = turnos_de(do_gerenciador, recusadas)
     primeiro = next((i for i, x in enumerate(turnos) if x["abriu"]), None)
     if not dele or primeiro is None:
         sys.exit(f"--onda {a.onda}: a conversa não abriu sessão no recorte")

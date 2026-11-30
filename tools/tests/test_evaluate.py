@@ -1130,10 +1130,21 @@ class OrigemDoTurno(Onda):
                                pedido("g2", 3, saida=1))
         self.assertEqual(origens["outro"], (1, 1))
 
-    def test_fala_do_dev_na_fila_abre_turno(self):
+    def test_mensagem_da_fila_fica_no_turno_em_andamento(self):
         na_fila = {"type": "attachment", "uuid": "q1", "timestamp": hora(2), "cwd": LOJA, "gitBranch": BRANCH,
-                   "attachment": {"type": "queued_command", "prompt": "e a outra?", "origin": {"kind": "human"}}}
-        self.assertEqual(self.origens(na_fila, pedido("g2", 3, saida=1))["mensagem do dev"], (2, 2))
+                   "attachment": {"type": "queued_command", "prompt": "pronto",
+                                  "origin": {"kind": "peer", "from": "local_tarefa"}}}
+        self.assertEqual(self.origens(na_fila, pedido("g2", 3, saida=1)), {"mensagem do dev": (1, 2)})
+
+    def test_so_ferramenta_de_abrir_sessao_abre_tarefa(self):
+        self.gerente(mensagem("d1", 0), abre("g1", 1), mensagem("d2", 2),
+                     abre("g2", 3, ferramenta="mcp__outro__restart_session"))
+        self.assertEqual(self.onda()["coordenacao"]["origens"]["mensagem do dev"]["abriram"], 1)
+
+    def test_recusa_depois_do_corte_vale(self):
+        self.gerente(mensagem("d1", 0), abre("g1", 1), mensagem("d2", 2), abre("g2", 3),
+                     decidido("r-g2", 5, "c-g2", "recusado", "reject", "user"))
+        self.assertEqual(self.onda("--ate", no_corte(4))["coordenacao"]["origens"]["mensagem do dev"]["abriram"], 1)
 
     def test_evento_do_proprio_app_nao_abre_turno(self):
         origens = self.origens(mensagem("i1", 2, "[Request interrupted by user]", origem=None),
@@ -1166,6 +1177,21 @@ class LigacaoDasSessoes(Onda):
         self.conversa(TAREFA, self.inicio(12), abre("t1", 13), do_app("t2", 14, terminou("local_neta", NETA)))
         self.conversa(NETA, pedido("n", 15, saida=1))
         self.assertEqual(self.ligadas(), (2, 0))
+
+    def test_filha_iniciada_antes_do_resultado_da_chamada(self):
+        self.gerente(mensagem("d1", 10), abre("g1", 11), aberta("g1", 14, "local_tarefa"))
+        self.conversa(TAREFA, self.inicio(12), pedido("t", 13, saida=1))
+        self.assertEqual(self.ligadas(), (1, 0))
+
+    def test_gerenciador_bifurcado_fica_com_o_historico_que_a_filha_copiou(self):
+        marca = {"type": "derived-from", "sessions": [{"via": "fork"}]}
+        historico = [mensagem("d1", 10), abre("g1", 11)]
+        self.gerente(marca, *historico, aberta("g1", 11, "local_tarefa"),
+                     do_app("a1", 15, terminou("local_tarefa", TAREFA)))
+        # a filha começa no mesmo instante e para antes: sem a precedência, viria primeiro
+        self.conversa(TAREFA, marca, *historico, pedido("t", 12, saida=5_000))
+        c = self.onda()["coordenacao"]
+        self.assertEqual((c["gerenciador"]["usd"], c["tarefas"]["usd"]), (0.1, 0.1))
 
     def test_conversa_anterior_do_dev_ou_com_outro_texto_nao_e_a_filha(self):
         self.abriu()
