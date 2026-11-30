@@ -18,8 +18,10 @@ auto-revisão; não repita aqui o que já está lá.
 Os arquivos de `implementation-workflow/references/` carregam **sob demanda**, nunca por rotina:
 `front.md` só se a issue tocar front, `gate-detalhado.md` só quando o sintoma do gate aparecer,
 `django.md` só em projeto com `manage.py`.
-Compacte o contexto nas fronteiras que a seção 0 do core marca (depois da auditoria, com o plano
-no scratchpad; depois do gate verde, antes da PR; depois da PR aberta, antes do ciclo de revisão).
+O plano é `temp/plano-<issue>.md` (seção 2 do core). Já existindo aqui ou em outro worktree (`git
+worktree list`; o aviso do início da sessão dá o caminho), é **retomada** (seção 0 do core):
+releia-o, com as seções do core e da referência que valem para a fase (em correção de bug, também
+`${CLAUDE_PLUGIN_ROOT}/references/bug-fix.md`), e pule a auditoria e o plano já feitos.
 
 **Título da sessão (sempre).** Siga a seção 3 de `${CLAUDE_PLUGIN_ROOT}/commands/start.md`, mesmo
 quando esta skill for chamada sem passar pelo `/gateflow:start`: `<estado> · #<issue> · <título curto>`,
@@ -27,15 +29,15 @@ com `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança 
 🔴 Blocked e ao retomar. As trocas de título marcam as etapas da tarefa: uma que ficou sem troca não se
 recupera depois.
 
-**Ao iniciar, antes da auditoria:**
+**Ao iniciar, antes da auditoria** (na retomada, o título é o do estado registrado):
 1. Ponha o título em ⚪ Planning.
 2. Atribua a issue a mim: `gh issue edit $ARGUMENTS --add-assignee @me`.
 
-Audite a issue contra o código real, escreva o plano no scratchpad e **pare e pergunte
+Audite a issue contra o código real, escreva o plano (seção 2 do core) e **pare e pergunte
 "implemento?"**. Com o sim, siga numa passada só, sem parar para confirmar cada commit: branch a
 partir da base do projeto atualizada, implementação, migrations, testes, gate local (comandos do
-projeto, escopo tirado do diff — seção 5 do core) e, sem revisão por IA no CI, a revisão do diff
-(seção 6 do core).
+projeto, escopo tirado do diff — seção 5 do core) e a seção 6 do core: sem revisão por IA no CI, a
+revisão do diff; com ela e sem a de segurança, o passo de segurança.
 
 **A passada para na evidência, não na PR.** Fechado o gate, rode `/evidence` e **pare**: ela
 monta `temp/evidencia/evidencia-<issue>/RESUMO.md` (o que foi feito, os desvios, os prints que ajudam
@@ -44,6 +46,9 @@ a entender, o que o gate provou e o corpo da PR pronto). Eu reviso a evidência 
 
 **Depois do "pode abrir":**
 1. Versione a evidência e abra a PR contra a base do projeto com ela **visível no corpo**:
+   - grave em `docs/licoes.md` só as lições que a evidência mostrou, como o dev as deixou (seção 8
+     do core), deixe o `RESUMO.md` com o mesmo texto e leve o arquivo no commit abaixo (no modo
+     Local, no commit final);
    - copie `temp/evidencia/evidencia-<issue>/` para a pasta versionada (a que o processo do
      projeto definir; sem definição, `docs/evidencias/<issue>/`), commite (`docs: evidência da issue
      #<issue>`) e faça o push;
@@ -57,11 +62,13 @@ a entender, o que o gate provou e o corpo da PR pronto). Eu reviso a evidência 
 2. Comente na PR o que foi testado e o que não foi.
 3. Rode a revisão com a skill `/review-pr <n>` — o ciclo de revisão (a do CI, quando existir, e a
    humana) até não haver achado pendente e o CI estar verde.
-4. **Revisão aprovada** (CI verde, sem achado pendente): pare. O merge não é seu.
-Antes de encerrar, deixe no plano do scratchpad um **registro das decisões** — o que divergiu da
+4. **Revisão aprovada** (CI verde, sem achado pendente): pare. O merge não é seu. Lição que a
+   revisão deixou vai nesse relatório com o texto exato: grave, commite e envie só com o sim, com a
+   PR ainda aberta (mergeada, por branch nova), e volte ao passo 3.
+Antes de encerrar, deixe no plano um **registro das decisões** — o que divergiu da
 issue e por quê, o que foi mantido de propósito, o que ficou fora de escopo. Esse registro alimenta o
-corpo da PR (seção 8) e é o que torna o descarte deste contexto seguro; sem ele, a fase seguinte
-reconstrói tudo de memória.
+corpo da PR (seção 8) e sobrevive a um resumo do contexto; sem ele, a fase seguinte reconstrói tudo
+de memória.
 
 Fora dessas duas paradas, só me interrompa se achar algo que realmente precise de uma decisão minha: dependência de outra
 issue não implementada, convenção do projeto conflitando com o texto da issue sem uma leitura

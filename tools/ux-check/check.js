@@ -40,12 +40,12 @@
  *   press           { selector, key }          — uma tecla (ex.: "Enter", "Escape")
  *   waitForSelector { selector, state? }       — espera aparecer/sumir (state: visible|hidden|attached|detached, default visible)
  *   waitForText     { text }                   — espera um texto aparecer em qualquer lugar da página
- *   expectVisible   { selector }               — falha se não estiver visível no fim do passo
- *   expectHidden    { selector }               — falha se estiver visível no fim do passo
- *   expectText      { selector, text }         — falha se o texto do elemento não contiver `text`
- *   expectDisabled  { selector }                — falha se o elemento não estiver desabilitado
- *   expectEnabled   { selector }                — falha se o elemento estiver desabilitado
- *   expectURL       { pattern }                — falha se a URL atual não contiver `pattern`
+ *   expectVisible   { selector }               — falha se não ficar visível
+ *   expectHidden    { selector }               — falha se continuar visível
+ *   expectText      { selector, text }         — falha se o texto do elemento não vier a conter `text`
+ *   expectDisabled  { selector }                — falha se o elemento não ficar desabilitado
+ *   expectEnabled   { selector }                — falha se o elemento não ficar habilitado
+ *   expectURL       { pattern }                — falha se a URL não vier a conter `pattern`
  *   hover           { selector }               — move o mouse para o centro do elemento
  *   capture         { name }                   — print da janela nesse ponto do fluxo (<name>.png)
  *   scrollIntoTop   { selector }             — rola até o elemento ficar no topo da janela
@@ -55,8 +55,17 @@
  *   expectNoConsoleErrors    {}                 — falha se houve erro no console ou exceção na
  *                                                página desde que ela foi aberta
  *
+ * expectVisible, expectHidden, expectText, expectDisabled, expectEnabled e expectURL esperam
+ * até o limite do passo e passam no primeiro instante em que o estado vale. expectNoConsoleErrors,
+ * expectNoHorizontalScroll e capture olham a tela na hora. Antes deles, e para conferir que algo
+ * não surge depois de uma ação, espere o sinal de que ela terminou (waitForText ou waitForSelector).
+ *
  * Erros de console aparecem sempre no relatório; só derrubam o resultado pelo passo
  * `expectNoConsoleErrors`.
+ *
+ * `transbordo` no relatório: texto que, no estado final da tela, sai da própria caixa ou é cortado
+ * por uma caixa acima. É aviso e não muda o resultado. Não pega sobreposição sem transbordo nem
+ * imagem fora da caixa.
  *
  * Cada passo tem timeout próprio (5s); um passo que falha para o fluxo ali (os passos
  * seguintes não rodam), mas a checagem de acessibilidade e o screenshot ainda rodam em
@@ -77,20 +86,21 @@
  *                              type="password"
  *   GATEFLOW_UX_CHECK_LOGIN_SUBMIT  seletor do botão; default: o botão de envio do formulário
  *                              que tem o campo de senha
- *   GATEFLOW_UX_CHECK_HEADLESS      default false — o navegador abre visível, pro dev
- *                              acompanhar o teste ao vivo; "true" derruba pra headless
- *                              (só numa máquina sem display).
+ *   GATEFLOW_UX_CHECK_HEADLESS      default true — o navegador roda sem janela, sem ocupar a
+ *                              tela, e os prints saem igual; "false" abre a janela, quando o
+ *                              dev quiser acompanhar o teste ao vivo.
  *   GATEFLOW_UX_CHECK_STEP_TIMEOUT  default 5000 (ms) — teto por passo do fluxo; suba numa
- *                              tela cuja consulta demora mais que isso.
+ *                              tela cuja consulta demora mais que isso. Zero ou valor
+ *                              inválido vira o default.
  *   GATEFLOW_UX_CHECK_SLOWMO        default 250 (ms) — pausa entre cada ação do Playwright,
  *                              só em modo visível, pra dar tempo de acompanhar o clique/
  *                              preenchimento; "0" desliga a pausa.
  *   GATEFLOW_UX_CHECK_KEEP_OPEN     default false — "true" deixa a janela aberta no fim do
  *                              fluxo, na tela em que ele parou, pro dev navegar;
- *                              o relatório sai quando a janela é fechada. Ignorado em
- *                              headless.
+ *                              o relatório sai quando a janela é fechada. Abre a janela se
+ *                              HEADLESS não estiver definido; ignorado com HEADLESS=true.
  */
-import { chromium } from 'playwright';
+import { chromium, errors } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -113,10 +123,17 @@ const LOGIN_PASSWORD =
 const LOGIN_SUBMIT =
   process.env.GATEFLOW_UX_CHECK_LOGIN_SUBMIT ||
   'form:has(input[type="password"]) :is(button:not([type]), [type="submit"]):visible';
-const STEP_TIMEOUT_MS = Number(process.env.GATEFLOW_UX_CHECK_STEP_TIMEOUT ?? 5000);
-const HEADLESS = process.env.GATEFLOW_UX_CHECK_HEADLESS === 'true';
+const REQUESTED_TIMEOUT = Number(process.env.GATEFLOW_UX_CHECK_STEP_TIMEOUT);
+// Ausente, zero ou inválido vira o padrão: sem um limite finito, a espera não termina.
+const STEP_TIMEOUT_MS =
+  REQUESTED_TIMEOUT > 0 && Number.isFinite(REQUESTED_TIMEOUT) ? REQUESTED_TIMEOUT : 5000;
+const WANTS_KEEP_OPEN = process.env.GATEFLOW_UX_CHECK_KEEP_OPEN === 'true';
+// A janela só aparece quando pedida: HEADLESS=false, ou KEEP_OPEN=true sem HEADLESS definido.
+const HEADLESS = process.env.GATEFLOW_UX_CHECK_HEADLESS
+  ? process.env.GATEFLOW_UX_CHECK_HEADLESS !== 'false'
+  : !WANTS_KEEP_OPEN;
 const SLOW_MO_MS = HEADLESS ? 0 : Number(process.env.GATEFLOW_UX_CHECK_SLOWMO ?? 250);
-const KEEP_OPEN = !HEADLESS && process.env.GATEFLOW_UX_CHECK_KEEP_OPEN === 'true';
+const KEEP_OPEN = !HEADLESS && WANTS_KEEP_OPEN;
 const NO_LOGIN = process.env.GATEFLOW_UX_CHECK_NO_LOGIN === 'true';
 const DEFAULT_VIEWPORT = { width: 1280, height: 720 };
 
@@ -179,6 +196,27 @@ let lastPointer = null;
 // Erros de console e exceções da página aberta; zerado a cada navegação.
 const consoleErrors = [];
 
+/**
+ * Repete a conferência até ela valer ou o limite do passo acabar. `check` recebe o tempo que
+ * resta, para a leitura do elemento não esperar além dele; outro erro (seletor inválido) sobe na hora.
+ * `failure` recebe `false` quando nenhuma leitura respondeu (o elemento não apareceu).
+ */
+async function waitUntil(page, check, failure) {
+  const deadline = Date.now() + STEP_TIMEOUT_MS;
+  let answered = false;
+  for (;;) {
+    try {
+      const ok = await check({ timeout: Math.max(deadline - Date.now(), 1) });
+      answered = true;
+      if (ok) return;
+    } catch (err) {
+      if (!(err instanceof errors.TimeoutError)) throw err;
+    }
+    if (Date.now() >= deadline) throw new Error(failure(answered));
+    await page.waitForTimeout(100);
+  }
+}
+
 /** Executa um passo declarativo do fluxo; lança erro com o índice/ação em caso de falha. */
 async function runStep(page, step, index) {
   const opts = { timeout: STEP_TIMEOUT_MS };
@@ -211,36 +249,55 @@ async function runStep(page, step, index) {
       await page.getByText(step.text).first().waitFor({ state: 'visible', ...opts });
       return;
     case 'expectVisible':
-      if (!(await page.locator(step.selector).first().isVisible())) {
-        throw new Error(`esperava "${step.selector}" visível`);
-      }
+      await waitUntil(
+        page,
+        () => page.locator(step.selector).first().isVisible(),
+        () => `esperava "${step.selector}" visível`,
+      );
       return;
     case 'expectHidden':
-      if (await page.locator(step.selector).first().isVisible()) {
-        throw new Error(`esperava "${step.selector}" escondido`);
-      }
+      await waitUntil(
+        page,
+        async () => !(await page.locator(step.selector).first().isVisible()),
+        () => `esperava "${step.selector}" escondido`,
+      );
       return;
     case 'expectText': {
-      const text = (await page.locator(step.selector).first().textContent()) || '';
-      if (!text.includes(step.text)) {
-        throw new Error(`esperava "${step.text}" em "${step.selector}", achou "${text.trim()}"`);
-      }
+      let text = '';
+      await waitUntil(
+        page,
+        async (left) => {
+          text = (await page.locator(step.selector).first().textContent(left)) || '';
+          return text.includes(step.text);
+        },
+        (found) =>
+          `esperava "${step.text}" em "${step.selector}", ` +
+          (found ? `achou "${text.trim()}"` : 'o elemento não apareceu'),
+      );
       return;
     }
     case 'expectDisabled':
-      if (!(await page.locator(step.selector).first().isDisabled())) {
-        throw new Error(`esperava "${step.selector}" desabilitado`);
-      }
+      await waitUntil(
+        page,
+        (left) => page.locator(step.selector).first().isDisabled(left),
+        (found) =>
+          `esperava "${step.selector}" desabilitado${found ? '' : ', o elemento não apareceu'}`,
+      );
       return;
     case 'expectEnabled':
-      if (await page.locator(step.selector).first().isDisabled()) {
-        throw new Error(`esperava "${step.selector}" habilitado`);
-      }
+      await waitUntil(
+        page,
+        async (left) => !(await page.locator(step.selector).first().isDisabled(left)),
+        (found) =>
+          `esperava "${step.selector}" habilitado${found ? '' : ', o elemento não apareceu'}`,
+      );
       return;
     case 'expectURL':
-      if (!page.url().includes(step.pattern)) {
-        throw new Error(`esperava URL contendo "${step.pattern}", achou "${page.url()}"`);
-      }
+      await waitUntil(
+        page,
+        () => page.url().includes(step.pattern),
+        () => `esperava URL contendo "${step.pattern}", achou "${page.url()}"`,
+      );
       return;
     case 'hover': {
       const target = page.locator(step.selector).first();
@@ -291,6 +348,75 @@ async function runStep(page, step, index) {
   }
 }
 
+const OVERFLOW_LIMIT = 10;
+
+/**
+ * Roda dentro da página: compara a posição de cada trecho de texto visível com a própria caixa e
+ * com as caixas acima que cortam. Rolagem, reticências, limite de linhas, texto só para leitor de
+ * tela e seção fechada são de propósito e ficam de fora.
+ */
+function findTextOverflow() {
+  const found = new Map();
+  const label = (el) => {
+    if (el.id) return `${el.localName}#${el.id}`;
+    return el.localName + [...el.classList].slice(0, 3).map((c) => `.${c}`).join('');
+  };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent.trim();
+    const parent = node.parentElement;
+    if (!text || !parent || parent.closest('script,style,noscript,select,textarea,svg')) continue;
+    if (!parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    range.selectNodeContents(node);
+    const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+    let own = true;
+    for (let el = parent; el && el !== document.body; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (style.display === 'inline' || style.display === 'contents') continue;
+      if (el.clientWidth <= 1 || el.clientHeight <= 1) break;
+      // Reticências só valem em caixa que corta; sem isso o texto vaza do mesmo jeito.
+      const ellipsis = style.textOverflow === 'ellipsis' && style.overflowX !== 'visible';
+      if (ellipsis || style.webkitLineClamp !== 'none') break;
+      const scrollsX = /auto|scroll/.test(style.overflowX);
+      const scrollsY = /auto|scroll/.test(style.overflowY);
+      const clipsX = /hidden|clip/.test(style.overflowX);
+      const clipsY = /hidden|clip/.test(style.overflowY);
+      if (own || clipsX || clipsY) {
+        const box = el.getBoundingClientRect();
+        for (const r of rects) {
+          const x = Math.max(box.left - r.left, r.right - box.right);
+          const y = Math.max(box.top - r.top, r.bottom - box.bottom);
+          // A área da fonte passa um pouco da altura de linha: na vertical, só vale acima de um terço.
+          const outX = x > 2 && !scrollsX;
+          const outY = y > Math.max(4, r.height / 3) && !scrollsY;
+          if (!outX && !outY) continue;
+          // Inteiro fora de uma caixa que corta é conteúdo guardado (carrossel, seção fechada).
+          const inside =
+            r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom;
+          if ((clipsX || clipsY) && !inside) continue;
+          // Antes do começo da página é texto escondido de propósito.
+          if (r.right + window.scrollX < 0 || r.bottom + window.scrollY < 0) continue;
+          const kind = (outX && clipsX) || (outY && clipsY) ? 'cortado' : 'fora da caixa';
+          const key = `${kind} em ${label(el)}`;
+          const entry = found.get(key) ?? {
+            message: `${key}: "${text.slice(0, 40)}" (${Math.round(outX ? x : y)}px ${outX ? 'na largura' : 'na altura'})`,
+            elements: new Set(),
+          };
+          entry.elements.add(el);
+          found.set(key, entry);
+        }
+      }
+      own = false;
+      // Daqui para cima o elemento está fora do fluxo, ou o trecho se alcança rolando.
+      if (style.position === 'absolute' || style.position === 'fixed' || scrollsX || scrollsY) break;
+    }
+  }
+  return [...found.values()].map(
+    ({ message, elements }) => (elements.size > 1 ? `${message} (${elements.size}x)` : message),
+  );
+}
+
 /** Abre um contexto novo do navegador e passa a anotar os erros da página. */
 async function openPage(browser) {
   const context = await browser.newContext();
@@ -324,6 +450,12 @@ async function checkPage(page, urlPath, steps = [], { name, viewport } = {}) {
       break;
     }
   }
+
+  // Só aviso: se a conferência falhar, o resto do relatório continua valendo.
+  const overflow = await page
+    .evaluate(findTextOverflow)
+    .then((list) => ({ list }))
+    .catch((err) => ({ error: err.message }));
 
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'best-practice'])
@@ -363,6 +495,7 @@ async function checkPage(page, urlPath, steps = [], { name, viewport } = {}) {
     stepError,
     stepCount: steps.length,
     consoleErrors: [...consoleErrors],
+    overflow,
   };
 }
 
@@ -392,6 +525,7 @@ async function main() {
     }
   }
 
+  console.log(`navegador: ${HEADLESS ? 'sem janela' : 'visível'}`);
   const browser = await chromium.launch({ headless: HEADLESS, slowMo: SLOW_MO_MS });
   let page = await openPage(browser);
 
@@ -454,6 +588,16 @@ async function main() {
           : `  FLUXO: ${r.stepCount} passo(s) concluído(s) sem erro.`,
       );
       if (r.stepError) hasBlocking = true;
+    }
+    const { list, error } = r.overflow;
+    if (error) {
+      console.log(`  transbordo: não conferido (${error})`);
+    } else if (list.length === 0) {
+      console.log('  transbordo: nenhum texto fora da caixa ou cortado.');
+    } else {
+      console.log(`  transbordo: ${list.length} ponto(s) a conferir (aviso, não muda o resultado)`);
+      for (const message of list.slice(0, OVERFLOW_LIMIT)) console.log(`    ${message}`);
+      if (list.length > OVERFLOW_LIMIT) console.log(`    e mais ${list.length - OVERFLOW_LIMIT}`);
     }
     if (r.violations.length === 0) {
       console.log('  Nenhuma violação de acessibilidade/UX (axe-core) encontrada.');

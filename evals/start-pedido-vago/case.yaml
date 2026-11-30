@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: start-pedido-vago
+description: o start pergunta antes de criar a issue de um pedido vago
+context:
+  scaffold_script: fixture.sh

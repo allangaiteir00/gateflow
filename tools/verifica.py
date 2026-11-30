@@ -1,7 +1,9 @@
 """Confere o próprio plugin: sintaxe, manifestos, frontmatter, caminhos citados e versão.
 
   python tools/verifica.py [--base origin/main]
-Com --base, exige versão maior quando o conteúdo do plugin mudou. Código de saída 1 quando há erro.
+  python tools/verifica.py --nota
+Com --base, exige versão maior quando o conteúdo do plugin mudou, com a seção dela no CHANGELOG.md.
+--nota só imprime a seção da versão atual (a nota do release). Código de saída 1 quando há erro.
 """
 
 import argparse
@@ -13,9 +15,11 @@ import sys
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
 RAIZ = Path(__file__).resolve().parents[1]
 MANIFESTO = ".claude-plugin/plugin.json"
-CONTEUDO = (".claude-plugin", "agents", "commands", "references", "skills", "tools")
+REGISTRO = "CHANGELOG.md"
+CONTEUDO = (".claude-plugin", "agents", "commands", "hooks", "references", "skills", "tools")
 # acima de ~1.024 caracteres o Claude Code descarta o agente sem aviso
 LIMITE_DESCRICAO = 550
 # pastas citadas que só existem depois de rodar
@@ -41,9 +45,25 @@ def numero(versao):
     return tuple(map(int, m.groups())) if m else None
 
 
+def nota(versao):
+    """Texto da seção `## X.Y.Z` do registro, sem o título; vazio quando não há."""
+    arquivo = RAIZ / REGISTRO
+    texto = arquivo.read_text(encoding="utf-8") if arquivo.exists() else ""
+    m = re.search(rf"^## {re.escape(str(versao))}(?!\S)[^\n]*(.*?)(?=^## |\Z)", texto, re.M | re.S)
+    return m[1].strip() if m else ""
+
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--base")
+ap.add_argument("--nota", action="store_true")
 a = ap.parse_args()
+
+if a.nota:
+    atual = json.loads((RAIZ / MANIFESTO).read_text(encoding="utf-8")).get("version")
+    if not nota(atual):
+        sys.exit(f"ERRO: {REGISTRO} sem a seção da versão {atual}")
+    print(nota(atual))
+    sys.exit()
 
 for p in sorted(RAIZ.glob("tools/**/*.py")):
     try:
@@ -77,7 +97,10 @@ for p in sorted(componentes):
     if nome.startswith("agents/") and len(descricao) > LIMITE_DESCRICAO:
         erros.append(f"{nome}: description com {len(descricao)} caracteres (limite {LIMITE_DESCRICAO})")
 
-for p in sorted(RAIZ.rglob("*.md")):
+for p in sorted(RAIZ.glob("hooks/*.json")):
+    le_json(p.read_text(encoding="utf-8"), p.relative_to(RAIZ).as_posix())
+
+for p in [*sorted(RAIZ.rglob("*.md")), *sorted(RAIZ.glob("hooks/*.json"))]:
     if "node_modules" in p.parts or "temp" in p.parts:
         continue
     for citado in re.findall(r"(?:\$\{CLAUDE_PLUGIN_ROOT\}|<plugin>|<RAIZ>)/([\w./-]*\w)", p.read_text(encoding="utf-8")):
@@ -93,6 +116,8 @@ if a.base:
         anterior = numero(le_json(antes, f"{a.base}:{MANIFESTO}").get("version"))
         if versao and anterior and versao <= anterior:
             erros.append(f"o plugin mudou e a versão não subiu ({a.base} está em {'.'.join(map(str, anterior))})")
+        elif versao and anterior and not nota(plugin["version"]):
+            erros.append(f"{REGISTRO}: falta a seção da versão {plugin['version']}")
 
 for e in dict.fromkeys(erros):
     print(f"ERRO: {e}")

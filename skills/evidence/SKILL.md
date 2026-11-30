@@ -73,6 +73,10 @@ Lista curta, primeiro item do documento depois do cabeçalho: só o que você **
 e precisa da palavra dele — um desvio a confirmar, um achado real que ficou de fora, uma escolha
 visual. **Achado em aberto aparece aqui**, nunca escondido no meio do texto.
 
+Havendo lição (seção 8 do `implementation-workflow`), mostre aqui o texto exato de cada linha que iria
+para `docs/licoes.md`, com a que sairia se o arquivo estiver cheio, e cada proposta ao plugin: o dev
+corta ou edita. Você só mostra; não grava.
+
 ### O que foi feito
 
 Prosa, em seções por frente (banco, regra de domínio, tela). O que existe agora que não existia
@@ -82,7 +86,7 @@ a mudança obrigou. É aqui que os prints entram, junto do parágrafo que eles i
 ### Desvios
 
 Um item por desvio, cada um com o que a issue pedia, o que foi entregue e o motivo — quando o motivo
-é uma regra do projeto, cite a regra (guia > snippet, seção 4 do `implementation-workflow`).
+é uma regra do projeto, cite a regra (guia > snippet, seção 4 do roteiro `implementation-workflow`).
 Entram aqui também o que a revisão encontrou e você decidiu **manter como está**, e o que ficou
 conscientemente fora de escopo.
 
@@ -90,7 +94,7 @@ conscientemente fora de escopo.
 
 O gate, com os números reais — nunca "os testes passaram":
 
-- o escopo tirado do diff (seção 5 do `implementation-workflow`) e a rodada que saiu dele, com o
+- o escopo tirado do diff (seção 5 do mesmo roteiro) e a rodada que saiu dele, com o
   comando, a contagem de testes e o tempo;
 - lint, tipos, checagem de migração e cobertura do diff (percentual), os que o projeto tiver;
 - o agente `ui-tester`: fluxos rodados e achados, com o que foi verificado antes de classificar cada um;

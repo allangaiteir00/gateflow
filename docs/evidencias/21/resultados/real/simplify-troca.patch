@@ -1,0 +1,115 @@
+diff --git a/tools/evaluate.py b/tools/evaluate.py
+index 6aba541..67d08a6 100644
+--- a/tools/evaluate.py
++++ b/tools/evaluate.py
+@@ -281,20 +281,13 @@ def duracao(inicio, fim):
+     return max(0.0, (fim - inicio).total_seconds() - excluidos)
+ 
+ 
+-def tipo_do_agente(arquivo):
++def meta_do_agente(arquivo):
++    """O .meta.json do subagente; vazio quando falta ou não é um objeto."""
+     try:
+-        tipo = json.loads(arquivo.with_suffix(".meta.json").read_text(encoding="utf-8")).get("agentType")
+-    except (OSError, ValueError, AttributeError):
+-        tipo = None
+-    return tipo or next((e["attributionAgent"] for e in le(arquivo) if e.get("attributionAgent")), "desconhecido")
+-
+-
+-def pai_do_agente(arquivo):
+-    """Id do subagente que abriu este; None quando foi a conversa principal."""
+-    try:
+-        return json.loads(arquivo.with_suffix(".meta.json").read_text(encoding="utf-8")).get("parentAgentId")
+-    except (OSError, ValueError, AttributeError):
+-        return None
++        meta = json.loads(arquivo.with_suffix(".meta.json").read_text(encoding="utf-8"))
++    except (OSError, ValueError):
++        return {}
++    return meta if isinstance(meta, dict) else {}
+ 
+ 
+ def soma_dos_filhos(custos, pais, revisoes):
+@@ -462,13 +455,14 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
+     # execuções que chamaram a skill de revisão, e quem abriu cada subagente
+     pela_skill, pais = set(), {}
+     for nome, x in subagentes.items():
+-        agente, execucao = tipo_do_agente(x), f"{sessao}/{nome}"
+-        dele = list(le(x))
++        execucao, meta, dele = f"{sessao}/{nome}", meta_do_agente(x), list(le(x))
++        agente = meta.get("agentType") or next(
++            (e["attributionAgent"] for e in dele if e.get("attributionAgent")), "desconhecido")
+         eventos += [(agente, execucao, e) for e in dele]
+         if any(y.get("type") == "tool_use" and y.get("name") == "Skill"
+                and (y.get("input") or {}).get("skill") == SKILL_DE_REVISAO for e in dele for y in blocos(e)):
+             pela_skill.add(execucao)
+-        if pai := pai_do_agente(x):
++        if pai := meta.get("parentAgentId"):
+             pais[execucao] = f"{sessao}/agent-{pai}.jsonl"
+     # execuções de skill isolada (context: fork): o que elas fazem conta como trabalho da conversa
+     isoladas = {f"{sessao}/agent-{r.get('agentId')}.jsonl" for e in principal
+diff --git a/tools/tests/test_evaluate.py b/tools/tests/test_evaluate.py
+index 4436a95..74b275d 100644
+--- a/tools/tests/test_evaluate.py
++++ b/tools/tests/test_evaluate.py
+@@ -770,14 +770,18 @@ class RendimentoDaRevisao(Avaliacao):
+         self.grava(principal, *execucoes)
+         return self.avalia_loja()["revisao"]
+ 
+-    def grava(self, principal, *execucoes, agente=REVISOR, sessao="aaaa1111"):
++    def grava(self, principal, *execucoes, agente=REVISOR, sessao="aaaa1111", pais=None):
++        """pais liga o número de uma execução ao da que a abriu."""
+         self.conversa(sessao, *principal)
+         pasta = self.casa / ".claude/projects/exemplo" / sessao / "subagents"
+         pasta.mkdir(parents=True, exist_ok=True)
+         for n, eventos in enumerate(execucoes):
+             arquivo = pasta / f"agent-{n}.jsonl"
+             arquivo.write_text("".join(json.dumps(e, separators=(",", ":")) + "\n" for e in eventos), encoding="utf-8")
+-            arquivo.with_suffix(".meta.json").write_text(json.dumps({"agentType": agente}), encoding="utf-8")
++            meta = {"agentType": agente}
++            if n in (pais or {}):
++                meta["parentAgentId"] = str(pais[n])
++            arquivo.with_suffix(".meta.json").write_text(json.dumps(meta), encoding="utf-8")
+ 
+     def contagem(self, dados):
+         return tuple(dados[k] for k in ("achados", "impeditivos", "aceitos", "descartados", "sem_decisao"))
+@@ -940,20 +944,13 @@ class RendimentoDaRevisao(Avaliacao):
+         self.assertNotIn("Rendimento da revisão", r.stdout)
+         self.assertEqual(self.registros()[-1]["revisao"], {})
+ 
+-    def grava_pela_skill(self, principal, *execucoes, pais=None):
+-        """Subagentes genéricos; pais liga o número de uma execução ao da que a abriu."""
+-        self.grava(principal, *execucoes, agente="general-purpose")
+-        for filho, pai in (pais or {}).items():
+-            meta = self.casa / f".claude/projects/exemplo/aaaa1111/subagents/agent-{filho}.meta.json"
+-            meta.write_text(json.dumps({"agentType": "general-purpose", "parentAgentId": str(pai)}), encoding="utf-8")
+-
+     def test_revisao_pela_skill_conta_com_o_custo_do_que_ela_abriu(self):
+         principal = [pedido("m1", 0, saida=1), fala("m2", 10, "DECISÃO 1.1: aceito")]
+         chamou = [chama_skill("a1", 1, entrada=100_000), devolve("a2", 6, relatorio_da_skill("impeditivo", "sugestão"))]
+         # a skill roda num subagente próprio, que o dela abre; o dele abre outro
+         dentro = [pedido("f1", 2, entrada=200_000, saida=1), fala("f2", 5, '[{"file": "app.py", "line": 1}]')]
+         abaixo = [pedido("n1", 3, entrada=50_000, saida=1)]
+-        self.grava_pela_skill(principal, chamou, dentro, abaixo, pais={1: 0, 2: 1})
++        self.grava(principal, chamou, dentro, abaixo, agente="general-purpose", pais={1: 0, 2: 1})
+         dados = self.avalia_loja()["revisao"]
+         self.assertEqual(list(dados), ["code-review"])
+         revisao = dados["code-review"]
+@@ -962,13 +959,15 @@ class RendimentoDaRevisao(Avaliacao):
+         self.assertAlmostEqual(revisao["usd"], (350_000 * 4 + 5 * 20) / 1e6, places=5)
+ 
+     def test_skill_de_revisao_sem_a_linha_final_fica_sem_contagem(self):
+-        self.grava_pela_skill([pedido("m1", 0, saida=1)], [chama_skill("a1", 1), fala("a2", 2, "não rodou")])
++        self.grava([pedido("m1", 0, saida=1)], [chama_skill("a1", 1), fala("a2", 2, "não rodou")],
++                   agente="general-purpose")
+         dados = self.avalia_loja()["revisao"]["code-review"]
+         self.assertEqual((dados["chamadas"], dados["sem_contagem"], dados["achados"]), (1, 1, None))
+ 
+     def test_outra_skill_no_subagente_nao_e_revisao(self):
+-        self.grava_pela_skill([pedido("m1", 0, saida=1)],
+-                              [chama_skill("a1", 1, skill="simplify"), devolve("a2", 2, relatorio_da_skill("sugestão"))])
++        self.grava([pedido("m1", 0, saida=1)],
++                   [chama_skill("a1", 1, skill="simplify"), devolve("a2", 2, relatorio_da_skill("sugestão"))],
++                   agente="general-purpose")
+         self.assertEqual(self.avalia_loja()["revisao"], {})
+ 
+     def test_revisao_de_outra_branch_fica_de_fora(self):

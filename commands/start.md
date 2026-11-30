@@ -1,6 +1,6 @@
 ---
 description: "[Gateflow] Conduz uma tarefa (issue do GitHub ou tarefa local de MVP) da checagem do projeto até a evidência e a PR, com o estado no título da sessão"
-argument-hint: "<issue | arquivo de tarefa | MVP: descrição | revisar PR>"
+argument-hint: "<issue | arquivo de tarefa | pedido em texto | MVP: descrição | revisar PR>"
 ---
 
 Argumento: `$ARGUMENTS`
@@ -19,6 +19,10 @@ Havendo parecidos e **sem escolha registrada** na saída do preflight, pergunte 
 Veja `${CLAUDE_PLUGIN_ROOT}/references/modes.md`.
 - Número de issue: `gh issue view <n>`.
 - Sem remoto, ou pedido de MVP: modo Local.
+- Pedido em texto, sem issue nem arquivo de tarefa (revisão de PR e evidência vão pelo §4):
+  - **Claro** (dá para escrever objetivo e critérios de aceite sem decidir nada pelo dev): sem perguntas nem parada nova. O rascunho da tarefa vai com o plano, e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?", sem novo plano nem nova pergunta.
+  - **Vago:** até três perguntas, de uma vez, só do que muda os critérios e o repositório não responde. Com a resposta, mostre o rascunho, pergunte "crio?" e **pare**.
+  - O rascunho segue o template de issue do projeto; sem ele, ou no modo Local, o esqueleto Tarefa de `${CLAUDE_PLUGIN_ROOT}/references/doc-templates.md`. Issue (`gh issue create`) ou arquivo de tarefa só se cria com o sim. Issue criada: atribua-a ao dev (`gh issue edit <n> --add-assignee @me`) e siga como tarefa pronta.
 - Vazio: pergunte.
 
 Com issue, rode `python "${CLAUDE_PLUGIN_ROOT}/tools/checks.py" task <issue>` antes de assumir a tarefa.
@@ -26,7 +30,7 @@ Com issue, rode `python "${CLAUDE_PLUGIN_ROOT}/tools/checks.py" task <issue>` an
 ## 3. Título da sessão (sempre)
 `<estado> · #<issue> · <título curto>`
 
-Exemplo: `🔵 Coding · #12 · layout da página inicial`
+Exemplo: `🔵 Coding · #12 · layout da página inicial`. Antes de a tarefa existir, o título vai sem o `#<issue>`.
 
 Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança de fase**.
 
@@ -42,16 +46,18 @@ Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança 
 | 🔴 Blocked | dependência, infraestrutura ou decisão de outra pessoa |
 
 - Em 🟣 AI Review, confira `gh pr view <n> --json reviews,reviewDecision` ao retomar e a cada sinal de CI. Última revisão de `github-actions` aprovada e sem revisão humana: 🟡 Human Review.
-- Projeto sem revisão por IA no CI: não há 🟣 AI Review. Aberta a PR, com a revisão do `gateflow:multi-angle-reviewer` já sem pendência, vá direto para 🟡 Human Review; o novo push depois de 🟠 também volta para 🟡.
+- Projeto sem revisão por IA no CI: não há 🟣 AI Review. Aberta a PR, com a revisão local (`implementation-workflow` §6) já sem pendência, vá direto para 🟡 Human Review; o novo push depois de 🟠 também volta para 🟡.
 - `github-actions` é a IA; outro login é pessoa. Só pessoa leva a 🟠 ou 🟢. De 🟠, um novo push volta para 🟣.
 - Modo Local usa os estados de `references/modes.md`.
 
 Diagrama: `${CLAUDE_PLUGIN_ROOT}/references/session-states.md`.
 
 ## 4. Fluxo
-O dev só usa `start`, `assess-project`, `setup-project` e `evaluate`; as demais skills são internas e você as chama. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `gateflow:evidence` ou `gateflow:review-pr`.
+O dev só usa `start`, `assess-project`, `setup-project` e `evaluate`; as demais skills são internas e você as chama, menos `implementation-workflow`, que não se invoca: leia o arquivo `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md`. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `gateflow:evidence` ou `gateflow:review-pr`.
 
-Siga `gateflow:implement-issue` e `gateflow:implementation-workflow`. Use o workflow como roteiro: onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é o `gateflow:multi-angle-reviewer`.
+Siga `gateflow:implement-issue`, com esse arquivo como roteiro: onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é a local (`implementation-workflow` §6).
+
+**Bug** (a tarefa corrige comportamento que já deveria funcionar): antes de auditar e planejar, leia `${CLAUDE_PLUGIN_ROOT}/references/bug-fix.md` e siga-a dentro desse roteiro. Nas demais tarefas, não a leia.
 
 **Pare e pergunte "implemento?"** depois do plano. **Pare na evidência**; só abra a PR com "pode abrir". Antes de abrir, rode `checks.py pr`.
 

@@ -1,0 +1,32 @@
+// Padrões legítimos (não pode apontar nada) e defeitos (tem de apontar).
+export const legitimos = {
+  reticencias: '<div style="width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Nome muito comprido que termina em reticências de propósito</div>',
+  'reticencias-em-filho': '<div style="width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"><a href="#"><b style="display:inline-block">Nome muito comprido que termina em reticências</b></a></div>',
+  'limite-de-linhas': '<p style="width:150px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">um texto longo que ocupa bem mais do que duas linhas nesta caixa estreita de exemplo</p>',
+  'tabela-rolavel': '<div style="overflow-x:auto;width:200px"><table style="white-space:nowrap"><tr><td>coluna um bem larga</td><td>coluna dois bem larga</td></tr></table></div>',
+  'lista-rolavel': '<div style="overflow:auto;height:50px"><p>um</p><p>dois</p><p>três</p><p>quatro</p></div>',
+  'so-leitor-de-tela': '<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">texto para leitor de tela</span><p>ok</p>',
+  'atalho-fora-da-tela': '<a href="#c" style="position:absolute;left:-9999px">Pular para o conteúdo</a><p id="c">ok</p>',
+  'texto-recuado': '<a href="#" style="display:block;width:40px;height:40px;overflow:hidden;text-indent:-9999px;white-space:nowrap">Logotipo</a>',
+  'secao-fechada': '<div style="height:0;overflow:hidden"><p>conteúdo fechado</p></div><p>ok</p>',
+  carrossel: '<div style="width:200px;overflow:hidden"><div style="display:flex;width:600px"><p style="width:200px;margin:0">um</p><p style="width:200px;margin:0">dois</p><p style="width:200px;margin:0">três</p></div></div>',
+  'selo-no-canto': '<button style="position:relative;margin:20px">Avisos<span style="position:absolute;top:-10px;right:-10px;background:#fee">3</span></button>',
+  'menu-suspenso': '<div style="position:relative;height:30px;width:90px">Menu<ul style="position:absolute;top:100%;width:220px;margin:0"><li>uma opção comprida do menu</li></ul></div>',
+  'titulo-justo': '<h1 style="line-height:1;font-size:40px">Pedidos gjpqy</h1><h2 style="line-height:.9;font-size:32px">Ágil</h2>',
+  'botao-de-altura-fixa': '<button style="height:24px;line-height:14px;padding:5px 8px">Salvar</button>',
+  campos: '<input style="width:60px" value="um valor muito comprido"><select style="width:60px"><option>uma opção muito comprida</option></select><textarea style="width:90px;height:20px">linha\nlinha\nlinha</textarea>',
+  'seta-decorativa': '<div style="position:relative;width:100px;padding:8px;background:#eee">dica<i style="position:absolute;bottom:-12px;left:20px">▼</i></div>',
+  'margem-negativa': '<div style="padding:0 16px;background:#eee"><div style="margin:0 -16px;background:#ddd">faixa de ponta a ponta</div></div>',
+  invisivel: '<div style="width:40px;opacity:0;white-space:nowrap">texto invisível bem comprido</div><div style="width:40px;visibility:hidden;white-space:nowrap">outro texto bem comprido</div><p>ok</p>',
+  'texto-comum': '<div style="max-width:280px;border:1px solid"><p>Um parágrafo comum que quebra em várias linhas sem sair da caixa em nenhuma largura.</p><ul><li>item</li></ul></div>',
+  'selo-em-linha': '<p>situação <span style="padding:6px 8px;border-radius:99px;background:#dcfce7">Pago</span> no prazo</p>',
+};
+export const defeitos = {
+  'altura-fixa': '<div style="height:24px;width:200px;border:1px solid">um resumo comprido que quebra em várias linhas e vaza para baixo da própria caixa</div><p>seguinte</p>',
+  'cortado-na-altura': '<div style="height:30px;width:200px;overflow:hidden">um texto comprido cortado no meio porque a caixa tem altura fixa e esconde o resto dele</div>',
+  'cortado-na-largura': '<div style="width:80px;overflow:hidden;white-space:nowrap">Exportar relatório completo</div>',
+  'botao-estreito': '<button style="width:60px;white-space:nowrap">Confirmar pagamento</button>',
+  'palavra-sem-quebra': '<div style="width:120px;background:#eee">identificadorextremamentelongosemespacoalgum</div>',
+  'celulas-sobrepostas': '<table style="table-layout:fixed;width:240px"><tr><td style="white-space:nowrap">Maria Fernandes Albuquerque</td><td>Pago</td></tr></table>',
+  'cortado-pelo-avo': '<div style="width:100px;overflow:hidden"><div style="width:300px">um texto que o bloco de fora corta pela metade</div></div>',
+};

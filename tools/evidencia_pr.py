@@ -36,7 +36,7 @@ def para(msg):
 
 def secao(pasta: str) -> str:
     raiz = Path(roda("git", "rev-parse", "--show-toplevel") or para("fora de um repositório git"))
-    pasta = pasta.strip("/").replace("\\", "/")
+    pasta = pasta.replace("\\", "/").strip("/")
     dir_ = raiz / pasta
     if not (dir_ / "RESUMO.md").is_file():
         para(f"não achei {pasta}/RESUMO.md")

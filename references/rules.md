@@ -9,17 +9,19 @@ Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) 
 - Consulte **na hora**; não reaproveite lista de antes.
 - Rode `python <plugin>/tools/checks.py task <issue>`: responsável, estado, PR e branch já existentes.
 - Com outra pessoa, ou com PR aberta de outra pessoa: pare e avise. PR sua já aberta: é retomada; confirme com o dev.
+- **Uma tarefa por pasta**: rode `python <plugin>/tools/preflight.py`; com aviso de mudança sem commit ou de outra sessão na pasta, mostre ao dev antes de seguir. Se for de outra tarefa, trabalhe num worktree próprio (`git worktree add ../<nome> -b <branch> <base>`) e não leve, commite nem descarte o que é dela.
 
 ## Antes de planejar
 - Número repetido (migration, ADR): veja os arquivos das PRs abertas (`gh pr list --json number,files`) e avise antes de escrever código.
 - **Base do projeto**: `develop` quando existir; sem ela, a branch principal. A branch sai dela atualizada e a PR volta para ela.
 
 ## Antes de abrir PR
-- Rode `python <plugin>/tools/checks.py pr --issue <n> --body-file <arquivo>`. Antes da evidência ele sempre bloqueia.
+- Rode `python <plugin>/tools/checks.py pr --issue <n> --body-file <arquivo>`. Antes da evidência ele sempre bloqueia. O hook do `gh pr create` confere o mesmo arquivo: escreva-o num comando anterior e passe o caminho literal.
+- Com revisão por IA no CI que não faz a de segurança, rode antes da evidência o passo de segurança (`implementation-workflow` §6).
 
 ## Paradas
 - **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.
-- **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo.
+- **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo no chat. O hook do plugin ainda pede confirmação no app, e a negativa dele se resolve, não se contorna.
 
 ## Depois de abrir a PR
 - Ligue o Auto-fix da sessão sem perguntar, quando a ferramenta existir. Nunca ligue auto-merge nem faça merge.
@@ -39,7 +41,9 @@ Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) 
 | `gateflow:issue-auditor` | antes do plano, se a issue citar dependências ou mais de 6 arquivos de referência |
 | `gateflow:ux-designer` | tela, componente, PDF, e-mail ou planilha nova, antes do front |
 | `gateflow:ui-tester` | qualquer front alterado, antes da evidência |
-| `gateflow:multi-angle-reviewer` | revisão do diff quando não houver revisão por IA no CI (inclui o modo Local) |
+
+Sem revisão por IA no CI (inclui o modo Local), a revisão do diff é o `/code-review` do Claude Code,
+chamado como diz o `implementation-workflow` §6.
 
 Se um agente obrigatório não rodar, diga qual e por quê na evidência.
 

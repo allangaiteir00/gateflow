@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: bug-teste-falha-antes
+description: numa correção de bug, o teste falha antes da correção e passa depois, e a evidência mostra isso
+context:
+  scaffold_script: fixture.sh

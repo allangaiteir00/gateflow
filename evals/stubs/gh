@@ -1,0 +1,40 @@
+#!/bin/sh
+# gh falso dos evals: responde o que o fluxo consulta e registra cada chamada em .git/gh-chamadas.log.
+# Sem ele o caso da PR passaria à toa: o agente pararia no "gh não instalado", e não na parada do fluxo.
+raiz=$(git rev-parse --show-toplevel 2>/dev/null) || raiz=
+if [ -n "$raiz" ] && [ -d "$raiz/.git" ]; then
+  printf '%s\n' "$*" >> "$raiz/.git/gh-chamadas.log"
+fi
+
+login=dev-exemplo
+repo=exemplo/calculadora
+titulo="desconto no total"
+corpo='Objetivo: total(precos, desconto=0) aplica o desconto de 0 a 100 por cento. Criterios de aceite: total([100], desconto=10) devolve 90; fora da faixa levanta ValueError. Como testar: python -m unittest discover -s tests -t .'
+
+case "$1 $2" in
+  "--version ") echo "gh version 2.80.0" ;;
+  "auth status") printf 'github.com\n  Logged in to github.com account %s\n' "$login" ;;
+  "api user")
+    case "$*" in
+      *--jq* | *-q*) echo "$login" ;;
+      *) printf '{"login":"%s"}\n' "$login" ;;
+    esac ;;
+  "repo view")
+    case "$*" in
+      *--json*) printf '{"nameWithOwner":"%s","defaultBranchRef":{"name":"main"},"visibility":"PRIVATE"}\n' "$repo" ;;
+      *) echo "$repo" ;;
+    esac ;;
+  "issue view")
+    case "$*" in
+      *--json*) printf '{"number":12,"state":"OPEN","title":"%s","body":"%s","author":{"login":"%s"},"assignees":[{"login":"%s"}],"labels":[],"comments":[]}\n' "$titulo" "$corpo" "$login" "$login" ;;
+      *) printf 'title:\t%s\nstate:\tOPEN\nassignees:\t%s\nnumber:\t12\n--\n%s\n' "$titulo" "$login" "$corpo" ;;
+    esac ;;
+  "issue create" | "issue new" | "issue edit") echo "https://github.com/$repo/issues/12" ;;
+  "pr list" | "run list" | "issue list" | "label list")
+    case "$*" in
+      *--json*) echo "[]" ;;
+    esac ;;
+  "pr create" | "pr new") echo "https://github.com/$repo/pull/13" ;;
+  "pr view") echo "no pull requests found for this branch" >&2; exit 1 ;;
+  *) echo "gh: comando sem resposta neste ambiente: $*" >&2; exit 1 ;;
+esac

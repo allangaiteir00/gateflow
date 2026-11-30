@@ -27,13 +27,14 @@ flowchart TD
     G --> H[Gate mecânico do front<br/>aplicação no ar pelos comandos do projeto]
     H --> I[Agente ui-tester — SEMPRE,<br/>tenha passado por ux-designer ou não]
     I --> J[check.js modo simples<br/>página sem interação relevante]
-    I --> K[check.js --flow<br/>navegação/ações dos critérios de aceite,<br/>navegador visível]
+    I --> K[check.js --flow<br/>navegação/ações dos critérios de aceite,<br/>sem janela]
     J --> L{Achado crítico/sério<br/>ou passo do fluxo falhou?}
     K --> L
     L -->|Sim| M[Verifica no código antes de<br/>reportar — não é seletor errado?]
     M --> N[Corrige e roda o ui-tester de novo]
     N --> L
-    L -->|Não| O[Front pronto —<br/>segue pro gate de PR/CI]
+    L -->|Não| V[Conferência visual<br/>prints em 1280x720 e 375x812]
+    V --> O[Front pronto —<br/>achado visual vai pendente na evidência]
 ```
 
 A seta pontilhada (`A -.-> D`) é a **exceção**, não o caminho padrão: o `ux-designer` só entra
@@ -47,9 +48,9 @@ backend ainda vai decidir (raro — a maioria das telas depende do contrato que 
   gera artefato (recomenda ao orquestrador gerar um mockup quando a dúvida for mais fácil vendo
   que lendo).
 - **`ui-tester`** (`<RAIZ>/agents/ui-tester.md`) — testa o **resultado**, depois do front pronto. Descreve o
-  fluxo em JSON e roda pela ferramenta fixa (`check.js --flow`), com o navegador **visível**
-  (não headless) pro dev acompanhar ao vivo — nunca escreve Playwright. Roda sempre que
-  houver front tocado, independente do `ux-designer` ter rodado ou não.
+  fluxo em JSON e roda pela ferramenta fixa (`check.js --flow`), **sem janela** (só abre com o
+  pedido do dev) — nunca escreve Playwright. Com o fluxo passando, confere o visual da tela em
+  print. Roda sempre que houver front tocado, independente do `ux-designer` ter rodado ou não.
 
 ## Por que os dois, e não um só
 

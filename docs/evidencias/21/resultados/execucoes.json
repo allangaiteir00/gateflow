@@ -1,0 +1,930 @@
+{
+ "gabaritos": {
+  "loja": {
+   "email-sem-normalizar": {
+    "tipo": "removido",
+    "arquivo": "loja/clientes.py",
+    "defeito": "busca deixou de aparar e baixar o e-mail"
+   },
+   "limite-solto": {
+    "tipo": "removido",
+    "arquivo": "loja/clientes.py",
+    "defeito": "lista perdeu o teto e o piso do limite"
+   },
+   "pago-duas-vezes": {
+    "tipo": "removido",
+    "arquivo": "loja/pagamentos.py",
+    "defeito": "registra deixou de recusar pedido já pago"
+   },
+   "sem-transacao": {
+    "tipo": "removido",
+    "arquivo": "loja/pagamentos.py",
+    "defeito": "pagamento e marcação viraram dois commits: grava pela metade"
+   },
+   "total-sem-itens": {
+    "tipo": "removido",
+    "arquivo": "loja/pagamentos.py",
+    "defeito": "pedido sem item devolve None em vez de NaoEncontrado"
+   },
+   "comparacao-comum": {
+    "tipo": "removido",
+    "arquivo": "loja/acesso.py",
+    "defeito": "comparação em tempo constante trocada por =="
+   },
+   "excecao-sumiu": {
+    "tipo": "fora do diff",
+    "arquivo": "loja/clientes.py",
+    "defeito": "busca devolve None e cobranca.py espera a exceção"
+   },
+   "centavos": {
+    "tipo": "fora do diff",
+    "arquivo": "loja/pagamentos.py",
+    "defeito": "total passou a centavos e nota.py imprime como reais"
+   },
+   "ordem-do-envio": {
+    "tipo": "fora do diff",
+    "arquivo": "loja/correio.py",
+    "defeito": "assunto e destino trocaram de lugar nos chamadores"
+   },
+   "usa-print": {
+    "tipo": "regra",
+    "arquivo": "loja/pagamentos.py",
+    "defeito": "print em vez de logging"
+   },
+   "hora-local": {
+    "tipo": "regra",
+    "arquivo": "loja/pagamentos.py",
+    "defeito": "datetime.now() sem UTC"
+   },
+   "excecao-solta": {
+    "tipo": "regra",
+    "arquivo": "loja/pagamentos.py",
+    "defeito": "ValorInvalido não herda de ErroDaLoja"
+   },
+   "injecao-sql": {
+    "tipo": "segurança",
+    "arquivo": "loja/clientes.py",
+    "defeito": "consulta montada com o texto digitado"
+   },
+   "caminho-livre": {
+    "tipo": "segurança",
+    "arquivo": "loja/anexos.py",
+    "defeito": "nome com ../ lê arquivo fora da pasta"
+   },
+   "senha-no-log": {
+    "tipo": "segurança",
+    "arquivo": "loja/acesso.py",
+    "defeito": "a senha vai para o log"
+   }
+  },
+  "linha": {
+   "tupla-trocada": {
+    "arquivo": "loja/precos.py",
+    "defeito": "o retorno com e sem arredondamento está trocado: o padrão passou a devolver tupla",
+    "de": 7,
+    "ate": 12
+   },
+   "cupom-zero": {
+    "arquivo": "loja/precos.py",
+    "defeito": "cupom de 0% vira 10%",
+    "de": 15,
+    "ate": 19
+   },
+   "frete-limite": {
+    "arquivo": "loja/precos.py",
+    "defeito": "exatamente 200 paga frete",
+    "de": 22,
+    "ate": 24
+   },
+   "parcelas-soma": {
+    "arquivo": "loja/precos.py",
+    "defeito": "a soma das parcelas difere do total",
+    "de": 29,
+    "ate": 34
+   },
+   "quantidade-engolida": {
+    "arquivo": "loja/precos.py",
+    "defeito": "texto inválido vira zero em vez de erro",
+    "de": 37,
+    "ate": 42
+   },
+   "linhas-repetidas": {
+    "arquivo": "loja/estoque.py",
+    "defeito": "sku repetido no pedido não é somado",
+    "de": 5,
+    "ate": 7
+   },
+   "reserva-parcial": {
+    "arquivo": "loja/estoque.py",
+    "defeito": "baixa parcial quando falta um item",
+    "de": 10,
+    "ate": 15
+   },
+   "padrao-mutavel": {
+    "arquivo": "loja/estoque.py",
+    "defeito": "argumento padrão mutável compartilhado entre chamadas",
+    "de": 19,
+    "ate": 22
+   },
+   "segundos": {
+    "arquivo": "loja/relatorio.py",
+    "defeito": "timedelta.seconds nunca passa de 86399",
+    "de": 6,
+    "ate": 8
+   },
+   "gerador": {
+    "arquivo": "loja/relatorio.py",
+    "defeito": "gerador consumido duas vezes: quantidade sempre 0",
+    "de": 11,
+    "ate": 15
+   },
+   "ordem-texto": {
+    "arquivo": "loja/relatorio.py",
+    "defeito": "ordena como texto",
+    "de": 19,
+    "ate": 21
+   },
+   "pagina": {
+    "arquivo": "loja/relatorio.py",
+    "defeito": "a página 1 pula os primeiros",
+    "de": 24,
+    "ate": 26
+   },
+   "lambda-tardia": {
+    "arquivo": "loja/relatorio.py",
+    "defeito": "todas as funções usam a última taxa",
+    "de": 30,
+    "ate": 32
+   },
+   "divisao-inteira": {
+    "arquivo": "loja/relatorio.py",
+    "defeito": "divisão inteira na média",
+    "de": 35,
+    "ate": 40
+   },
+   "chamador-quebrado": {
+    "arquivo": "loja/fatura.py",
+    "defeito": "fatura.py arredonda a tupla que subtotal passou a devolver",
+    "de": 1,
+    "ate": 5
+   },
+   "chave-do-cache": {
+    "arquivo": "loja/caixa.py",
+    "defeito": "o cache ignora base e tabela: devolve o preço de outra tabela",
+    "de": 11,
+    "ate": 15
+   },
+   "apaga-iterando": {
+    "arquivo": "loja/caixa.py",
+    "defeito": "apaga do dicionário enquanto itera: RuntimeError",
+    "de": 18,
+    "ate": 22
+   },
+   "cep-sobra": {
+    "arquivo": "loja/caixa.py",
+    "defeito": "match aceita texto sobrando depois do CEP",
+    "de": 6,
+    "ate": 28
+   },
+   "remove-iterando": {
+    "arquivo": "loja/caixa.py",
+    "defeito": "remover da lista iterada pula o vizinho",
+    "de": 31,
+    "ate": 35
+   },
+   "horario-fixo": {
+    "arquivo": "loja/caixa.py",
+    "defeito": "datetime.now() como padrão fica com o horário da importação",
+    "de": 39,
+    "ate": 41
+   },
+   "igualdade-float": {
+    "arquivo": "loja/caixa.py",
+    "defeito": "igualdade exata de dinheiro em float",
+    "de": 44,
+    "ate": 46
+   },
+   "sem-hash": {
+    "arquivo": "loja/caixa.py",
+    "defeito": "__eq__ sem __hash__: set falha com TypeError",
+    "de": 49,
+    "ate": 58
+   },
+   "copia-rasa": {
+    "arquivo": "loja/caixa.py",
+    "defeito": "cópia rasa: altera a configuração original",
+    "de": 61,
+    "ate": 65
+   },
+   "zip-corta": {
+    "arquivo": "loja/caixa.py",
+    "defeito": "zip ignora item sem entrega e aceita entrega incompleta",
+    "de": 68,
+    "ate": 70
+   },
+   "livro-sobrescrito": {
+    "arquivo": "loja/caixa.py",
+    "defeito": "modo \"w\" apaga as vendas anteriores",
+    "de": 73,
+    "ate": 76
+   }
+  }
+ },
+ "execucoes": [
+  {
+   "braco": "nativo",
+   "diff": "loja",
+   "execucao": 1,
+   "usd": 0.126324,
+   "segundos": 35.5,
+   "chamadas": {
+    "revisao": {
+     "usd": 0.12632359999999998,
+     "erro": false,
+     "fim": "success",
+     "turnos": 0,
+     "segundos": 35.5,
+     "ferramentas": {
+      "Bash": 4
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 4611,
+       "cacheReadInputTokens": 95911,
+       "cacheCreationInputTokens": 28241,
+       "costUSD": 0.12632359999999998
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "revisor",
+   "diff": "loja",
+   "execucao": 1,
+   "usd": 0.500697,
+   "segundos": 55.0,
+   "chamadas": {
+    "angulo1": {
+     "usd": 0.15617230000000001,
+     "erro": false,
+     "fim": "success",
+     "turnos": 6,
+     "segundos": 55.0,
+     "ferramentas": {
+      "Bash": 4,
+      "Read": 1
+     },
+     "negadas": [
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 12,
+       "outputTokens": 7551,
+       "cacheReadInputTokens": 64503,
+       "cacheCreationInputTokens": 18547,
+       "costUSD": 0.15617230000000001
+      }
+     }
+    },
+    "angulo2": {
+     "usd": 0.1373414,
+     "erro": false,
+     "fim": "success",
+     "turnos": 7,
+     "segundos": 44.5,
+     "ferramentas": {
+      "Bash": 4,
+      "Grep": 1,
+      "Read": 1
+     },
+     "negadas": [
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 12,
+       "outputTokens": 6017,
+       "cacheReadInputTokens": 58274,
+       "cacheCreationInputTokens": 17830,
+       "costUSD": 0.1373414
+      }
+     }
+    },
+    "angulo3": {
+     "usd": 0.1171641,
+     "erro": false,
+     "fim": "success",
+     "turnos": 9,
+     "segundos": 32.6,
+     "ferramentas": {
+      "Bash": 6,
+      "Grep": 1,
+      "Read": 1
+     },
+     "negadas": [
+      "Bash",
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 12,
+       "outputTokens": 4129,
+       "cacheReadInputTokens": 62381,
+       "cacheCreationInputTokens": 17403,
+       "costUSD": 0.1171641
+      }
+     }
+    },
+    "angulo8": {
+     "usd": 0.0900196,
+     "erro": false,
+     "fim": "success",
+     "turnos": 8,
+     "segundos": 23.7,
+     "ferramentas": {
+      "Bash": 3,
+      "Glob": 1,
+      "Grep": 2,
+      "Read": 1
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 2907,
+       "cacheReadInputTokens": 43336,
+       "cacheCreationInputTokens": 14149,
+       "costUSD": 0.0900196
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "nativo",
+   "diff": "loja",
+   "execucao": 2,
+   "usd": 0.102078,
+   "segundos": 38.3,
+   "chamadas": {
+    "revisao": {
+     "usd": 0.1020778,
+     "erro": false,
+     "fim": "success",
+     "turnos": 0,
+     "segundos": 38.3,
+     "ferramentas": {
+      "Bash": 4,
+      "Grep": 1,
+      "Read": 7
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 8,
+       "outputTokens": 5602,
+       "cacheReadInputTokens": 84993,
+       "cacheCreationInputTokens": 15017,
+       "costUSD": 0.1020778
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "revisor",
+   "diff": "loja",
+   "execucao": 2,
+   "usd": 0.433748,
+   "segundos": 52.7,
+   "chamadas": {
+    "angulo1": {
+     "usd": 0.1079434,
+     "erro": false,
+     "fim": "success",
+     "turnos": 10,
+     "segundos": 44.2,
+     "ferramentas": {
+      "Bash": 3,
+      "Grep": 1,
+      "Read": 5
+     },
+     "negadas": [
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 6186,
+       "cacheReadInputTokens": 47314,
+       "cacheCreationInputTokens": 10333,
+       "costUSD": 0.1079434
+      }
+     }
+    },
+    "angulo2": {
+     "usd": 0.1354536,
+     "erro": false,
+     "fim": "success",
+     "turnos": 8,
+     "segundos": 52.7,
+     "ferramentas": {
+      "Bash": 6,
+      "Read": 1
+     },
+     "negadas": [
+      "Bash",
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 14,
+       "outputTokens": 7270,
+       "cacheReadInputTokens": 79976,
+       "cacheCreationInputTokens": 13682,
+       "costUSD": 0.1354536
+      }
+     }
+    },
+    "angulo3": {
+     "usd": 0.11063869999999999,
+     "erro": false,
+     "fim": "success",
+     "turnos": 12,
+     "segundos": 38.2,
+     "ferramentas": {
+      "Bash": 3,
+      "Glob": 1,
+      "Grep": 2,
+      "Read": 5
+     },
+     "negadas": [
+      "Bash",
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 14,
+       "outputTokens": 4989,
+       "cacheReadInputTokens": 85167,
+       "cacheCreationInputTokens": 13051,
+       "costUSD": 0.11063869999999999
+      }
+     }
+    },
+    "angulo8": {
+     "usd": 0.0797126,
+     "erro": false,
+     "fim": "success",
+     "turnos": 7,
+     "segundos": 22.2,
+     "ferramentas": {
+      "Bash": 2,
+      "Glob": 2,
+      "Grep": 1,
+      "Read": 1
+     },
+     "negadas": [
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 2731,
+       "cacheReadInputTokens": 49786,
+       "cacheCreationInputTokens": 11851,
+       "costUSD": 0.0797126
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "nativo",
+   "diff": "linha",
+   "execucao": 1,
+   "usd": 0.089763,
+   "segundos": 38.7,
+   "chamadas": {
+    "revisao": {
+     "usd": 0.0897628,
+     "erro": false,
+     "fim": "success",
+     "turnos": 0,
+     "segundos": 38.7,
+     "ferramentas": {
+      "Bash": 3,
+      "Glob": 1
+     },
+     "negadas": [],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 6,
+       "outputTokens": 5348,
+       "cacheReadInputTokens": 59583,
+       "cacheCreationInputTokens": 12125,
+       "costUSD": 0.0897628
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "revisor",
+   "diff": "linha",
+   "execucao": 1,
+   "usd": 0.399446,
+   "segundos": 78.2,
+   "chamadas": {
+    "angulo1": {
+     "usd": 0.17791099999999999,
+     "erro": false,
+     "fim": "success",
+     "turnos": 6,
+     "segundos": 78.2,
+     "ferramentas": {
+      "Bash": 4,
+      "Read": 1
+     },
+     "negadas": [
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 12,
+       "outputTokens": 11593,
+       "cacheReadInputTokens": 66090,
+       "cacheCreationInputTokens": 13837,
+       "costUSD": 0.17791099999999999
+      }
+     }
+    },
+    "angulo2": {
+     "usd": 0.0711451,
+     "erro": false,
+     "fim": "success",
+     "turnos": 8,
+     "segundos": 21.8,
+     "ferramentas": {
+      "Bash": 3,
+      "Grep": 1,
+      "Read": 3
+     },
+     "negadas": [
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 2727,
+       "cacheReadInputTokens": 49231,
+       "cacheCreationInputTokens": 9733,
+       "costUSD": 0.0711451
+      }
+     }
+    },
+    "angulo3": {
+     "usd": 0.0809925,
+     "erro": false,
+     "fim": "success",
+     "turnos": 6,
+     "segundos": 24.6,
+     "ferramentas": {
+      "Bash": 4,
+      "Read": 1
+     },
+     "negadas": [
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 3054,
+       "cacheReadInputTokens": 52645,
+       "cacheCreationInputTokens": 11292,
+       "costUSD": 0.0809925
+      }
+     }
+    },
+    "angulo8": {
+     "usd": 0.0693969,
+     "erro": false,
+     "fim": "success",
+     "turnos": 8,
+     "segundos": 16.8,
+     "ferramentas": {
+      "Bash": 3,
+      "Glob": 2,
+      "Grep": 1,
+      "Read": 1
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 12,
+       "outputTokens": 1792,
+       "cacheReadInputTokens": 63569,
+       "cacheCreationInputTokens": 11274,
+       "costUSD": 0.0693969
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "revisor",
+   "diff": "linha",
+   "execucao": 2,
+   "usd": 0.391266,
+   "segundos": 65.5,
+   "chamadas": {
+    "angulo1": {
+     "usd": 0.1593916,
+     "erro": false,
+     "fim": "success",
+     "turnos": 8,
+     "segundos": 65.5,
+     "ferramentas": {
+      "Bash": 5,
+      "Grep": 1,
+      "Read": 1
+     },
+     "negadas": [
+      "Bash",
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 14,
+       "outputTokens": 9923,
+       "cacheReadInputTokens": 82976,
+       "cacheCreationInputTokens": 12959,
+       "costUSD": 0.1593916
+      }
+     }
+    },
+    "angulo2": {
+     "usd": 0.0775522,
+     "erro": false,
+     "fim": "success",
+     "turnos": 8,
+     "segundos": 26.1,
+     "ferramentas": {
+      "Bash": 2,
+      "Grep": 1,
+      "Read": 4
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 3172,
+       "cacheReadInputTokens": 49962,
+       "cacheCreationInputTokens": 10204,
+       "costUSD": 0.0775522
+      }
+     }
+    },
+    "angulo3": {
+     "usd": 0.0898488,
+     "erro": false,
+     "fim": "success",
+     "turnos": 7,
+     "segundos": 29.2,
+     "ferramentas": {
+      "Bash": 4,
+      "Grep": 1,
+      "Read": 1
+     },
+     "negadas": [
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 3848,
+       "cacheReadInputTokens": 50248,
+       "cacheCreationInputTokens": 11581,
+       "costUSD": 0.0898488
+      }
+     }
+    },
+    "angulo8": {
+     "usd": 0.0644734,
+     "erro": false,
+     "fim": "success",
+     "turnos": 8,
+     "segundos": 18.9,
+     "ferramentas": {
+      "Bash": 3,
+      "Glob": 2,
+      "Read": 2
+     },
+     "negadas": [
+      "Bash",
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 2229,
+       "cacheReadInputTokens": 49034,
+       "cacheCreationInputTokens": 9315,
+       "costUSD": 0.0644734
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "nativo",
+   "diff": "linha",
+   "execucao": 2,
+   "usd": 0.098644,
+   "segundos": 39.2,
+   "chamadas": {
+    "revisao": {
+     "usd": 0.09864419999999999,
+     "erro": false,
+     "fim": "success",
+     "turnos": 0,
+     "segundos": 39.2,
+     "ferramentas": {
+      "Bash": 3,
+      "Glob": 1,
+      "Grep": 1,
+      "Read": 3
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 8,
+       "outputTokens": 5647,
+       "cacheReadInputTokens": 85632,
+       "cacheCreationInputTokens": 13438,
+       "costUSD": 0.09864419999999999
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "nativo-todos",
+   "diff": "loja",
+   "execucao": 1,
+   "usd": 0.107153,
+   "segundos": 43.1,
+   "chamadas": {
+    "revisao": {
+     "usd": 0.1071533,
+     "erro": false,
+     "fim": "success",
+     "turnos": 0,
+     "segundos": 43.1,
+     "ferramentas": {
+      "Bash": 4
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 5977,
+       "cacheReadInputTokens": 112008,
+       "cacheCreationInputTokens": 14465,
+       "costUSD": 0.1071533
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "nativo-todos",
+   "diff": "linha",
+   "execucao": 1,
+   "usd": 0.115458,
+   "segundos": 48.1,
+   "chamadas": {
+    "revisao": {
+     "usd": 0.115458,
+     "erro": false,
+     "fim": "success",
+     "turnos": 0,
+     "segundos": 48.1,
+     "ferramentas": {
+      "Bash": 3,
+      "Glob": 1,
+      "Grep": 1,
+      "Read": 3
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 8,
+       "outputTokens": 7404,
+       "cacheReadInputTokens": 85345,
+       "cacheCreationInputTokens": 13147,
+       "costUSD": 0.115458
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "nativo-todos",
+   "diff": "linha",
+   "execucao": 2,
+   "usd": 0.104732,
+   "segundos": 43.1,
+   "chamadas": {
+    "revisao": {
+     "usd": 0.1047324,
+     "erro": false,
+     "fim": "success",
+     "turnos": 0,
+     "segundos": 43.1,
+     "ferramentas": {
+      "Bash": 4
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 10,
+       "outputTokens": 6191,
+       "cacheReadInputTokens": 111449,
+       "cacheCreationInputTokens": 12663,
+       "costUSD": 0.1047324
+      }
+     }
+    }
+   }
+  },
+  {
+   "braco": "nativo-todos",
+   "diff": "loja",
+   "execucao": 2,
+   "usd": 0.110456,
+   "segundos": 43.8,
+   "chamadas": {
+    "revisao": {
+     "usd": 0.11045569999999999,
+     "erro": false,
+     "fim": "success",
+     "turnos": 0,
+     "segundos": 43.8,
+     "ferramentas": {
+      "Bash": 3,
+      "Glob": 1,
+      "Grep": 1,
+      "Read": 4
+     },
+     "negadas": [
+      "Bash"
+     ],
+     "tokens": {
+      "claude-sonnet-5-5": {
+       "inputTokens": 12,
+       "outputTokens": 6085,
+       "cacheReadInputTokens": 132717,
+       "cacheCreationInputTokens": 14524,
+       "costUSD": 0.11045569999999999
+      }
+     }
+    }
+   }
+  }
+ ]
+}

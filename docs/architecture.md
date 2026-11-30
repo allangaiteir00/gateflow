@@ -1,0 +1,111 @@
+# Arquitetura
+
+Como as peças do plugin se ligam e o que vale quando duas dizem coisas diferentes. O repositório é o plugin e o marketplace que o distribui ([ADR 0001](decisions/0001-repositorio-como-marketplace.md)); branches e versão estão no [guia de PR](conventions/pr_guide.md) e no [ADR 0002](decisions/0002-develop-e-versao-na-liberacao.md).
+
+Quase tudo é instrução em Markdown, que o modelo lê e segue. Só `tools/` é código; `hooks/hooks.json` diz quando o Claude Code roda uma ferramenta sozinho.
+
+## Peças
+| Peça | Onde | Quem aciona |
+|---|---|---|
+| comando `start` | `commands/start.md` | o dev: é a entrada do fluxo |
+| skills do dev: `assess-project`, `setup-project`, `evaluate` | `skills/<nome>/SKILL.md` | o dev |
+| skills internas: `implement-issue`, `evidence`, `review-pr` | `skills/<nome>/SKILL.md` | o fluxo (`user-invocable: false`) |
+| `implementation-workflow` | `skills/implementation-workflow/` | ninguém invoca: o comando e as skills internas mandam lê-la |
+| agentes | `agents/` | o fluxo, quando o caso aparece |
+| referências comuns | `references/` | comando e skills, que mandam ler |
+| ferramentas | `tools/` | o fluxo manda rodar; `verifica.py` é do CI e de quem desenvolve o plugin |
+| hook `SessionStart` | `hooks/hooks.json`, que roda `tools/retomada.py` | o Claude Code, em sessão nova, retomada, `/clear` e depois de um resumo do contexto |
+| hook `PreToolUse` | `hooks/hooks.json`, que roda `tools/portao.py` | o Claude Code, antes de cada comando do `Bash` ou do `PowerShell` |
+
+| Agente | Quando | Modelo |
+|---|---|---|
+| `issue-auditor` | antes do plano, se a issue citar dependências ou mais de 6 arquivos de referência | `sonnet` |
+| `ux-designer` | superfície nova (tela, documento, e-mail), antes do front | o da sessão |
+| `ui-tester` | front alterado, antes da evidência | `sonnet` |
+
+## O caminho de uma tarefa
+```mermaid
+flowchart TD
+    S["/gateflow:start"] --> P["rules.md, preflight.py<br/>modes.md, checks.py task"]
+    P --> I["implement-issue<br/>lê implementation-workflow"]
+    P -->|pedido vago| D["perguntas e rascunho da tarefa"]
+    D -->|crio?| I
+    I --> A["auditoria e plano<br/>issue-auditor"]
+    A -->|implemento?| C["branch e código<br/>ux-designer antes do front"]
+    C --> G["gate local<br/>ui-tester se houver front"]
+    G -->|sem revisão por IA no CI| R["revisão local<br/>/code-review em subagente"]
+    R --> E["evidence"]
+    G -->|revisão no CI sem a de segurança| S2["segurança<br/>checks.py seguranca"]
+    S2 --> E
+    G -->|revisão no CI com a de segurança| E
+    E -->|pode abrir| V["evidência versionada e enviada<br/>evidencia_pr.py, checks.py pr"]
+    V --> PR["PR e comentário"]
+    PR --> RP["review-pr até não haver pendência"]
+```
+
+- **Duas paradas:** "implemento?" depois do plano e "pode abrir" depois da evidência. O merge nunca é do fluxo.
+- **Pedido em texto** (`start.md` §2): o vago ganha perguntas, o rascunho da tarefa e uma parada a mais, antes de criá-la; no claro, o rascunho vai com o plano e o "implemento?" pede também o sim para criar. O rascunho segue o template do projeto ou o esqueleto de [doc-templates](../references/doc-templates.md).
+- **Modo Local (MVP):** a tarefa é um arquivo, não há PR e a entrega é um commit ([modos](../references/modes.md)).
+- **Retomada:** o plano e as decisões ficam em `temp/plano-<issue>.md`. O hook procura os planos em todos os worktrees do repositório e põe no contexto um resumo do da branch atual ou, sem ele, uma linha para cada uma de até três tarefas em andamento mexidas nos últimos 30 dias; sem tarefa a mostrar, não diz nada. Como retomar está no `implementation-workflow` §0.
+- **Revisão local:** quando o projeto não tem revisão por IA no CI, quando a PR ainda não pode ser aberta ou a pedido do dev. É o `/code-review` do Claude Code, não um agente do plugin: um `general-purpose` em `sonnet` o chama ([ADR 0007](decisions/0007-revisor-e-seguranca.md)).
+- **Sob demanda:** `references/bug-fix.md` só quando a tarefa é correção de bug (`start.md` §4): reproduzir e achar a causa antes do plano, teste que falha antes da correção. Dentro de `implementation-workflow`, `references/front.md` entra se a issue tocar front, `references/django.md` se houver `manage.py`, `references/gate-detalhado.md` quando o sintoma aparecer e `ux-qa-flow.md` quando se quiser o diagrama.
+- **Fora do caminho:** `assess-project` só lê e encaminha para `setup-project`, que cria o que o dev aprovar a partir de `references/doc-templates.md`. Os dois rodam `preflight.py`; `assess-project` roda também `context.py` e, se o dev quiser reduzir o contexto inicial, lê o roteiro em `skills/assess-project/references/`. `evaluate` roda `evaluate.py` e, a pedido, audita o processo.
+
+## Contratos entre peças
+Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do plugin, o cabeçalho do plano e, na PR para a `main`, a seção do `CHANGELOG.md` são conferidos.
+
+| Contrato | Quem escreve | Quem depende |
+|---|---|---|
+| Título `<estado> · #<issue> · <título curto>` (no modo Local, `T<nnn>`; sem número antes de a tarefa existir) | `start.md` §3, via `set_session_title` | `evaluate.py`: o tempo e os tokens por estado saem das trocas de título; precisa de um dos emojis conhecidos, do nome do estado e do `·` |
+| Cabeçalho do plano `temp/plano-<issue>.md`: `Branch`, `Estado`, `Parada pendente`, `Próximo passo` | `implementation-workflow` §2 | `retomada.py` lê esses campos; estado ✅ tira a tarefa do aviso; o teste dele lê o modelo da skill. `portao.py` usa a mesma leitura: só age com plano em andamento cuja `Branch` é a enviada, e tira a tarefa do nome do arquivo (`plano-T<nnn>` fica de fora). Exceção: com o `--head` em variável, pede a confirmação havendo tarefa em andamento no repositório |
+| Linhas `BLOQUEIO: ` e `aviso: ` e a saída 0 ou 1 do `checks.py pr` | `checks.py` | `portao.py` nega com os bloqueios e junta os avisos à confirmação; erro sem bloqueio vira confirmação que diz que não conferiu |
+| Linhas `ACHADO`, `REVISÃO` e `DECISÃO <número>: aceito\|descartado` | o subagente da revisão escreve as duas primeiras, pelo prompt do `implementation-workflow` §6, que manda quem o chamou escrever a terceira | `evaluate.py`: reconhece a revisão pela chamada da skill `code-review` no subagente, soma o custo do que ele abriu e tira o rendimento das linhas; sem o fecho, ou com a contagem que não bate, os achados não entram |
+| Bloco **Para quem chamou** no relatório da `review-pr`, que roda isolada (`context: fork`) | `review-pr` | a conversa principal repassa as perguntas e a lição (que grava só com o sim), troca o título e repete as linhas `DECISÃO`: o `evaluate.py` só lê título e `DECISÃO` nela (o tempo e os agentes da skill isolada ele soma sozinho) |
+| Linhas `intervalo: ` e `aviso: ` e a linha final `segurança: pede /security-review` ou `segurança: não pede` do `checks.py seguranca` ([ADR 0007](decisions/0007-revisor-e-seguranca.md)) | `checks.py` | `implementation-workflow` §6, só com revisão no CI sem a de segurança: com "pede" e contato externo no que ele apontou (ou dúvida), ou contato externo que as listas não viram, a skill `security-review` nesse intervalo, antes da evidência |
+| `temp/evidencia/evidencia-<n>/RESUMO.md` | `evidence` | `checks.py pr` bloqueia sem o arquivo |
+| Corpo da PR com `Closes #<n>` e link do `RESUMO.md` num commit | `evidencia_pr.py` gera a seção `## Evidência`; o link exige pasta commitada e enviada | `checks.py pr --body-file` confere os dois |
+| Número de migration ou ADR (`migrations/`, `decisions/`, `adr/`) | a tarefa | `checks.py pr` bloqueia número já usado por PR aberta |
+| `docs/licoes.md` do projeto em uso, uma linha por lição, até 4 000 caracteres ([ADR 0005](decisions/0005-licoes-no-projeto.md)) | `implement-issue`, com o que o dev viu na evidência; na revisão da PR, só com o sim | o plano (`implementation-workflow` §1) e a conferência de convenções da revisão local (§6) leem; `checks.py pr` bloqueia a PR que o passa do limite |
+| Base do projeto: `develop` quando existir | `rules.md` | `checks.py pr` escolhe `develop`, `main` ou `master`, nessa ordem |
+| Formato do JSON de fluxo e as `action` de `tools/ux-check/check.js` | o cabeçalho do `check.js` | `ui-tester` e `references/front.md` mandam rodar `check.js --flow` |
+| Nome e pasta de cada guia do projeto em uso | `setup-project`, ou o dev | `preflight.py` (`GUIAS`) só dá "ok" ao que casa com os padrões; `start` e `assess-project` partem disso |
+| Caminhos com `${CLAUDE_PLUGIN_ROOT}`, `<plugin>` ou `<RAIZ>` | todo Markdown | `verifica.py` falha se o arquivo citado não existir |
+| Seção `## X.Y.Z` do `CHANGELOG.md` | a branch da versão | `verifica.py --base` a cobra com a versão nova; o job `liberar` do CI a usa como nota do release |
+
+## O que fica fora do repositório do plugin
+| Onde | O quê |
+|---|---|
+| `temp/` do projeto em uso | plano da tarefa (nunca commitado, e some com o worktree) e evidência antes do "pode abrir" |
+| `docs/evidencias/<n>/` do projeto em uso | evidência versionada, se o projeto não definir outra pasta |
+| `.claude/settings.local.json` do projeto em uso | usuário de teste e variáveis do `ux-check` |
+| `~/.gateflow/choices.json` | componente escolhido quando há parecidos (`preflight.py --escolha`) |
+| `~/.gateflow/evaluations.md` | histórico (`evaluate.py --salva`) |
+| `~/.gateflow/evaluations.jsonl` | o mesmo histórico em uma linha JSON por recorte, para comparar versões |
+| `~/.gateflow/exclusoes.json` | conversas e intervalos que a avaliação ignora; escrito à mão |
+| `~/.claude/projects/` | conversas que o `evaluate.py` e o `context.py` leem |
+| pasta do plugin instalado, `tools/ux-check/screenshots/<projeto>/` | prints do `ux-check`, salvo outra pasta por variável |
+
+## O que prevalece
+| Conflito | Vale | Escrito em |
+|---|---|---|
+| regra do repositório em uso × regra do gateflow | a do repositório, avisando o dev | `references/rules.md` |
+| texto de uma skill × `rules.md` | `rules.md` | abertura de `implement-issue`, `implementation-workflow`, `evidence` e `review-pr` |
+| trecho ilustrativo da issue × guia do projeto | o guia, com o desvio documentado | `implementation-workflow` §4 |
+| issue × código, dependência ou convenção, sem leitura óbvia | parar e perguntar ao dev | `implementation-workflow` §1, `implement-issue` |
+| arquivo ou comando citado pelo fluxo que o projeto não tem | o equivalente do projeto, ou dizer que a etapa não se aplica | `start.md` §4 |
+| projeto sem guia para o assunto | o código vizinho, dizendo isso | `start.md` §1 |
+| skill, agente ou comando parecido no repositório ou na máquina | a escolha registrada; em revisão e evidência, os do plugin, salvo escolha por outro | `start.md` §1 e §4 |
+| etapa prevista que não pode rodar | decisão do dev | `implementation-workflow` §1, `implement-issue` |
+| fonte do plugin × cópia instalada | correção de processo vai na fonte | abertura das skills internas e dos agentes |
+
+Pelas duas primeiras linhas, a ordem é: repositório em uso, `rules.md`, texto da skill.
+
+Pontos em aberto no texto atual:
+- Não há regra para conflito entre `start.md` e uma skill.
+- `rules.md` diz valer para toda skill e agente, mas só `start`, `implement-issue`, `implementation-workflow`, `evidence` e `review-pr` mandam lê-lo.
+- O §1 do `implementation-workflow` manda parar quando uma convenção conflita com um trecho da issue, o §4 manda seguir o guia, e o `implement-issue` limita a pergunta ao caso sem leitura óbvia.
+
+Onde há diagrama e regra, vale a regra: `references/session-states.md` remete a `commands/start.md`; em `skills/implementation-workflow/`, `ux-qa-flow.md` remete a `references/front.md`.
+
+## Limites
+As paradas e as ferramentas são passos que o fluxo manda seguir. Um hook só informa a tarefa em andamento; o outro nega, ou manda confirmar, o push e a abertura de PR dela, como trava contra descuido. O CI deste repositório roda `verifica.py`, o `claude plugin validate --strict`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)); no push da `main`, cria a tag e o release da versão.

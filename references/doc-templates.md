@@ -15,6 +15,16 @@ instalar · rodar · testar · lint
 
 ## Onde ler mais
 - docs/<arquivo> — <quando ler>
+
+# Compact instructions
+Ao resumir a conversa, mantenha: a tarefa (número e objetivo), o caminho do plano, a branch, o estado do título da sessão, a parada pendente, as decisões do dev, o que já foi verificado e o que falta.
+```
+
+## Janela de compactação (.claude/settings.json)
+```json
+{
+  "autoCompactWindow": 200000
+}
 ```
 
 ## Guia de código (docs/conventions/<assunto>_guide.md)
@@ -37,9 +47,12 @@ Status: proposta | aceita | substituída · Data
 ## Consequências
 ```
 
-## Tarefa local (docs/tasks/NNN-nome.md)
+## Tarefa (issue ou docs/tasks/NNN-nome.md)
+Na issue, a linha `#` vira o título, sem o número.
 ```markdown
-# NNN. <objetivo>
+# NNN. <título curto>
+## Objetivo
+<o que passa a existir ou muda, e para quem>
 ## Fora do escopo
 ## Critérios de aceite
 - [ ] <observável>

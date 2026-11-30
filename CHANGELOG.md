@@ -1,0 +1,55 @@
+# Mudanças
+
+Uma seção `## X.Y.Z · AAAA-MM-DD` por versão liberada, a mais nova em cima. Ela é escrita na branch da versão ([guia de PR](docs/conventions/pr_guide.md)) e vira a nota do release. As versões até a 0.8.0 não têm tag.
+
+## 0.9.0 · 2026-11-30
+
+Tarefa e plano
+- `/gateflow:start` aceita um pedido em texto: se for vago, faz até três perguntas; rascunha a tarefa e só a cria com o sim. Sai uma falha que podia interromper o fluxo ao carregar o roteiro.
+- Correção de bug ganha roteiro: reproduzir e achar a causa antes do plano; depois do sim, teste que falha, correção e evidência.
+- O plano fica em `temp/plano-<issue>.md` e um hook de início de sessão aponta a tarefa em andamento, também depois de um resumo ou do `/clear`.
+- O `preflight` avisa de arquivos sem commit e de outra sessão aberta na pasta, e reconhece teste com nome em português, a configuração do ruff e o `biome.jsonc`.
+
+Portões e revisão
+- `git push` e `gh pr create` passam por um hook: com tarefa em andamento na branch, ele barra dizendo o motivo ou pede confirmação. Para abrir PR, o corpo vai em `--body-file`. `GATEFLOW_PORTOES=0` desliga.
+- Sem revisão por IA no CI, a revisão local passa a ser o `/code-review` do Claude Code, no Sonnet; o agente `multi-angle-reviewer` sai. Reuso, simplificação, eficiência e altitude ficam sem passo no fluxo.
+- O `/security-review` entra quando a mudança tem contato externo e a revisão do CI não olha segurança; a dispensa fica explicada na evidência.
+- A `review-pr` roda isolada e devolve as perguntas a quem a chamou.
+- Lição da tarefa fica em `docs/licoes.md` do projeto, lida no plano e na revisão seguintes.
+
+Custo e contexto
+- O fluxo lê por trecho, usa o modo curto dos comandos e guarda saída longa em arquivo.
+- `setup-project` propõe a janela de compactação (`autoCompactWindow`) e o que o resumo deve manter; `assess-project` confere os dois.
+- `assess-project` mostra o contexto inicial das conversas e um roteiro de limpeza.
+- `evaluate`: registro comparável entre versões em `~/.gateflow/evaluations.jsonl`, origem do gasto e do tempo, rendimento da revisão e contagem certa dos comandos barrados por hook.
+
+Front
+- `ux-check`: as asserções esperam o estado mudar, o navegador roda sem janela por padrão e há aviso de texto que transborda.
+- O `ui-tester` confere a tela alterada em prints de computador e celular.
+
+Repositório do plugin
+- README com requisitos, instalação e primeira tarefa; ícone do plugin.
+- Testes, lint, evals, arquitetura, guia de skill, template de issue, validação do manifesto no CI e tag com nota na liberação.
+
+## 0.8.0 · 2026-11-29
+- O fluxo passa a valer para qualquer projeto: os comandos de teste, lint, build, migração e servidor vêm do projeto em uso.
+- O que é só de Django vai para uma referência carregada quando há `manage.py`; saem o conteúdo do projeto de origem e o `tools/test-scope.sh`.
+- Push e PR só depois do "pode abrir", base do projeto no lugar de `develop` fixa e, sem revisão por IA no CI, revisão pelo `multi-angle-reviewer`.
+- `ux-check`: seletores de login genéricos, e login recusado fora de `/login` deixa de sair como OK.
+
+## 0.7.0 · 2026-11-29
+- O repositório passa a ser o marketplace que distribui o plugin.
+- `tools/verifica.py` confere o plugin no CI.
+- Guia de PR, decisão sobre a distribuição, README e instruções para a IA.
+
+## 0.6.3 · 2026-11-29
+- A evidência aparece no corpo da PR, com link absoluto e prints embutidos (`tools/evidencia_pr.py`); `checks.py pr` bloqueia o corpo sem o link.
+
+## 0.6.2 · 2026-11-29
+- `evaluate` mede por branch e pelo horário de cada estado, sem contar conversa em dobro e com exclusões.
+
+## 0.6.1 · 2026-11-29
+- `implement-issue` mantém o estado no título da sessão.
+
+## 0.6.0 · 2026-11-29
+- Primeira versão neste repositório, com as variáveis `GATEFLOW_*` e a pasta `~/.gateflow`.

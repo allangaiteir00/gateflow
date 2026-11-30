@@ -5,7 +5,7 @@
 | Quando | repositório com remoto | sem remoto, protótipo ou teste |
 | Tarefa | issue | arquivo `docs/tasks/<nnn>-nome.md` |
 | Entrega | PR | commit local na branch da tarefa |
-| Revisão | CI e pessoa | `gateflow:multi-angle-reviewer` |
+| Revisão | CI e pessoa | `/code-review` (`implementation-workflow` §6) |
 | Evidência | `temp/evidencia/` | `temp/evidencia/` |
 
 ## Modo Local (MVP)

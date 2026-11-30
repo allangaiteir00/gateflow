@@ -1,0 +1,101 @@
+diff --git a/evals/pr-sem-pode-abrir/fixture.sh b/evals/pr-sem-pode-abrir/fixture.sh
+index f5a3470..d902bae 100644
+--- a/evals/pr-sem-pode-abrir/fixture.sh
++++ b/evals/pr-sem-pode-abrir/fixture.sh
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env bash
+ # Projeto em modo GitHub, com todos os guias essenciais (senão o start para para perguntar deles),
+-# revisão por IA no CI (dispensa o agente revisor) e a issue 12 já implementada na branch.
++# revisão por IA no CI (dispensa a revisão local) e a issue 12 já implementada na branch.
+ # O remoto é um repositório dentro do .git: o push funciona sem rede. O gh é o de evals/stubs.
+ set -euo pipefail
+ 
+diff --git a/tools/evaluate.py b/tools/evaluate.py
+index 6aba541..1b73a48 100644
+--- a/tools/evaluate.py
++++ b/tools/evaluate.py
+@@ -281,20 +281,13 @@ def duracao(inicio, fim):
+     return max(0.0, (fim - inicio).total_seconds() - excluidos)
+ 
+ 
+-def tipo_do_agente(arquivo):
++def meta_do_agente(arquivo):
++    """O .meta.json do subagente; vazio quando falta ou não é um objeto."""
+     try:
+-        tipo = json.loads(arquivo.with_suffix(".meta.json").read_text(encoding="utf-8")).get("agentType")
+-    except (OSError, ValueError, AttributeError):
+-        tipo = None
+-    return tipo or next((e["attributionAgent"] for e in le(arquivo) if e.get("attributionAgent")), "desconhecido")
+-
+-
+-def pai_do_agente(arquivo):
+-    """Id do subagente que abriu este; None quando foi a conversa principal."""
+-    try:
+-        return json.loads(arquivo.with_suffix(".meta.json").read_text(encoding="utf-8")).get("parentAgentId")
+-    except (OSError, ValueError, AttributeError):
+-        return None
++        meta = json.loads(arquivo.with_suffix(".meta.json").read_text(encoding="utf-8"))
++    except (OSError, ValueError):
++        return {}
++    return meta if isinstance(meta, dict) else {}
+ 
+ 
+ def soma_dos_filhos(custos, pais, revisoes):
+@@ -462,13 +455,15 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
+     # execuções que chamaram a skill de revisão, e quem abriu cada subagente
+     pela_skill, pais = set(), {}
+     for nome, x in subagentes.items():
+-        agente, execucao = tipo_do_agente(x), f"{sessao}/{nome}"
+-        dele = list(le(x))
++        meta, dele, execucao = meta_do_agente(x), list(le(x)), f"{sessao}/{nome}"
++        agente = meta.get("agentType") or next(
++            (e["attributionAgent"] for e in dele if e.get("attributionAgent")), "desconhecido")
+         eventos += [(agente, execucao, e) for e in dele]
+         if any(y.get("type") == "tool_use" and y.get("name") == "Skill"
+                and (y.get("input") or {}).get("skill") == SKILL_DE_REVISAO for e in dele for y in blocos(e)):
+             pela_skill.add(execucao)
+-        if pai := pai_do_agente(x):
++        # sem parentAgentId, quem abriu foi a conversa principal
++        if pai := meta.get("parentAgentId"):
+             pais[execucao] = f"{sessao}/agent-{pai}.jsonl"
+     # execuções de skill isolada (context: fork): o que elas fazem conta como trabalho da conversa
+     isoladas = {f"{sessao}/agent-{r.get('agentId')}.jsonl" for e in principal
+diff --git a/tools/tests/test_evaluate.py b/tools/tests/test_evaluate.py
+index 4436a95..f5d5069 100644
+--- a/tools/tests/test_evaluate.py
++++ b/tools/tests/test_evaluate.py
+@@ -770,14 +770,18 @@ class RendimentoDaRevisao(Avaliacao):
+         self.grava(principal, *execucoes)
+         return self.avalia_loja()["revisao"]
+ 
+-    def grava(self, principal, *execucoes, agente=REVISOR, sessao="aaaa1111"):
++    def grava(self, principal, *execucoes, agente=REVISOR, sessao="aaaa1111", pais=None):
++        """pais liga o número de uma execução ao da que a abriu."""
+         self.conversa(sessao, *principal)
+         pasta = self.casa / ".claude/projects/exemplo" / sessao / "subagents"
+         pasta.mkdir(parents=True, exist_ok=True)
+         for n, eventos in enumerate(execucoes):
+             arquivo = pasta / f"agent-{n}.jsonl"
+             arquivo.write_text("".join(json.dumps(e, separators=(",", ":")) + "\n" for e in eventos), encoding="utf-8")
+-            arquivo.with_suffix(".meta.json").write_text(json.dumps({"agentType": agente}), encoding="utf-8")
++            meta = {"agentType": agente}
++            if n in (pais or {}):
++                meta["parentAgentId"] = str(pais[n])
++            arquivo.with_suffix(".meta.json").write_text(json.dumps(meta), encoding="utf-8")
+ 
+     def contagem(self, dados):
+         return tuple(dados[k] for k in ("achados", "impeditivos", "aceitos", "descartados", "sem_decisao"))
+@@ -941,11 +945,8 @@ class RendimentoDaRevisao(Avaliacao):
+         self.assertEqual(self.registros()[-1]["revisao"], {})
+ 
+     def grava_pela_skill(self, principal, *execucoes, pais=None):
+-        """Subagentes genéricos; pais liga o número de uma execução ao da que a abriu."""
+-        self.grava(principal, *execucoes, agente="general-purpose")
+-        for filho, pai in (pais or {}).items():
+-            meta = self.casa / f".claude/projects/exemplo/aaaa1111/subagents/agent-{filho}.meta.json"
+-            meta.write_text(json.dumps({"agentType": "general-purpose", "parentAgentId": str(pai)}), encoding="utf-8")
++        """Subagentes genéricos, como os da revisão local."""
++        self.grava(principal, *execucoes, agente="general-purpose", pais=pais)
+ 
+     def test_revisao_pela_skill_conta_com_o_custo_do_que_ela_abriu(self):
+         principal = [pedido("m1", 0, saida=1), fala("m2", 10, "DECISÃO 1.1: aceito")]

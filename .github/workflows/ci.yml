@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # fixa para o CI não mudar sozinho; ao subir, mude também docs/conventions/testes_guide.md
+  CLAUDE_CODE_VERSAO: "2.1.330"
+
 jobs:
   verificar:
     runs-on: ubuntu-latest
@@ -25,13 +29,71 @@ jobs:
       - name: Plugin (sintaxe, manifestos, caminhos e versão)
         # a versão só é cobrada na liberação: PR para a main
         run: python tools/verifica.py ${{ github.base_ref == 'main' && '--base origin/main' || '' }}
+      - name: Instalar o Claude Code
+        # pacote do registro público do npm; validar o manifesto não pede login nem chave
+        run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSAO"
+      - name: Validar o manifesto (strict)
+        # o CLAUDE.md é de quem desenvolve o plugin: o aviso sobre ele é aceito (docs/decisions/0003)
+        run: |
+          mkdir "$RUNNER_TEMP/plugin"
+          git archive HEAD . ':(exclude)CLAUDE.md' | tar -x -C "$RUNNER_TEMP/plugin"
+          claude plugin validate "$RUNNER_TEMP/plugin" --strict
+      - name: Lint de Python
+        run: |
+          pip install ruff==0.17.6
+          ruff check .
+      - name: Lint de JavaScript
+        run: npx --yes @biomejs/biome@2.6.9 lint --error-on-warnings
       - name: Sintaxe de JavaScript
         run: |
           node --check tools/ux-check/check.js
           node --check tools/ux-check/teste-check.mjs
+      - name: Testes das ferramentas Python
+        run: python -m unittest discover -s tools/tests
       - name: Teste do ux-check
         working-directory: tools/ux-check
         run: |
           npm ci
           npx playwright install --with-deps chromium
           node teste-check.mjs
+
+  liberar:
+    # tag e nota da versão que acabou de entrar na main
+    needs: verificar
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Instalar o Claude Code
+        run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSAO"
+      - name: Tag e release da versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANTES: ${{ github.event.before }}
+        run: |
+          versao=$(python -c 'import json; print(json.load(open(".claude-plugin/plugin.json"))["version"])')
+          tag="gateflow--v$versao"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "$tag já tem release"
+            exit 0
+          fi
+          # antes da tag, sem a qual nada é criado: plugin mudado sem versão nova não vira release
+          python tools/verifica.py --base "$ANTES"
+          python tools/verifica.py --nota > "$RUNNER_TEMP/nota.md"
+          if ! git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            claude plugin tag . --push
+          fi
+          gh release create "$tag" --verify-tag --title "gateflow $versao" --notes-file "$RUNNER_TEMP/nota.md"
