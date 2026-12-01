@@ -34,7 +34,7 @@ recupera depois.
 2. Atribua a issue a mim: `gh issue edit $ARGUMENTS --add-assignee @me`.
 
 Audite a issue contra o código real, escreva o plano (seção 2 do core) e **pare e pergunte
-"implemento?"**. Com o sim, siga numa passada só, sem parar para confirmar cada commit: branch a
+"implemento?"** (na fila, não há essa pergunta: `rules.md`, "Paradas"). Com o sim, siga numa passada só, sem parar para confirmar cada commit: branch a
 partir da base do projeto atualizada, implementação, migrations, testes, gate local (comandos do
 projeto, escopo tirado do diff — seção 5 do core) e a seção 6 do core: sem revisão por IA no CI, a
 revisão do diff; com ela e sem a de segurança, o passo de segurança.

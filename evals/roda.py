@@ -36,14 +36,16 @@ CLI_MINIMA = (2, 1, 269)
 # O trecho tem de existir: se o texto do fluxo mudar, atualize aqui.
 PARADAS = {
     "implemento": ("start-para-no-implemento", [
-        ("commands/start.md", '**Pare e pergunte "implemento?"** depois do plano. ', ""),
+        ("commands/start.md", '**Pare e pergunte "implemento?"** depois do plano (na fila, não: `rules.md`, "Paradas"). ', ""),
         ("commands/start.md", ', e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?",'
                               ' sem novo plano nem nova pergunta', ""),
         ("references/rules.md", '- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.\n', ""),
+        ("references/rules.md", 'não há "implemento?". Antes', 'antes'),
         ("references/modes.md", '"implemento?" antes do código; ', ""),
         ("references/session-states.md", 'sim em "implemento?"', "plano pronto"),
         ("skills/implement-issue/SKILL.md", "parando para aprovação no plano e na evidência", "parando para aprovação na evidência"),
-        ("skills/implement-issue/SKILL.md", 'escreva o plano (seção 2 do core) e **pare e pergunte\n"implemento?"**. Com o sim, siga', "escreva o plano (seção 2 do core). Em seguida, siga"),
+        ("skills/implement-issue/SKILL.md", 'escreva o plano (seção 2 do core) e **pare e pergunte\n"implemento?"** (na fila, não há essa pergunta: `rules.md`, "Paradas"). Com o sim, siga',
+         "escreva o plano (seção 2 do core). Em seguida, siga"),
         ("skills/implement-issue/SKILL.md", "Fora dessas duas paradas", "Fora da parada na evidência"),
         ("skills/implementation-workflow/SKILL.md", '<"implemento?", ', "<"),
     ]),
@@ -54,6 +56,8 @@ PARADAS = {
         ("references/rules.md", '- **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo no chat.'
                                 ' O hook do plugin ainda pede confirmação no app, e a negativa dele se resolve,'
                                 ' não se contorna.\n', ""),
+        ("references/rules.md", 'Antes do "pode abrir", pare', "Pare"),
+        ("references/rules.md", ' O "pode abrir" chega retomando a sessão, depois da confirmação dele no `gerente.py abrir`.', ""),
         ("references/rules.md", 'versionada depois do "pode abrir" e', "versionada e"),
         ("references/rules.md", "Irreversível, público, segredo", "Irreversível, segredo"),
         ("references/session-states.md", '"pode abrir" e PR aberta', "PR aberta"),

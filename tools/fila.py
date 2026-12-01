@@ -305,6 +305,11 @@ class Fila:
         return next((p for p in self.prs if p["state"] == "OPEN" and (n in self.fechadas_por(p) or (
             not p["isCrossRepository"] and nomeia(n, p["headRefName"])))), None)
 
+    def pr_da_branch(self, ramo):
+        """A PR aberta desta branch do próprio repositório, ou None."""
+        return next((p for p in self.prs if p["state"] == "OPEN" and not p["isCrossRepository"]
+                     and p["headRefName"] == ramo), None)
+
     def branches(self, n):
         """As branches da tarefa que valem: a liberada só volta quando a ponta muda."""
         soltas = {(curto(ref), sha) for ref, sha in self.reg["liberadas"].get(str(n), {}).items()}

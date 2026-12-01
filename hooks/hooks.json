@@ -1,5 +1,5 @@
 {
-  "description": "Aponta a tarefa em andamento do gateflow no início da sessão e depois de um resumo do contexto, e confere o push e a abertura de PR dela.",
+  "description": "Aponta a tarefa em andamento do gateflow no início da sessão e depois de um resumo do contexto, e confere o push e a abertura de PR dela e o `abrir` da fila.",
   "hooks": {
     "SessionStart": [
       {

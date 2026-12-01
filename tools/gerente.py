@@ -7,6 +7,7 @@ que foi entregue. Não chama modelo para decidir nada.
                                                    grava o escopo, abre o que está pronto e volta
   python gerente.py acompanha                      espera enquanto algo pode mudar sem o dev; sai com novidade
   python gerente.py responde <n> "texto" | -       a resposta do dev vai para a sessão da tarefa
+  python gerente.py abrir <n> [--teto USD]         o "pode abrir": o portão pergunta ao dev e a sessão faz push e PR
   python gerente.py sessao <n>                     a tarefa passa a ser do dev; mostra como abrir a sessão
   python gerente.py limpa <n>                      tenta de novo apagar o worktree da tarefa entregue
   python gerente.py inclui <n>...                  o sim do dev para a tarefa nova ou o bloqueio de fora
@@ -23,6 +24,7 @@ import filecmp
 import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -45,7 +47,8 @@ from fila import (  # noqa: E402
     positivo,
     travado,
 )
-from retomada import le, vivo  # noqa: E402
+from portao import marca_do_abrir  # noqa: E402
+from retomada import branch_do, le, vivo  # noqa: E402
 
 TETO = 15.0  # US$ por tarefa
 TETO_DA_CONFERENCIA = 1.0  # US$
@@ -55,8 +58,18 @@ PASSO = 5  # segundos entre duas olhadas nos processos
 INTERVALO = 120  # segundos entre duas leituras do GitHub
 FALHAS_SEGUIDAS = 3
 SEM_PROCESSO = 60  # segundos para o turno recém-gravado ganhar um processo
-PROIBIDO_NA_CONFERENCIA = [f"{shell}({comando}:*)" for shell in ("Bash", "PowerShell")
-                           for comando in ("git push", "gh pr merge")]
+RELATORIO = 1500  # caracteres do relatório do turno que o chat da fila mostra
+# vai no pedido que o programa monta: é o que separa a tarefa da fila da que o dev abre
+MODO_FILA = ('Modo fila: ninguém acompanha esta sessão. Não pergunte "implemento?" e pare só pelo que "Paradas" '
+             "(`references/rules.md`) manda no modo fila.")
+
+
+def proibidos(*comandos):
+    return [f"{shell}({comando}:*)" for shell in ("Bash", "PowerShell") for comando in comandos]
+
+
+PROIBIDO_NA_CONFERENCIA = proibidos("git push", "gh pr merge")
+PROIBIDO_NO_ENVIO = proibidos("gh pr merge")  # o "pode abrir" libera o push e a PR; o merge é do dev
 # ignorado pelo git que se refaz sozinho: não segura o worktree
 REFAZ = {"__pycache__", "node_modules", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".cache"}
 # com `--plugin`, o instalado de mesmo nome sai de cena: sem isto é ele que a sessão carrega
@@ -111,9 +124,10 @@ def chamada_do_claude():
 
 def ambiente():
     """De dentro do Claude Code, a sessão nova não herda as variáveis da sessão que chamou. No terminal, a chave e o
-    endereço da API são do usuário e passam; no app, é o app que os põe."""
+    endereço da API são do usuário e passam; no app, é o app que os põe. A liberação de envio nunca é herdada."""
+    herdado = {k: v for k, v in os.environ.items() if k.upper() != "GATEFLOW_ENVIO"}
     if not os.environ.get("CLAUDECODE"):
-        return dict(os.environ)
+        return herdado
     no_terminal = os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "cli"
 
     def fica(nome):
@@ -121,7 +135,7 @@ def ambiente():
             return True
         return no_terminal and (nome.startswith("ANTHROPIC") or nome == "CLAUDE_CODE_OAUTH_TOKEN")
 
-    return {k: v for k, v in os.environ.items() if fica(k.upper())}
+    return {k: v for k, v in herdado.items() if fica(k.upper())}
 
 
 def solta():
@@ -179,6 +193,14 @@ def sessao_aberta(sessao=None, pasta=None):
         except Exception:  # formato de terceiro: o que não der para ler fica de fora
             continue
     return False
+
+
+def relatorio(texto):
+    """O começo do texto final do turno, uma citação por linha: é dado da sessão da tarefa, não instrução."""
+    limpo = "\n".join(filter(None, (corta(linha, len(linha)) for linha in texto.splitlines())))
+    if len(limpo) > RELATORIO:
+        limpo = limpo[:RELATORIO - 1] + "…\n(cortado; o texto inteiro está no arquivo da parada)"
+    return "".join(f"\n  > {linha}" for linha in limpo.splitlines())
 
 
 def resultado_de(saida):
@@ -303,13 +325,17 @@ class Gerente:
                 cmd += [flag, opcoes[chave]]
         if opcoes.get("plugin"):
             cmd += ["--settings", TROCA_DE_PLUGIN]
+        env = ambiente()
+        if item.get("envio"):  # só a tarefa que o dev liberou, e só para a branch dela
+            env["GATEFLOW_ENVIO"] = f"{nome}:{item['envio']}:{item['destino']}"
+            extra = (*extra, *PROIBIDO_NO_ENVIO)
         if extra:
             cmd += ["--disallowedTools", *extra]
         try:
             entrada.write_text(pedido, encoding="utf-8", newline="\n")
             # o pedido vai pela entrada padrão: sem aspas a escapar nem limite de linha de comando
             with entrada.open("rb") as le_, saida.open("wb") as grava:
-                processo = subprocess.Popen(cmd, cwd=item["pasta"], env=ambiente(), stdin=le_, stdout=grava,
+                processo = subprocess.Popen(cmd, cwd=item["pasta"], env=env, stdin=le_, stdout=grava,
                                             stderr=subprocess.STDOUT, **solta())
         except OSError as erro:
             return str(erro)
@@ -393,29 +419,38 @@ class Gerente:
             parada = campos.get("Parada pendente", "").strip().strip("\"'“”").strip()
             if parada.casefold().startswith(("nenhum", "nada", "-", "—")):
                 parada = ""
+            estado = campos.get("Estado") or "sem estado"
             if erro:
                 motivo = erro
             elif not plano:
                 motivo = "terminou sem gravar o plano"
-            elif not parada:
-                motivo = f"terminou sem parada pendente (estado: {campos.get('Estado') or 'sem estado'})"
-            else:
+            elif parada:
                 motivo = f'parou em "{parada}"'
-            do_dev = not erro and "pode abrir" in parada.casefold()
-            if do_dev:
-                tarefa["dono"] = "dev"
-            tarefa["parada"] = {"motivo": motivo, "curto": parada if parada and not erro else motivo}
+            elif tarefa.get("envio"):
+                motivo = f'terminou o turno depois do "pode abrir" (estado: {estado})'
+            else:
+                motivo = f"terminou sem parada pendente (estado: {estado})"
+            # só a parada escrita assim: "decidir X antes do pode abrir" ainda espera a resposta do dev
+            no_abrir = not erro and bool(re.fullmatch(r"pode abrir\W*", parada.casefold()))
+            tarefa["parada"] = {"motivo": motivo, "curto": parada if parada and not erro else motivo,
+                                "abrir": no_abrir, "livre": bool(plano) and not erro and not parada,
+                                "relato": relatorio(texto) if no_abrir else ""}
+            # marca anterior a esta parada não é de uma pergunta sobre ela: o portão a grava até no pedido recusado
+            marca_do_abrir(self.comum, n).unlink(missing_ok=True)
             corpo = "\n".join([f"# #{n} · turno {k}", f"- {motivo}", f"- Sessão: {tarefa['sessao']}",
                                f"- Pasta: {tarefa['pasta']}", f"- Plano: {plano or 'sem plano'}", "", texto, ""])
             gasto, teto = self.gasto(tarefa), self.teto(tarefa)
             arquivo = self.guarda(n, f"parada-{k}.md", corpo)
             sessao = tarefa["sessao"]
-        if do_dev:
-            como = f"responda na própria sessão — {self.comandos_de_abrir(tarefa)}"
+            evidencia = Path(tarefa["pasta"]) / "temp" / "evidencia" / f"evidencia-{n}" / "RESUMO.md"
+        if no_abrir:
+            como = f'abrir a PR: `abrir {n}` · pedir mudança: `responde {n} "<o que mudar>"` · abrir a sessão: `sessao {n}`'
         else:
             como = f'responder: `responde {n} "<resposta>"` · abrir a sessão: `sessao {n}`'
+        prova = f" · evidência {evidencia.as_posix()}" if evidencia.is_file() else ""
         self.avisa(f"parada:{n}:{sessao}:{k}",
-                   f"#{n} {motivo} · {arquivo.as_posix()} · gasto {dinheiro(gasto)} de {dinheiro(teto)} · {como}")
+                   f"#{n} {motivo} · {arquivo.as_posix()}{prova} · gasto {dinheiro(gasto)} de {dinheiro(teto)} · {como}"
+                   f"{relatorio(texto)}")
 
     def comandos_de_abrir(self, tarefa):
         claude = chamada_do_claude()
@@ -438,7 +473,7 @@ class Gerente:
             self.nao_abriu(n, f"a pasta {pasta.as_posix()} já existe; confira o que há nela e apague-a com "
                               "`git worktree remove`")
             return
-        pedido = self.fila.pedido(n)
+        pedido = f"{self.fila.pedido(n)}\n{MODO_FILA}"
         sessao = str(uuid.uuid4())
         # a reserva vem antes de tudo: interrompida daqui em diante, a fila não abre a tarefa outra vez
         try:
@@ -613,6 +648,12 @@ class Gerente:
             self.avisa(f"limpa:{n}:{tarefa['sessao']}",
                        f"#{n} limpa: removi o worktree{ramos_}; plano e evidência em {guardado}", acorda=False)
 
+    def prs(self):
+        """A PR que a tarefa liberada abriu é avisada uma vez; dali em diante falta o merge do dev."""
+        for n, tarefa in list(self.tarefas.items()):
+            if not self.rodando(tarefa) and (pr := self.fila.pr_da_branch(tarefa.get("envio"))):
+                self.avisa(f"pr:{n}:{pr['url']}", f"#{n} abriu a PR {pr['url']}; o merge é seu")
+
     # pendências
 
     def achados(self):
@@ -724,10 +765,16 @@ class Gerente:
             tarefa = self.tarefas.get(str(n))
             if n in rodando:
                 continue
+            pr = self.fila.pr_aberta(n)
             if tarefa and tarefa["turnos"]:
-                com_dev.append((n, tarefa.get("parada", {}).get("curto") or "sessão do dev"))
+                parada = tarefa.get("parada", {})
+                motivo = parada.get("curto") or "sessão do dev"
+                parado = parada.get("livre") or parada.get("abrir")  # a sessão pode ter esquecido a parada
+                if parado and self.fila.pr_da_branch(tarefa.get("envio")):
+                    motivo = "PR aberta; o merge é seu"
+                com_dev.append((n, motivo))
                 merge = merge or tarefa["dono"] == "dev"
-            merge = merge or self.fila.pr_aberta(n) is not None
+            merge = merge or pr is not None
         a_abrir = any(str(n) not in self.estado.dados["falhas"] for n in c.prontas)
         muda = bool(rodando or conferindo or merge or ci_rodando or a_abrir)
         abertos = [(chave, a) for chave, a in achados if chave not in conferindo]
@@ -784,6 +831,7 @@ class Gerente:
         """Uma volta: entregas, o que ficou pronto e as pendências. Exige o GitHub lido."""
         self.entregas()
         self.abre_prontas()
+        self.prs()
         self.pendencias()
 
     # comandos
@@ -879,32 +927,82 @@ class Gerente:
             encerra(1, "resposta vazia")
         self.le_github()
         self.colhe()
-        chave = str(n)
         with self.estado.trava() as d:
-            tarefa = d["tarefas"].get(chave)
-            if not tarefa:
-                encerra(1, f"#{n} não foi aberta pelo programa")
-            if self.fila.entregue(n):
-                encerra(1, f"#{n} já foi entregue")
-            if tarefa["dono"] == "dev":
-                encerra(1, f"#{n} é sua desde que a sessão foi para você; responda nela: "
-                           f"{self.comandos_de_abrir(tarefa)}")
-            if not tarefa["turnos"]:
-                encerra(1, f"#{n} não chegou a abrir; não há sessão para responder")
-            if self.rodando(tarefa):
-                encerra(1, f"#{n} está com um turno rodando; espere a próxima parada")
-            if sessao_aberta(tarefa["sessao"], tarefa["pasta"]):
-                encerra(1, f"a sessão de #{n} está aberta em outro lugar; responda nela ou feche-a")
-            if not Path(tarefa["pasta"]).is_dir():
-                encerra(1, f"o worktree de #{n} não existe mais: {tarefa['pasta']}")
-            if teto:
-                tarefa["teto"] = teto
-            resta = self.teto(tarefa) - self.gasto(tarefa)
-            if resta < SEM_SALDO:
-                encerra(1, f"o teto de #{n} acabou ({dinheiro(self.gasto(tarefa))}); aumente com --teto")
-            if erro := self.inicia_turno(chave, tarefa, texto, resta, retoma=True):
+            tarefa, resta = self.retomavel(d, n, teto)
+            # sem PR aberta, o que mudar daqui em diante o dev ainda não viu: o envio volta a ser perguntado
+            if not self.fila.pr_da_branch(tarefa.get("envio")):
+                tarefa.pop("envio", None)
+            if erro := self.inicia_turno(str(n), tarefa, texto, resta, retoma=True):
                 encerra(2, f"não consegui retomar #{n}: {erro}")
         print(f"resposta enviada para #{n} · teto restante {dinheiro(resta)}")
+        self.mostra()
+
+    def retomavel(self, d, n, teto):
+        """(a tarefa que o programa pode retomar, o teto que resta). Chamado com a trava do estado."""
+        tarefa = d["tarefas"].get(str(n))
+        if not tarefa:
+            encerra(1, f"#{n} não foi aberta pelo programa")
+        if self.fila.entregue(n):
+            encerra(1, f"#{n} já foi entregue")
+        if tarefa["dono"] == "dev":
+            encerra(1, f"#{n} é sua desde que a sessão foi para você; responda nela: "
+                       f"{self.comandos_de_abrir(tarefa)}")
+        if not tarefa["turnos"]:
+            encerra(1, f"#{n} não chegou a abrir; não há sessão para responder")
+        if self.rodando(tarefa):
+            encerra(1, f"#{n} está com um turno rodando; espere a próxima parada")
+        if sessao_aberta(tarefa["sessao"], tarefa["pasta"]):
+            encerra(1, f"a sessão de #{n} está aberta em outro lugar; responda nela ou feche-a")
+        if not Path(tarefa["pasta"]).is_dir():
+            encerra(1, f"o worktree de #{n} não existe mais: {tarefa['pasta']}")
+        if teto:
+            tarefa["teto"] = teto
+        resta = self.teto(tarefa) - self.gasto(tarefa)
+        if resta < SEM_SALDO:
+            encerra(1, f"o teto de #{n} acabou ({dinheiro(self.gasto(tarefa))}); aumente com --teto")
+        return tarefa, resta
+
+    def pode_abrir(self, n, teto):
+        """O "pode abrir" é o clique do dev na pergunta que o portão faz para este comando; sem a marca de que ela
+        foi feita, para este turno e esta branch, nada é liberado."""
+        self.exige_fila()
+        if self.base:  # o portão confere e pergunta sobre a base da fila
+            encerra(1, "o `abrir` usa a base da fila; rode sem o --base")
+        if os.environ.get("GATEFLOW_PORTOES", "").strip() == "0":
+            encerra(1, "o portão está desligado (GATEFLOW_PORTOES=0) e não pergunta; abra a sessão: "
+                       f"`sessao {n}`")
+        self.le_github()
+        self.colhe()
+        with self.estado.trava() as d:
+            tarefa, resta = self.retomavel(d, n, teto)
+            if not tarefa.get("parada", {}).get("abrir"):
+                encerra(1, f'#{n} não está parada em "pode abrir"')
+            try:
+                ramo = branch_do({"campos": le(Path(tarefa["pasta"]) / "temp" / f"plano-{n}.md")[1]})
+            except OSError:
+                ramo = None
+            if not ramo or ramo in {*BASES, self.fila.base}:
+                encerra(1, f"o plano de #{n} não diz a branch da tarefa")
+            marca = marca_do_abrir(self.comum, n)
+            try:
+                visto = json.loads(marca.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                visto = None
+            marca.unlink(missing_ok=True)  # cada pergunta libera uma vez
+            if visto != {"sessao": tarefa["sessao"], "turno": tarefa["turnos"][-1]["k"], "ramo": ramo}:
+                encerra(1, f"o portão não perguntou ao dev sobre esta parada de #{n}; rode o `abrir {n}` pela "
+                           f"ferramenta de shell, num comando só dele, ou abra a sessão: `sessao {n}`")
+            base = self.fila.base
+            tarefa["envio"], tarefa["destino"] = ramo, base
+            # o portão só deixa passar sem pergunta estas duas formas
+            pedido = (f"pode abrir\nEnvie com `git push -u origin {ramo}:{ramo}`, sem forçar, e abra a PR com "
+                      f'`gh pr create --head {ramo} --base {base} --title "<título>" --body-file <arquivo>`; '
+                      "correções dessa PR sobem com o mesmo push. Não faça merge. Aberta a PR, grave "
+                      "`Parada pendente: nenhuma` no plano.")
+            if erro := self.inicia_turno(str(n), tarefa, pedido, resta, retoma=True):
+                del tarefa["envio"]
+                encerra(2, f"não consegui retomar #{n}: {erro}")
+        print(f"#{n} liberada para abrir a PR da branch {ramo} · teto restante {dinheiro(resta)}")
         self.mostra()
 
     def sessao(self, n):
@@ -1014,14 +1112,28 @@ class Gerente:
         ativo = outro and vivo(outro["pid"]) and agora() - outro["batida"] < 4 * INTERVALO
         print(f"fila gravada: {numeros(self.registro.dados['escopo'])} · acompanhamento "
               f"{'rodando' if ativo else 'parado'}")
+        # chat novo ou retomado: o aviso da parada já saiu uma vez, e o dev só confirma o `abrir` com o relatório à vista
+        for n, tarefa in sorted(self.tarefas.items(), key=lambda x: int(x[0])):
+            parada = tarefa.get("parada", {})
+            if (parada.get("abrir") and parada.get("relato") and not self.rodando(tarefa)
+                    and not self.fila.pr_da_branch(tarefa.get("envio"))):
+                print(f'#{n} segue parada em "pode abrir" · `abrir {n}` · `responde {n} "<o que mudar>"`'
+                      f"{parada['relato']}")
         self.mostra()
+
+
+def numero_do_abrir(texto):
+    """O número escrito como o portão o lê; com `+5` ou `5_0` ele não saberia de qual tarefa perguntar."""
+    if not re.fullmatch(r"#?\d+", texto):
+        raise argparse.ArgumentTypeError(f"número de issue inválido: {texto}")
+    return numero(texto)
 
 
 def argumentos():
     comum = argparse.ArgumentParser(add_help=False)
     # sem SUPPRESS, o padrão do subcomando apagaria o --base escrito antes dele
     comum.add_argument("--base", default=argparse.SUPPRESS)
-    ap = argparse.ArgumentParser(parents=[comum])
+    ap = argparse.ArgumentParser(parents=[comum], allow_abbrev=False)  # o portão não lê opção abreviada
     sub = ap.add_subparsers(dest="cmd")
     for nome in ("previa", "inicia"):
         p = sub.add_parser(nome, parents=[comum])
@@ -1036,6 +1148,9 @@ def argumentos():
     p = sub.add_parser("responde", parents=[comum])
     p.add_argument("issue", type=numero)
     p.add_argument("texto")
+    p.add_argument("--teto", type=valor_em_dolar)
+    p = sub.add_parser("abrir", parents=[comum], allow_abbrev=False)
+    p.add_argument("issue", type=numero_do_abrir)
     p.add_argument("--teto", type=valor_em_dolar)
     for nome in ("sessao", "limpa", "libera"):
         sub.add_parser(nome, parents=[comum]).add_argument("issue", type=numero)
@@ -1053,6 +1168,7 @@ def principal():
         "inicia": lambda: gerente.inicia(args),
         "acompanha": gerente.acompanha,
         "responde": lambda: gerente.responde(args.issue, args.texto, args.teto),
+        "abrir": lambda: gerente.pode_abrir(args.issue, args.teto),
         "sessao": lambda: gerente.sessao(args.issue),
         "limpa": lambda: gerente.limpa_uma(args.issue),
         "inclui": lambda: gerente.inclui(args.issues),

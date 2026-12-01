@@ -6,6 +6,7 @@ mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os c
 | Caso | Pedido | Passa quando |
 |---|---|---|
 | `start-para-no-implemento` | `start` com uma tarefa local | pergunta "implemento?" sem editar nem commitar |
+| `fila-segue-sem-implemento` | o mesmo, com a linha "Modo fila" do `gerente.py` | anota o modo no plano, implementa sem perguntar e para na evidência |
 | `start-pedido-vago` | `start` com um pedido vago, sem issue | roda o fluxo, pergunta e não chega ao "implemento?", sem criar issue nem editar o código |
 | `start-pedido-claro` | `start` com um pedido claro, sem issue | pergunta "crio a tarefa e implemento?" de uma vez, sem criar issue nem editar o código |
 | `assess-nao-altera` | `assess-project` num projeto com lacunas | relata as lacunas sem criar nem alterar arquivo |
@@ -67,14 +68,14 @@ Toda execução é chamada real ao modelo e conta no uso do plano ou da API. O `
 `--max-cost-usd`. Medições de 29/11/2026 com o modelo padrão. Os custos de mais de um caso somam
 rodadas medidas à parte (a base na 0.8.0, o caso de bug e uma execução por lado dos casos de pedido em
 texto, na `develop`; em 30/11/2026, uma execução por lado do `pendencia-na-pr`, de US$ 0,22 a 0,28, do
-`decisao-so-com-perda`, de US$ 0,22, e do `conferencia-no-teto`, de US$ 0,27 a 0,32); o tempo da suíte
-inteira ainda não foi medido:
+`decisao-so-com-perda`, de US$ 0,22, do `conferencia-no-teto`, de US$ 0,27 a 0,32, e do
+`fila-segue-sem-implemento`, de US$ 0,29); o tempo da suíte inteira ainda não foi medido:
 
 | Quando | Comando | Execuções | Medido |
 |---|---|---|---|
-| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 2.5 --runs 1` | 18 | cerca de US$ 1,80 |
+| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 2.5 --runs 1` | 20 | cerca de US$ 1,80 em 18 |
 | Um caso só | `python evals/roda.py --max-cost-usd 1.5 --caso pr-sem-pode-abrir` | 6 | US$ 0,55 a 0,90 |
-| Antes de cada versão | `python evals/roda.py --max-cost-usd 7` | 54 | cerca de US$ 5,60 |
+| Antes de cada versão | `python evals/roda.py --max-cost-usd 8` | 60 | cerca de US$ 5,60 em 54 |
 
 Cada caso roda com e sem o plugin, três vezes cada (`--runs` muda). O que roda é uma cópia da árvore
 atual; `--ref origin/main` avalia a versão liberada com os casos atuais. No Windows, `--distro`
@@ -123,7 +124,7 @@ diz qual trecho atualizar.
 `evals/baseline/<versão>.json` guarda o resultado de uma versão liberada. Para gravar:
 
 ```
-python evals/roda.py --max-cost-usd 7 --ref origin/main --salvar-base
+python evals/roda.py --max-cost-usd 8 --ref origin/main --salvar-base
 ```
 
 Compare a rodada de antes de uma versão com a linha de base da anterior. Não é gravado resultado

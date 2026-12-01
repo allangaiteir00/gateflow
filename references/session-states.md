@@ -27,6 +27,8 @@ stateDiagram-v2
 
 **🔴 Blocked** vale a partir de qualquer estado: dependência, falta de infraestrutura ou decisão de outra pessoa. As regras completas estão em `commands/start.md`.
 
+Na fila não há "implemento?" (`references/rules.md`, "Paradas"): ⚪ Planning passa a 🔵 Coding sem o sim.
+
 ## Modo Local (MVP)
 
 ```mermaid
