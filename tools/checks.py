@@ -3,6 +3,7 @@
   python checks.py task <issue>
   python checks.py pr --issue <n> [--base develop | --base-opcional] [--head BRANCH] [--body-file ARQ]
   python checks.py seguranca [--base develop]   (diz se o diff pede /security-review)
+  python checks.py decisao '1.1: aceito · <o que foi achado> · <o que foi feito>' '1.2: descartado · <achado> · <motivo>'
 Código de saída 1 quando há bloqueio.
 """
 
@@ -26,6 +27,9 @@ NENHUMA = re.compile(r"(?i)[ \t]*(?:[-*+] )?\**nenhuma\.?\**\.?[ \t]*$")
 SECAO_DE_PENDENCIAS = re.compile(r"(?ms)^## Pendências[ \t]*$(.*?)(?=^##? |^🤖|\Z)")
 # comentário e bloco de código, só os que abrem a linha: `<!--` citado no meio da frase não abre nada
 FORA_DO_TEXTO = re.compile(r"(?ms)^[ \t]*(?:<!--.*?-->|(?P<cerca>`{3,}|~{3,})[^`\n]*$.*?^[ \t]*(?P=cerca))")
+# a decisão sobre um achado da revisão local: o evaluate conta a saída deste subcomando (skills/implementation-workflow, §6)
+DECISAO = re.compile(r"(\d+\.\d+): (aceito|descartado) · (\S.*?) · (\S.*)")
+FORMATO_DA_DECISAO = "<número>: aceito|descartado · <o que foi achado> · <o que foi feito ou o motivo>"
 # o gatilho do /security-review (seção 6 de skills/implementation-workflow/SKILL.md; ADR 0007)
 # texto nunca conta; teste não conta nas regras de código, mas workflow ou compose de teste segue valendo
 TEXTO = re.compile(r"(?i)\.md$|^docs/")
@@ -248,6 +252,17 @@ def pr(a):
                     bloqueios.append(f"número {m[2]} em {m[1]} também usado pela PR #{p['number']}")
 
 
+def decisao(linhas):
+    """Imprime uma linha `DECISÃO` por entrada, ou nenhuma se alguma estiver fora do formato."""
+    ruins = [x for x in linhas if not DECISAO.fullmatch(x.strip())]
+    for x in ruins:
+        bloqueios.append(f"decisão fora do formato ({FORMATO_DA_DECISAO}): {x}")
+    if not ruins:
+        for x in linhas:
+            n, como, achado, resto = DECISAO.fullmatch(x.strip()).groups()
+            print(f"DECISÃO {n}: {como} · {achado} · {resto}")
+
+
 def principal():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -259,8 +274,14 @@ def principal():
     p.add_argument("--head")
     p.add_argument("--body-file")
     sub.add_parser("seguranca").add_argument("--base")
+    sub.add_parser("decisao").add_argument("linhas", nargs="+")
     args = ap.parse_args()
     pede = False
+    if args.cmd == "decisao":
+        decisao(args.linhas)
+        for x in dict.fromkeys(bloqueios):
+            print(f"BLOQUEIO: {x}")
+        sys.exit(1 if bloqueios else 0)
     if args.cmd == "seguranca":
         pede = seguranca(args)
     elif args.cmd == "task":

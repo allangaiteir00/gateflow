@@ -747,5 +747,32 @@ class Seguranca(Caso):
         self.assertIn("BLOQUEIO: não achei a branch base", r.saida)
 
 
+class Decisao(Caso):
+    def decide(self, *linhas):
+        return self.roda("checks.py", "decisao", *linhas)
+
+    def test_imprime_uma_linha_por_decisao_com_os_dois_textos(self):
+        r = self.decide("1.1: aceito · falta o teste da borda · teste escrito",
+                        "1.2: descartado · nome pouco claro · é o nome do guia")
+        self.assertEqual(r.codigo, 0, r.saida)
+        self.assertEqual(r.saida.splitlines(), [
+            "DECISÃO 1.1: aceito · falta o teste da borda · teste escrito",
+            "DECISÃO 1.2: descartado · nome pouco claro · é o nome do guia"])
+
+    def test_linha_fora_do_formato_nao_imprime_decisao_nenhuma(self):
+        boa = "1.1: aceito · falta o teste · teste escrito"
+        for ruim in ("1.2: talvez · a · b", "1.2: aceito · só o achado", "1.2: aceito ·  · feito",
+                     "1.2: descartado · achado · ", "aceito · a · b", "1.2 aceito · a · b", "x.2: aceito · a · b"):
+            with self.subTest(ruim):
+                r = self.decide(boa, ruim)
+                self.assertEqual(r.codigo, 1, r.saida)
+                self.assertNotIn("DECISÃO", r.saida)
+                self.assertIn("BLOQUEIO:", r.saida)
+                self.assertIn(ruim, r.saida)
+
+    def test_sem_decisao_nenhuma_nao_passa(self):
+        self.assertNotEqual(self.decide().codigo, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

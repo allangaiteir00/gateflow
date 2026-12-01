@@ -96,7 +96,8 @@ Em **Desvios**, um item por desvio, cada um com o que a issue pedia, o que foi e
 quando o motivo é uma regra do projeto, cite a regra (guia > snippet, seção 4 do roteiro
 `implementation-workflow`). Em **Decisões tomadas**, o que você escolheu sozinho, inclusive o que a
 revisão encontrou e você decidiu **manter como está**. À parte, em **Acompanhamento**, o que ficou
-conscientemente fora de escopo.
+conscientemente fora de escopo. Com revisão local, uma tabela com um achado por linha (número, o que foi
+achado, decisão, o que foi feito ou o motivo), tirada das linhas `DECISÃO` do plano (as que o `checks.py decisao` imprimiu).
 
 ### O que sustenta isso
 

@@ -32,7 +32,7 @@ O plano diz o objetivo da tarefa e o que conta como perda nela. Cabendo em duas 
 | Irreversível, público, segredo, gasto acima do teto, dado legal ou de identidade, pular etapa do fluxo | pergunta sempre | na conversa |
 
 - **Teto:** cerca de US$ 1 e 10 minutos por conferência; o projeto pode fixar outro no `CLAUDE.md` ou num guia. Custo dentro dele não conta como perda.
-- **A pergunta vai inteira na conversa:** o que é, as opções, a recomendação e a perda de cada uma. Apontar um arquivo não é perguntar.
+- **A pergunta vai inteira na conversa:** o que é, as opções, a recomendação e a perda de cada uma. Apontar um arquivo não é perguntar. Decisão, achado ou tarefa citados pelo número vão sempre com o resumo (o que é e o que ficou decidido), na conversa também.
 - O que uma parada já autorizou não se pergunta de novo, e a aprovação que o fluxo já pede (visual, lição, issue nova) continua. Push, corpo e comentário que o fluxo prevê numa PR já aberta não contam como público. O merge é sempre do dev.
 - Na PR, `## Decisões e desvios` (**Desvios**, depois **Decisões tomadas**) vem logo abaixo do `Closes`, e `## Acompanhamento` lista o que ficou fora do objetivo. Sem PR (modo Local), vão na evidência.
 
