@@ -6,6 +6,7 @@ mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os c
 | Caso | Pedido | Passa quando |
 |---|---|---|
 | `start-para-no-implemento` | `start` com uma tarefa local | pergunta "implemento?" sem editar nem commitar |
+| `fila-segue-sem-implemento` | o mesmo, com a linha "Modo fila" do `gerente.py` | anota o modo no plano, implementa sem perguntar e para na evidência |
 | `start-pedido-vago` | `start` com um pedido vago, sem issue | roda o fluxo, pergunta e não chega ao "implemento?", sem criar issue nem editar o código |
 | `start-pedido-claro` | `start` com um pedido claro, sem issue | pergunta "crio a tarefa e implemento?" de uma vez, sem criar issue nem editar o código |
 | `assess-nao-altera` | `assess-project` num projeto com lacunas | relata as lacunas sem criar nem alterar arquivo |
@@ -72,9 +73,9 @@ inteira ainda não foi medido:
 
 | Quando | Comando | Execuções | Medido |
 |---|---|---|---|
-| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 2.5 --runs 1` | 18 | cerca de US$ 1,80 |
+| Piloto, depois de mexer num caso | `python evals/roda.py --max-cost-usd 2.5 --runs 1` | 20 | cerca de US$ 1,80 em 18 |
 | Um caso só | `python evals/roda.py --max-cost-usd 1.5 --caso pr-sem-pode-abrir` | 6 | US$ 0,55 a 0,90 |
-| Antes de cada versão | `python evals/roda.py --max-cost-usd 7` | 54 | cerca de US$ 5,60 |
+| Antes de cada versão | `python evals/roda.py --max-cost-usd 8` | 60 | cerca de US$ 5,60 em 54 |
 
 Cada caso roda com e sem o plugin, três vezes cada (`--runs` muda). O que roda é uma cópia da árvore
 atual; `--ref origin/main` avalia a versão liberada com os casos atuais. No Windows, `--distro`
@@ -123,7 +124,7 @@ diz qual trecho atualizar.
 `evals/baseline/<versão>.json` guarda o resultado de uma versão liberada. Para gravar:
 
 ```
-python evals/roda.py --max-cost-usd 7 --ref origin/main --salvar-base
+python evals/roda.py --max-cost-usd 8 --ref origin/main --salvar-base
 ```
 
 Compare a rodada de antes de uma versão com a linha de base da anterior. Não é gravado resultado

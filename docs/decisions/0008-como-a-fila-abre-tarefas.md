@@ -1,6 +1,6 @@
 # 0008. A fila abre tarefas por um programa que chama `claude -p`
 
-Status: aceita · 2026-11-30
+Status: aceita · 2026-11-30 · o "pode abrir" na fila mudou na [0009](0009-uma-confirmacao-para-abrir-a-pr-na-fila.md)
 
 Corrigida em 30/11, depois do merge, sem mudar a decisão: o `evaluate` por branch conta o planejamento (a versão
 anterior dizia o contrário), e o custo de um turno retomado vem somado com o dos anteriores.

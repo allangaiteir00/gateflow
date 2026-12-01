@@ -39,6 +39,7 @@ O plano diz o objetivo da tarefa e o que conta como perda nela. Cabendo em duas 
 ## Paradas
 - **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.
 - **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo no chat. O hook do plugin ainda pede confirmação no app, e a negativa dele se resolve, não se contorna.
+- **Na fila** (o pedido da tarefa diz "Modo fila"; anote `- Modo: fila` no cabeçalho do plano) não há "implemento?". Antes do "pode abrir", pare só se houver o que escolher, se "Decisões" mandar perguntar ou se a issue estiver errada na base; desvio de caminho único segue e vai para a PR. Grave a parada em `Parada pendente` e termine com um relatório curto (o que fez, os desvios, o que decidir e, havendo, a lição proposta): é o que o dev lê. O "pode abrir" chega retomando a sessão, depois da confirmação dele no `gerente.py abrir`.
 
 ## Depois de abrir a PR
 - Ligue o Auto-fix da sessão sem perguntar, quando a ferramenta existir. Nunca ligue auto-merge nem faça merge.

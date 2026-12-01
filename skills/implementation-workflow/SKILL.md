@@ -106,6 +106,7 @@ sessão lê para apontar a tarefa e o portão do push e da PR, para saber que a 
 ```markdown
 # Plano da issue #<n> · <título curto>
 - Branch: <branch da tarefa>
+- Modo: fila (só na tarefa da fila: `rules.md`, "Paradas")
 - Estado: <estado do título>
 - Parada pendente: <"implemento?", "pode abrir" ou nenhuma>
 - Próximo passo: <uma frase>
