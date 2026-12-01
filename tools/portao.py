@@ -40,6 +40,7 @@ PUSH_COM_VALOR = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
 PR_COM_VALOR = {"-a", "--assignee", "-B", "--base", "-b", "--body", "-F", "--body-file", "-H", "--head", "-l",
                 "--label", "-m", "--milestone", "-p", "--project", "--recover", "-r", "--reviewer", "-T",
                 "--template", "-t", "--title", "-R", "--repo"}
+PR_APELIDOS = {"-B": "--base", "-H": "--head", "-F": "--body-file"}  # o gh vale o último, seja qual for a grafia
 # as opções com que o push liberado passa sem pergunta: nenhuma força, apaga ou leva outra coisa
 PUSH_LIBERADO = {"-u", "--set-upstream", "-q", "--quiet", "-v", "--verbose", "--porcelain", "--progress",
                  "--no-progress", "--atomic"}
@@ -204,8 +205,9 @@ def caminho(pasta, texto):
     return pasta / Path(texto).expanduser()
 
 
-def opcoes(args, com_valor):
-    """Separa as opções (nome → valor) dos argumentos soltos."""
+def opcoes(args, com_valor, apelidos=()):
+    """Separa as opções (nome → valor) dos argumentos soltos; o apelido curto entra com o nome longo."""
+    longos = dict(apelidos)
     marcas, soltos = {}, []
     resto = iter(args)
     for a in resto:
@@ -218,7 +220,7 @@ def opcoes(args, com_valor):
             for j in range(1, len(a)):  # curtas agrupadas: a primeira que pede valor leva o resto
                 nome = "-" + a[j]
                 if nome in com_valor:
-                    marcas[nome] = a[j + 1:].removeprefix("=") or next(resto, "")
+                    marcas[longos.get(nome, nome)] = a[j + 1:].removeprefix("=") or next(resto, "")
                     break
                 marcas[nome] = ""
         else:
@@ -324,17 +326,17 @@ def acoes(comando, ps, pasta):
                                 "ramos": le_push(onde, args[i + 1:]) or [],
                                 "simples": ref_simples(args[:i], args[i + 1:])})
         elif nome == "gh":
-            marcas, soltos = opcoes(args, PR_COM_VALOR)
+            marcas, soltos = opcoes(args, PR_COM_VALOR, PR_APELIDOS)
             if soltos[:2] not in (["pr", "create"], ["pr", "new"]) or marcas.keys() & {"--help", "--dry-run"}:
                 continue
-            cabeca = marcas.get("--head", marcas.get("-H", ""))
+            cabeca = marcas.get("--head", "")
             ramo = cabeca.rpartition(":")[2]
             if "$" in cabeca and ("$" in ramo or ramo.endswith((")", "}"))):
                 ramo = "$"  # a branch está em variável (o `:` pode ser de dentro dela): não dá para ler
-            base = marcas.get("--base", marcas.get("-B"))
+            base = marcas.get("--base")
             outro = marcas.keys() & {"--repo", "-R"} or "$" in (base or "") or ":" in cabeca
             achadas.append({"tipo": "gh pr create", "pasta": pasta, "ramos": [ramo or None], "base": base,
-                            "corpo": marcas.get("--body-file", marcas.get("-F")),
+                            "corpo": marcas.get("--body-file"),
                             "simples": None if outro else cabeca})
         elif tarefa := pedido_de_abrir(nome, args):
             achadas.append({"tipo": "abrir", "pasta": pasta, "tarefa": tarefa})

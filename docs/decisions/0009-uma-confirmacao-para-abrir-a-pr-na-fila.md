@@ -19,8 +19,9 @@ dia, só para a fila.
   base da fila: com bloqueio do `checks.py pr`, nega; sem bloqueio, pede a confirmação no app, dizendo que ela vale
   como o "pode abrir" e onde está a evidência. Se a linha inteira vai a essa pergunta, grava uma marca
   (`<pasta comum do git>/gateflow/abrir-<n>.json`) com a sessão, o turno e a branch.
-- O programa só libera a parada escrita exatamente "pode abrir", com a marca dela, e a gasta. Retoma a sessão da
-  tarefa com `GATEFLOW_ENVIO=<n>:<branch>:<base>` e sem `gh pr merge`.
+- O programa só libera a parada escrita exatamente "pode abrir", com a marca dela, e a gasta; o fim de cada turno
+  apaga a marca anterior à parada. O `abrir` não aceita `--base`, opção abreviada nem número em outro formato. Retoma
+  a sessão da tarefa com `GATEFLOW_ENVIO=<n>:<branch>:<base>` e sem `gh pr merge`.
 - Com a variável, o portão se cala só se tudo na linha é dessa tarefa e escrito inteiro,
   `git push -u origin <branch>:<branch>` sem forçar ou `gh pr create --head <branch> --base <base>`, e nada tem
   bloqueio. Sem o destino, a configuração do git (`remote.<nome>.push`) pode levar o envio a outra branch. No resto,

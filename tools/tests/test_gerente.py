@@ -618,6 +618,37 @@ class PodeAbrir(CasoGerente):
                 self.marca(2, ramo=ramo)
                 self.recusa_o_abrir("não diz a branch da tarefa")
 
+    def test_o_abrir_nao_troca_a_base_da_fila(self):
+        """O portão confere contra a base da fila, e a pergunta é sobre ela."""
+        self.parada()
+        self.marca(2)
+        for args in (("abrir", "2", "--base", "main"), ("--base", "main", "abrir", "2")):
+            with self.subTest(args):
+                self.assertIn("usa a base da fila", self.gerente(*args, codigo=1))
+        self.assertEqual(len(self.chamadas()), 1)
+        self.assertNotIn("envio", self.estado()["tarefas"]["2"])
+
+    def test_o_abrir_so_aceita_o_que_o_portao_le(self):
+        """Com outro número na linha, o portão perguntaria sobre uma tarefa e o programa liberaria outra."""
+        self.parada()
+        marca = self.marca(2)
+        for args in (("+2",), ("0_2",), (" 2",), ("--tet", "3", "2")):
+            with self.subTest(args):
+                self.gerente("abrir", *args, codigo=2)
+        self.assertTrue(marca.exists())
+        self.assertEqual(len(self.chamadas()), 1)
+
+    def test_o_fim_do_turno_apaga_a_marca_deixada_antes_da_parada(self):
+        """Um `abrir` que a própria sessão da tarefa tenta é recusado, mas o portão já anotou."""
+        self.roteiro("fila-2", parada="pode abrir?", estado="🔵 Coding")
+        self.epic(1, 2)
+        self.gerente("inicia", "1")
+        marca = self.marca(2)
+        self.espera_turnos()
+        self.gerente("acompanha")
+        self.assertFalse(marca.exists())
+        self.recusa_o_abrir("o portão não perguntou ao dev")
+
     def test_sem_processo_a_tarefa_nao_fica_liberada(self):
         self.parada()
         self.marca(2)

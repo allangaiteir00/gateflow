@@ -501,6 +501,19 @@ class Liberada(Base):
                 self.pergunta(f"gh pr create {opcoes} --title t -F corpo.md",
                               "`gh pr create --head feat/15-x --base develop`")
 
+    def test_com_as_duas_grafias_vale_a_ultima_como_no_gh(self):
+        for opcoes in ("--base develop -B main", "-B develop --base=main"):
+            with self.subTest(opcoes):
+                self.pergunta(f"gh pr create --head feat/15-x {opcoes} -F corpo.md",
+                              "`gh pr create --head feat/15-x --base develop`")
+        self.cala("gh pr create --head feat/15-x --base main -B develop -F corpo.md")
+        self.nega("gh pr create --head feat/15-x --base develop -F corpo.md --body-file falta.md", "--body-file")
+        self.git("branch", "feat/16-y", cwd=self.projeto)
+        self.plano("16", branch="feat/16-y")
+        self.evidencia("16")
+        # a branch conferida é a que o gh vai usar, e o corpo é o da outra tarefa
+        self.nega("gh pr create --head feat/15-x -H feat/16-y --base develop -F corpo.md", "(branch feat/16-y)")
+
     def test_um_envio_a_mais_na_linha_traz_a_pergunta(self):
         for resto in ("git push origin develop", "git push --delete origin feat/15-x", "git push origin :velha",
                       'gh pr create --head "$OUTRA" -F corpo.md'):

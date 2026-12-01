@@ -434,6 +434,8 @@ class Gerente:
             no_abrir = not erro and bool(re.fullmatch(r"pode abrir\W*", parada.casefold()))
             tarefa["parada"] = {"motivo": motivo, "curto": parada if parada and not erro else motivo,
                                 "abrir": no_abrir, "livre": bool(plano) and not erro and not parada}
+            # marca anterior a esta parada não é de uma pergunta sobre ela: o portão a grava até no pedido recusado
+            marca_do_abrir(self.comum, n).unlink(missing_ok=True)
             corpo = "\n".join([f"# #{n} · turno {k}", f"- {motivo}", f"- Sessão: {tarefa['sessao']}",
                                f"- Pasta: {tarefa['pasta']}", f"- Plano: {plano or 'sem plano'}", "", texto, ""])
             gasto, teto = self.gasto(tarefa), self.teto(tarefa)
@@ -963,6 +965,8 @@ class Gerente:
         """O "pode abrir" é o clique do dev na pergunta que o portão faz para este comando; sem a marca de que ela
         foi feita, para este turno e esta branch, nada é liberado."""
         self.exige_fila()
+        if self.base:  # o portão confere e pergunta sobre a base da fila
+            encerra(1, "o `abrir` usa a base da fila; rode sem o --base")
         if os.environ.get("GATEFLOW_PORTOES", "").strip() == "0":
             encerra(1, "o portão está desligado (GATEFLOW_PORTOES=0) e não pergunta; abra a sessão: "
                        f"`sessao {n}`")
@@ -1110,11 +1114,18 @@ class Gerente:
         self.mostra()
 
 
+def numero_do_abrir(texto):
+    """O número escrito como o portão o lê; com `+5` ou `5_0` ele não saberia de qual tarefa perguntar."""
+    if not re.fullmatch(r"#?\d+", texto):
+        raise argparse.ArgumentTypeError(f"número de issue inválido: {texto}")
+    return numero(texto)
+
+
 def argumentos():
     comum = argparse.ArgumentParser(add_help=False)
     # sem SUPPRESS, o padrão do subcomando apagaria o --base escrito antes dele
     comum.add_argument("--base", default=argparse.SUPPRESS)
-    ap = argparse.ArgumentParser(parents=[comum])
+    ap = argparse.ArgumentParser(parents=[comum], allow_abbrev=False)  # o portão não lê opção abreviada
     sub = ap.add_subparsers(dest="cmd")
     for nome in ("previa", "inicia"):
         p = sub.add_parser(nome, parents=[comum])
@@ -1130,8 +1141,8 @@ def argumentos():
     p.add_argument("issue", type=numero)
     p.add_argument("texto")
     p.add_argument("--teto", type=valor_em_dolar)
-    p = sub.add_parser("abrir", parents=[comum])
-    p.add_argument("issue", type=numero)
+    p = sub.add_parser("abrir", parents=[comum], allow_abbrev=False)
+    p.add_argument("issue", type=numero_do_abrir)
     p.add_argument("--teto", type=valor_em_dolar)
     for nome in ("sessao", "limpa", "libera"):
         sub.add_parser(nome, parents=[comum]).add_argument("issue", type=numero)
