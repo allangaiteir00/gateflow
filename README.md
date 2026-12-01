@@ -103,14 +103,16 @@ Sem argumento, ele mostra os epics com pendência e pergunta quais; com uma fila
 
 Quem coordena é um programa (`tools/gerente.py`), sem modelo: o chat só gasta quando você o chama ou quando o programa o acorda. Cada tarefa é uma sessão `claude -p`, em modo de permissão `auto`, no worktree `.claude/worktrees/fila-<n>`, com teto de **US$ 15 por tarefa** a preço de API (`--teto` muda; na assinatura, o uso conta no limite do plano) e até 5 em andamento (`--limite`). `--modelo` e `--esforco` valem para as tarefas; sem eles, o seu padrão.
 
+O chat que opera a fila não precisa de modelo caro. Recomendado: **Sonnet com esforço baixo**. Num ensaio de uma rodada por modelo, a preço de API, o Haiku mostrou os epics, fez a prévia, abriu as tarefas e repassou as paradas por menos de US$ 0,01 por conversa (errou uma opção na prévia e corrigiu sozinho; não chegou a repassar resposta a uma tarefa); o Sonnet com esforço baixo, que também repassou respostas, gastou de US$ 0,08 a 0,15 por conversa.
+
 | Quando | O que você faz |
 |---|---|
 | a tarefa para em "implemento?" ou noutra pergunta | responde no chat da fila, ou pede para abrir a sessão dela |
-| a tarefa para em "pode abrir" | abre a sessão com o comando que a fila mostra e responde nela: no `claude -p` o [portão](#limites) recusa o push. Dali em diante a fila não retoma essa sessão |
+| a tarefa para em "pode abrir" | abre a sessão com o comando que a fila mostra, responde nela e confirma o push e a abertura da PR, que o [portão](#portão-no-push-e-na-abertura-de-pr) pede (no `claude -p` ele recusaria). No primeiro uso do `claude` no terminal, a configuração inicial aparece antes. Dali em diante a fila não retoma essa sessão |
 | a PR está aberta | faz o merge; a fila o percebe em cerca de 2 minutos e abre o que ele liberou |
 | sobra pendência depois do merge | a `conferência · agente` roda sozinha numa sessão nova (teto de US$ 1 e 10 minutos, uma por PR de cada vez, sem `git push` nem `gh pr merge`); as outras só aparecem |
 
-Depois do merge, a fila copia o `temp/` da tarefa (plano e evidência) para `temp/fila/<n>/` da pasta principal e remove o worktree e a branch local. Ela mantém, e diz por quê, o que tiver mudança sem commit, commit que não foi na PR, arquivo ignorado pelo git que não se refaz, trava ou sessão aberta; resolvido, peça `limpa <n>`. Banco de dados e outros serviços ela não limpa.
+Depois do merge, a fila copia o `temp/` da tarefa (plano e evidência) para `temp/fila/<n>/` da pasta principal e remove o worktree e a branch local. Ela mantém, e diz por quê, o que tiver mudança sem commit, commit que não foi na PR, arquivo ignorado pelo git que não se refaz, trava ou sessão aberta (a que você abriu no app, arquive o chat); resolvido, peça `limpa <n>`. Banco de dados e outros serviços ela não limpa.
 
 Tarefa criada no epic com a fila rodando, ou bloqueio de fora dela, só entra com o seu sim. A que ficou sem PR (a sessão não abriu, ou você desistiu dela) abre de novo se você pedir para liberá-la; o worktree antigo sai pela mesma regra de cima.
 
