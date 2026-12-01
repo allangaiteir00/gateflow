@@ -41,6 +41,7 @@ ROTULOS = {"bloqueios": "Bloqueada por", "evitar": "Evitar ao mesmo tempo", "con
 LINHA_CANONICA = re.compile(r"[-*+] \*\*[^*]+?(?::\*\*|\*\*:)(.*)")
 NOVO_BLOCO = re.compile(r"(?:[-*+]|\d+\.)\s|#{1,6}\s|\||<")
 NADA = re.compile(r"(?i)(?:nada|nenhuma|nenhum)(?:, pode começar já)?")
+ESPERAS = re.compile(r"(?i)depois\s+de\s+(#\d+(?:\s*(?:,|\be\b)\s*(?:de\s+)?#\d+)*)")
 LISTA = re.compile(r"#\d+(?:(?:\s*[,;]\s*(?:e\s+)?|\s+e\s+)#\d+)*")
 CAIXA_ABERTA = re.compile(r"\s*(?:[-*+]|\d+\.)\s*\[ ?\]\s*(.*)")
 ITEM = re.compile(rf"(?i)({TIPOS_DE_PENDENCIA}) · (agente|dev) · (.+)")
@@ -522,7 +523,7 @@ class Fila:
                 achados.append(SimpleNamespace(
                     tipo=item[1].lower() if item else None, dono=item[2].lower() if item else None,
                     texto=item[3] if item else caixa[1], caixa=caixa[1], pr=pr,
-                    esperas=[int(n) for n in re.findall(r"depois de #(\d+)", caixa[1])]))
+                    esperas=[int(n) for lista in ESPERAS.findall(caixa[1]) for n in re.findall(r"\d+", lista)]))
         return achados
 
     def escreve_item(self, item, quem):

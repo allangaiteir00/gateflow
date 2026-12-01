@@ -877,6 +877,16 @@ class Caixas(CasoFila):
         (linha,) = self.pendencias(self.ok("escopo", "1"))
         self.assertIn("espera cumprida (#61)", linha)
 
+    def test_a_espera_vale_para_todos_os_numeros_da_lista(self):
+        self.epic(1, 2)
+        self.issue(2, aberta=False)
+        self.pr(50, "Closes #2\n\n## Pendências\n\n- [ ] espera · agente · medir · Depois de #61, #62 e de #63")
+        for n in (61, 62, 63):
+            self.pr(n, "sem closes", base="main")
+        (linha,) = self.pendencias(self.ok("escopo", "1"))
+        for n in (61, 62, 63):
+            self.assertIn(f"espera cumprida (#{n})", linha)
+
 
 class SoLe(CasoFila):
     def test_o_github_so_e_consultado_e_so_o_registro_e_escrito(self):

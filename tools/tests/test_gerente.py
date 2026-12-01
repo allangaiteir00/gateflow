@@ -2,15 +2,19 @@
 import json
 import os
 import re
+import runpy
+import shutil
 import subprocess
 import sys
 import time
 import unittest
 from unittest import mock
 
+from apoio import TOOLS
 from test_fila import URL, CasoFila
 
 POPEN_REAL = subprocess.Popen
+WHICH_REAL = shutil.which
 FALSO = "claude-falso"
 
 # lê o roteiro da pasta em que roda, anota o chamado, grava o plano e devolve o evento `result`
@@ -64,8 +68,10 @@ class CasoGerente(CasoFila):
         self.filhos = []
         self.ao_dormir = []
         self.adiante = 0
+        self.claude_no_path = "claude"
         monotonico, relogio = time.monotonic, time.time
         for alvo, falso in (("subprocess.Popen", self._popen), ("time.sleep", self._dorme),
+                            ("shutil.which", self._which),
                             ("time.monotonic", lambda: monotonico() + self.adiante),
                             ("time.time", lambda: relogio() + self.adiante)):
             troca = mock.patch(alvo, falso)
@@ -79,6 +85,15 @@ class CasoGerente(CasoFila):
         processo = POPEN_REAL([sys.executable, str(self.falso / "claude.py"), *cmd[1:]], *args, **kwargs)
         self.filhos.append(processo)
         return processo
+
+    def _which(self, nome, *args, **kwargs):
+        return self.claude_no_path if nome == "claude" else WHICH_REAL(nome, *args, **kwargs)
+
+    def grava_estado(self, dados):
+        (self.raiz / ".git" / "gateflow" / "gerente.json").write_text(json.dumps(dados), encoding="utf-8")
+
+    def fila_gravada(self):
+        return json.loads(self.registro.read_text(encoding="utf-8"))
 
     def _dorme(self, segundos):
         if segundos < 1:
@@ -181,6 +196,12 @@ class Abertura(CasoGerente):
         self.assertEqual(self.chamadas("fila-4"), [])
         self.assertEqual(self.git("status", "--porcelain", cwd=self.raiz), "")
 
+    def test_temp_nao_ignorado_pelo_projeto_vai_para_o_exclude_da_raiz(self):
+        self.escreve(self.raiz, ".gitignore", "")
+        self.abre(2)
+        exclui = (self.raiz / ".git" / "info" / "exclude").read_text(encoding="utf-8").splitlines()
+        self.assertIn("/temp/", exclui)
+
     def test_fila_retomada_nao_abre_a_mesma_tarefa_duas_vezes(self):
         self.abre(2, 3)
         self.gerente("inicia", "1")
@@ -201,6 +222,7 @@ class Abertura(CasoGerente):
         self.adiante += 61
         saida = self.gerente("acompanha")
         self.assertIn("#2 · a sessão foi reservada e não chegou a abrir", saida)
+        self.assertIn("`libera 2`", saida)
         self.assertEqual(len(self.chamadas()), 1)
 
     def test_pasta_que_ja_existe_nao_vira_sessao(self):
@@ -211,12 +233,19 @@ class Abertura(CasoGerente):
         self.assertEqual(self.chamadas(), [])
         self.assertEqual(json.loads(self.registro.read_text(encoding="utf-8"))["abertas"], {})
         self.assertTrue((self.pasta(2) / "meu.txt").is_file())
+        resumo = self.gerente()
+        self.assertIn("pronta e não aberta: #2 · a pasta", resumo)
+        self.assertIn("resolvido o motivo, rode `acompanha`", resumo)
+        (self.pasta(2) / "meu.txt").unlink()
+        self.pasta(2).rmdir()
+        self.assertIn("abri #2", self.gerente("acompanha"))
+        self.assertEqual(self.estado()["falhas"], {})
 
     def test_falha_ao_abrir_desfaz_a_reserva(self):
         self.epic(1, 2)
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_EXECPATH": str(self.tmp / "nao-existe")}):
             saida = self.gerente("inicia", "1")
-        self.assertIn("não consegui abrir #2", saida)
+        self.assertIn("não abri #2", saida)
         self.assertEqual(json.loads(self.registro.read_text(encoding="utf-8"))["abertas"], {})
         self.assertEqual(self.estado()["tarefas"], {})
         self.assertFalse(self.pasta(2).exists())
@@ -229,6 +258,78 @@ class Abertura(CasoGerente):
         dados["espera"] = {"pid": pai, "batida": time.time()}
         arquivo.write_text(json.dumps(dados), encoding="utf-8")
         self.assertIn("já há um acompanhamento", self.gerente("acompanha", codigo=1))
+
+    def test_sem_subcomando_colhe_o_que_acabou(self):
+        self.epic(1, 2)
+        self.gerente("inicia", "1")
+        self.espera_turnos()
+        saida = self.gerente()
+        self.assertIn('#2 parou em "implemento?"', saida)
+        self.assertIn("com você: #2", saida)
+
+    def test_previa_e_escopo_novo_voltam_a_base_padrao(self):
+        self.abre(2)
+        dados = self.fila_gravada()
+        dados["base"] = "main"
+        self.registro.write_text(json.dumps(dados), encoding="utf-8")
+        self.assertIn("base develop", self.gerente("previa", "1"))
+        self.gerente("inicia", "1")
+        self.assertEqual(self.fila_gravada()["base"], "")
+
+    def test_opcoes_da_fila_gravada_ficam_quando_nao_sao_pedidas(self):
+        self.epic(1, 2)
+        self.gerente("inicia", "1", "--teto", "3", "--modelo", "sonnet")
+        self.espera_turnos()
+        saida = self.gerente("inicia", "1")
+        self.assertIn("mantido da fila gravada: teto US$ 3,00, modelo sonnet", saida)
+        self.gerente("inicia", "1", "--modelo", "haiku")
+        opcoes = self.estado()["opcoes"]
+        self.assertEqual((opcoes["teto"], opcoes["modelo"]), (3.0, "haiku"))
+
+    def test_tarefa_nova_no_epic_entra_com_o_sim_do_dev(self):
+        self.abre(2)
+        self.epic(1, 2, 3)
+        self.assertIn("inclui 3", self.gerente("acompanha"))
+        self.assertEqual(self.chamadas("fila-3"), [])
+        self.assertIn("na fila: #3", self.gerente("inclui", "3"))
+        self.gerente("acompanha")
+        self.espera_turnos()
+        self.assertEqual(len(self.chamadas("fila-3")), 1)
+
+    def test_libera_apaga_o_worktree_limpo_e_a_tarefa_abre_de_novo(self):
+        self.abre(2)
+        saida = self.gerente("libera", "2")
+        self.assertIn("liberada: #2", saida)
+        self.assertNotIn("mantido", saida)
+        self.assertFalse(self.pasta(2).exists())
+        self.assertTrue((self.raiz / "temp" / "fila" / "2" / "temp" / "plano-2.md").is_file())
+        self.assertEqual(self.estado()["tarefas"], {})
+        self.assertEqual(self.fila_gravada()["abertas"], {})
+        self.gerente("acompanha")
+        self.espera_turnos()
+        primeira, segunda = self.chamadas("fila-2")
+        self.assertNotEqual(primeira["sessao"], segunda["sessao"])
+
+    def test_libera_recusa_sessao_aberta_e_mantem_worktree_com_mudanca(self):
+        self.abre(2)
+        arquivo = self.sessao_viva(pasta=self.pasta(2))
+        self.assertIn("está aberta em outro lugar", self.gerente("libera", "2", codigo=1))
+        arquivo.unlink()
+        self.escreve(self.pasta(2), "rascunho.txt", "não commitado")
+        saida = self.gerente("libera", "2")
+        self.assertRegex(saida, r"mantido: #2 · .*mudança sem commit")
+        self.assertTrue((self.pasta(2) / "rascunho.txt").is_file())
+
+    def test_ambiente_guarda_a_configuracao_do_usuario(self):
+        ambiente = runpy.run_path(str(TOOLS / "gerente.py"))["ambiente"]
+        variaveis = {"CLAUDECODE": "1", "CLAUDE_CODE_GIT_BASH_PATH": "x", "CLAUDE_CODE_USE_BEDROCK": "1",
+                     "CLAUDE_CODE_HOST_SESSION_ID": "x", "ANTHROPIC_BASE_URL": "x", "CLAUDE_CODE_OAUTH_TOKEN": "x",
+                     "OUTRA": "x"}
+        ficam = {"CLAUDE_CODE_GIT_BASH_PATH", "CLAUDE_CODE_USE_BEDROCK", "OUTRA"}
+        do_terminal = {"ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN"}
+        for entrada, esperadas in (("claude-desktop", ficam), ("cli", ficam | do_terminal)):
+            with mock.patch.dict(os.environ, {**variaveis, "CLAUDE_CODE_ENTRYPOINT": entrada}):
+                self.assertEqual(set(variaveis) & set(ambiente()), esperadas, entrada)
 
 
 class Paradas(CasoGerente):
@@ -269,6 +370,25 @@ class Paradas(CasoGerente):
         self.assertIn("é sua", self.gerente("responde", "2", "pode abrir", codigo=1))
         self.assertEqual(len(self.chamadas()), 1)
 
+    def test_claude_fora_do_path_sai_com_o_caminho_do_executavel(self):
+        self.claude_no_path = None
+        self.abre(2)
+        sessao = self.chamadas()[0]["sessao"]
+        self.assertIn(f'& "{FALSO}" --resume {sessao}', self.gerente("sessao", "2"))
+
+    def test_numero_de_processo_reaproveitado_nao_e_o_turno(self):
+        self.abre(2)
+        nascimento = runpy.run_path(str(TOOLS / "gerente.py"))["nascimento"]
+        pai = os.getppid()
+        for nasceu, acabou in ((nascimento(pai), False), ("outro", True)):
+            dados = self.estado()
+            turno = dados["tarefas"]["2"]["turnos"][-1]
+            turno.pop("fim", None)
+            turno.update(pid=pai, nasceu=nasceu)
+            self.grava_estado(dados)
+            self.gerente()
+            self.assertEqual("fim" in self.estado()["tarefas"]["2"]["turnos"][-1], acabou, nasceu)
+
     def test_sessao_entregue_ao_dev_nao_e_retomada(self):
         self.abre(2)
         saida = self.gerente("sessao", "2")
@@ -291,7 +411,7 @@ class Paradas(CasoGerente):
         self.roteiro("fila-3", tipo="error_max_budget_usd", custo=15.0)
         self.roteiro("fila-4", tipo="error_during_execution")
         self.roteiro("fila-5", plano=False)
-        self.roteiro("fila-6", parada="nenhuma", estado="🔵 Coding")
+        self.roteiro("fila-6", parada="Nenhum.", estado="🔵 Coding")
         saida = self.abre(2, 3, 4, 5, 6)
         self.assertRegex(saida, r"#2 turno interrompido, sem resultado")
         self.assertRegex(saida, r"#3 o teto de gasto acabou")
@@ -346,8 +466,30 @@ class DepoisDoMerge(CasoGerente):
         self.escreve(self.pasta(2), "rascunho.txt", "não commitado")
         self.mantem("mudança sem commit")
         (self.pasta(2) / "rascunho.txt").unlink()
-        self.assertIn("#2 limpa", self.gerente("limpa", "2"))
+        saida = self.gerente("limpa", "2")
+        self.assertIn("#2 limpa", saida)
+        self.assertIn("título:", saida)
         self.assertFalse(self.pasta(2).exists())
+        self.assertIn("título:", self.gerente("limpa", "2"))
+
+    def test_link_ja_copiado_nao_impede_a_limpeza(self):
+        self.abre(2)
+        self.entrega(2)
+        try:
+            os.symlink("plano-2.md", self.pasta(2) / "temp" / "atalho.md")
+        except OSError:
+            self.skipTest("sem permissão para criar link")
+        self.escreve(self.pasta(2), "rascunho.txt", "não commitado")
+        self.gerente("acompanha")
+        (self.pasta(2) / "rascunho.txt").unlink()
+        self.assertIn("#2 limpa", self.gerente("limpa", "2"))
+
+    def test_branch_apagada_na_limpeza_nao_derruba_o_resumo(self):
+        self.abre(2)
+        self.entrega(2)
+        saida = self.gerente("acompanha")
+        self.assertIn("#2 limpa", saida)
+        self.assertNotIn("não consegui comparar", saida)
 
     def test_arquivo_ignorado_que_nao_se_refaz_mantem(self):
         self.abre(2)
@@ -419,6 +561,7 @@ class Pendencias(CasoGerente):
         self.assertEqual(args[args.index("--max-budget-usd") + 1], "1.00")
         self.assertIn("Bash(git push:*)", args)
         self.assertIn("PowerShell(gh pr merge:*)", args)
+        self.assertIn("condição escrita ainda não cumprida", conferencia["pedido"])
         self.assertEqual(list((self.raiz / ".claude" / "worktrees").glob("fila-conf-*")), [])
         self.gerente("acompanha")
         self.assertEqual(len(self.chamadas("fila-conf-*")), 1)
@@ -428,8 +571,62 @@ class Pendencias(CasoGerente):
         ramo, sha = self.trabalha(2)
         self.mergeia(ramo)
         self.pr(52, "Closes #2\n\n" + self.CORPO, cabeca=ramo, ponta=sha, fork=True)
-        self.gerente("acompanha")
+        saida = self.gerente("acompanha")
+        self.assertEqual(len(self.pendencias(saida)), 3, saida)
+        self.espera_turnos()
+        self.assertEqual(self.estado()["pendencias"], {})
         self.assertEqual(self.chamadas("fila-conf-*"), [])
+
+    def test_conferencia_do_dev_nao_roda(self):
+        self.abre(2)
+        self.entrega(2, "## Pendências\n\n- [ ] conferência · dev · olhar a tela")
+        self.gerente("acompanha")
+        self.assertEqual(self.estado()["pendencias"], {})
+
+    def test_uma_conferencia_por_pr_de_cada_vez(self):
+        self.abre(2)
+        self.entrega(2, "## Pendências\n\n- [ ] conferência · agente · a primeira\n"
+                        "- [ ] conferência · agente · a segunda")
+        self.gerente("acompanha")
+        self.assertEqual(len(self.estado()["pendencias"]), 1)
+        self.espera_turnos()
+        self.gerente("acompanha")
+        self.espera_turnos()
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 2)
+
+    def test_caixa_que_ganhou_resultado_sem_marcar_nao_roda_de_novo(self):
+        self.abre(2)
+        ramo, sha = self.trabalha(2)
+        self.mergeia(ramo)
+        corpo = "Closes #2\n\n## Pendências\n\n- [ ] conferência · agente · conferir"
+        self.pr(52, corpo, cabeca=ramo, ponta=sha)
+        self.gerente("acompanha")
+        self.espera_turnos()
+        self.prs[-1]["body"] = corpo + " — não deu: sem rede"  # a mesma PR, com o corpo editado
+        self.gerente("acompanha")
+        self.gerente("acompanha")
+        self.espera_turnos()
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 1)
+
+    def test_conferencia_que_nao_abre_e_tentada_de_novo(self):
+        self.abre(2)
+        self.entrega(2, "## Pendências\n\n- [ ] conferência · agente · conferir")
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_EXECPATH": str(self.tmp / "nao-existe")}):
+            saida = self.gerente("acompanha")
+        self.assertIn("não consegui rodar a conferência", saida)
+        self.assertEqual(self.estado()["pendencias"], {})
+        self.assertEqual(list((self.raiz / ".claude" / "worktrees").glob("fila-conf-*")), [])
+        self.gerente("acompanha")
+        self.espera_turnos()
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 1)
+        # interrompida entre gravar o registro e abrir o processo
+        dados = self.estado()
+        (registro,) = dados["pendencias"].values()
+        registro.update(turnos=[], reservada=0)
+        self.grava_estado(dados)
+        self.gerente("acompanha")
+        self.espera_turnos()
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 2)
 
     def test_conferencia_que_passa_do_prazo_e_parada(self):
         self.abre(2)

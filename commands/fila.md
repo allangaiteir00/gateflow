@@ -14,7 +14,7 @@ Você só opera o programa `python "${CLAUDE_PLUGIN_ROOT}/tools/gerente.py" <sub
 4. Com o sim: `inicia <n>...`, com as opções que o dev pediu e mais nenhuma.
 
 ## Acompanhar
-Saída que pede `acompanha`: rode-o em segundo plano (`run_in_background`) e encerre o turno, sem esperar nem consultar o processo. Quando ele acabar, leia só a saída dele, repasse e rode-o de novo se ela pedir. Recusa porque já há um rodando: nada a fazer.
+Saída com a linha "continuar: rode `acompanha`": rode o `acompanha` em segundo plano (`run_in_background`) e encerre o turno, sem esperar nem consultar o processo. Quando ele acabar, leia só a saída dele, repasse e rode-o de novo se ela trouxer a linha. Recusa porque já há um rodando: nada a fazer.
 
 ## O que dizer
 - Uma linha por acontecimento novo (parada, pendência, conferência, worktree mantido), com o link, o caminho, o gasto e a forma de responder que o programa deu, e uma linha com o que está rodando e o que está com o dev. Sem resumo nem comentário.
@@ -24,9 +24,12 @@ Saída que pede `acompanha`: rode-o em segundo plano (`run_in_background`) e enc
 ## Quando o dev responde
 | O dev | Subcomando |
 |---|---|
-| responde uma parada | `responde <n> -`, com o texto dele, sem mudar, pela entrada padrão (heredoc no `Bash`); `--teto USD` se ele aumentar o teto |
+| responde uma parada | `responde <n> -`, com o texto dele, sem mudar, pela entrada padrão: no `Bash`, heredoc com o delimitador entre aspas (`<<'FIM'`; troque o `FIM` se ele aparecer no texto); `--teto USD` se ele aumentar o teto |
 | quer abrir a sessão da tarefa | `sessao <n>`; mostre os comandos que ele imprimir |
 | resolveu o que segurava um worktree | `limpa <n>` |
+| resolveu o que impedia abrir uma tarefa | `acompanha` |
+| diz sim à tarefa nova ou ao bloqueio de fora que o programa apontou | `inclui <n>...` |
+| manda abrir de novo a tarefa que ficou sem PR | `libera <n>` |
 | manda encerrar com pendência | `encerra` |
 
 Depois de qualquer um, vale o "Acompanhar".
