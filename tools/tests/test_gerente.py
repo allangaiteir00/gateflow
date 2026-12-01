@@ -1,0 +1,684 @@
+"""O gerenciador com um `claude` falso (um processo de verdade) e o git de verdade."""
+import json
+import os
+import re
+import runpy
+import shutil
+import subprocess
+import sys
+import time
+import unittest
+from unittest import mock
+
+from apoio import TOOLS
+from test_fila import URL, CasoFila
+
+POPEN_REAL = subprocess.Popen
+WHICH_REAL = shutil.which
+FALSO = "claude-falso"
+
+# lê o roteiro da pasta em que roda, anota o chamado, grava o plano e devolve o evento `result`
+CLAUDE_FALSO = r'''
+import json, os, sys, time
+from pathlib import Path
+
+dados = Path(os.environ["FALSO_DIR"])
+pasta, args = Path.cwd(), sys.argv[1:]
+pedido = sys.stdin.buffer.read().decode("utf-8")
+sessao = args[args.index("--resume" if "--resume" in args else "--session-id") + 1]
+registro = Path(os.environ["FALSO_REGISTRO"])
+abertas = json.loads(registro.read_text(encoding="utf-8"))["abertas"] if registro.exists() else {}
+chamada = {"pasta": pasta.name, "args": args, "pedido": pedido, "sessao": sessao,
+           "reservada": sessao in abertas.values()}
+feitas = len(list(dados.glob(f"chamada-{pasta.name}-*.json")))
+(dados / f"chamada-{pasta.name}-{feitas + 1}.json").write_text(json.dumps(chamada), encoding="utf-8")
+roteiro = dados / f"{pasta.name}.json"
+r = json.loads(roteiro.read_text(encoding="utf-8")) if roteiro.exists() else {}
+time.sleep(r.get("dorme", 0))
+n =pasta.name.removeprefix("fila-")
+if n.isdigit() and r.get("plano", True):
+    (pasta / "temp").mkdir(exist_ok=True)
+    (pasta / "temp" / f"plano-{n}.md").write_text(
+        f"# Plano da issue #{n}\n- Estado: {r.get('estado', '⚪ Planning')}\n"
+        f"- Parada pendente: {r.get('parada', 'implemento?')}\n", encoding="utf-8")
+print(json.dumps({"type": "system", "subtype": "init", "session_id": sessao}))
+if r.get("sem_resultado"):
+    print("caiu no meio")
+else:
+    tipo = r.get("tipo", "success")
+    print(json.dumps({"type": "result", "subtype": tipo, "is_error": tipo != "success", "session_id": sessao,
+                      "total_cost_usd": r.get("custo", 0.25), "result": r.get("texto", "TEXTO-DA-TAREFA")}))
+'''
+
+
+class CasoGerente(CasoFila):
+    def setUp(self):
+        super().setUp()
+        self.falso = self.tmp / "falso"
+        self.falso.mkdir()
+        (self.falso / "claude.py").write_text(CLAUDE_FALSO, encoding="utf-8")
+        config = self.casa / ".claude"
+        (config / "sessions").mkdir(parents=True)
+        self.registro = self.raiz / ".git" / "gateflow" / "fila.json"
+        ambiente = mock.patch.dict(os.environ, {
+            "CLAUDE_CODE_EXECPATH": FALSO, "CLAUDE_CONFIG_DIR": str(config),
+            "FALSO_DIR": str(self.falso), "FALSO_REGISTRO": str(self.registro)})
+        ambiente.start()
+        self.addCleanup(ambiente.stop)
+        self.filhos = []
+        self.ao_dormir = []
+        self.adiante = 0
+        self.claude_no_path = "claude"
+        monotonico, relogio = time.monotonic, time.time
+        for alvo, falso in (("subprocess.Popen", self._popen), ("time.sleep", self._dorme),
+                            ("shutil.which", self._which),
+                            ("time.monotonic", lambda: monotonico() + self.adiante),
+                            ("time.time", lambda: relogio() + self.adiante)):
+            troca = mock.patch(alvo, falso)
+            troca.start()
+            self.addCleanup(troca.stop)
+        self.addCleanup(self.espera_turnos)
+
+    def _popen(self, cmd, *args, **kwargs):
+        if cmd[0] != FALSO:
+            return POPEN_REAL(cmd, *args, **kwargs)
+        processo = POPEN_REAL([sys.executable, str(self.falso / "claude.py"), *cmd[1:]], *args, **kwargs)
+        self.filhos.append(processo)
+        return processo
+
+    def _which(self, nome, *args, **kwargs):
+        return self.claude_no_path if nome == "claude" else WHICH_REAL(nome, *args, **kwargs)
+
+    def grava_estado(self, dados):
+        (self.raiz / ".git" / "gateflow" / "gerente.json").write_text(json.dumps(dados), encoding="utf-8")
+
+    def fila_gravada(self):
+        return json.loads(self.registro.read_text(encoding="utf-8"))
+
+    def _dorme(self, segundos):
+        if segundos < 1:
+            return
+        self.adiante += segundos
+        self.espera_turnos()
+        self.assertLess(self.adiante, 3600, "o acompanhamento não voltou")
+        if self.ao_dormir:
+            self.ao_dormir.pop(0)()
+
+    def espera_turnos(self):
+        for processo in self.filhos:
+            processo.wait(timeout=60)
+
+    def gerente(self, *args, codigo=0):
+        r = self.roda("gerente.py", *args, cwd=self.raiz)
+        self.assertEqual(r.codigo, codigo, r.saida)
+        return r.saida
+
+    def roteiro(self, nome, **dados):
+        (self.falso / f"{nome}.json").write_text(json.dumps(dados), encoding="utf-8")
+
+    def chamadas(self, nome="*"):
+        arquivos = sorted(self.falso.glob(f"chamada-{nome}-*.json"))
+        return [json.loads(a.read_text(encoding="utf-8")) for a in arquivos]
+
+    def estado(self):
+        return json.loads((self.raiz / ".git" / "gateflow" / "gerente.json").read_text(encoding="utf-8"))
+
+    def pasta(self, n):
+        return self.raiz / ".claude" / "worktrees" / f"fila-{n}"
+
+    def abre(self, *tarefas):
+        """Epic #1 com as tarefas; abre, espera os turnos e lê as paradas."""
+        self.epic(1, *tarefas)
+        self.gerente("inicia", "1")
+        self.espera_turnos()
+        return self.gerente("acompanha")
+
+    def trabalha(self, n):
+        """Na pasta da tarefa: branch com um commit, enviado ao remoto."""
+        pasta, ramo = self.pasta(n), f"feat/{n}-algo"
+        self.git("switch", "-q", "-c", ramo, cwd=pasta)
+        self.escreve(pasta, f"entrega-{n}.txt", "feito")
+        sha = self.commita(pasta, f"entrega {n}")
+        self.git("push", "-q", "origin", ramo, cwd=pasta)
+        return ramo, sha
+
+    def entrega(self, n, corpo=""):
+        ramo, sha = self.trabalha(n)
+        self.mergeia(ramo)
+        self.pr(50 + n, f"Closes #{n}\n\n{corpo}", cabeca=ramo, ponta=sha)
+        return ramo
+
+    def sessao_viva(self, sessao="outra", pasta=None):
+        arquivo = self.casa / ".claude" / "sessions" / "1.json"
+        arquivo.write_text(json.dumps({"pid": os.getpid(), "sessionId": sessao,
+                                       "cwd": str(pasta or self.tmp)}), encoding="utf-8")
+        return arquivo
+
+
+class Abertura(CasoGerente):
+    def test_previa_mostra_e_nao_grava_nem_abre(self):
+        self.epic(1, 2, 3)
+        self.issue(3, "- **Bloqueada por:** #2.")
+        saida = self.gerente("previa", "1")
+        self.assertIn("nada foi gravado nem aberto", saida)
+        self.assertIn("pronta #2", saida)
+        self.assertIn("esperando #3 · espera #2", saida)
+        self.assertFalse(self.registro.exists())
+        self.assertFalse((self.raiz / ".git" / "gateflow" / "gerente.json").exists())
+        self.assertFalse((self.raiz / ".claude").exists())
+        self.assertEqual(self.chamadas(), [])
+
+    def test_sem_fila_mostra_os_epics_e_o_acompanhamento_recusa(self):
+        self.epic(1, 2)
+        self.assertIn("#1 · 1 pendentes", self.gerente())
+        self.assertIn("sem fila gravada", self.gerente("acompanha", codigo=1))
+        self.assertEqual(self.chamadas(), [])
+
+    def test_abre_as_prontas_cada_uma_no_seu_worktree_com_a_reserva_gravada(self):
+        self.epic(1, 2, 3, 4)
+        self.issue(4, "- **Bloqueada por:** #2.")
+        saida = self.gerente("inicia", "1", "--modelo", "sonnet", "--esforco", "low")
+        self.espera_turnos()
+        self.assertIn("rodando: #2, #3", saida)
+        self.assertIn("esperando #4 · espera #2", saida)
+        self.assertIn("título: 🔵 · fila · 2 rodando, 0 com você", saida)
+        for n in (2, 3):
+            (chamada,) = self.chamadas(f"fila-{n}")
+            self.assertTrue(chamada["reservada"], "o processo abriu antes de a sessão ir para o registro")
+            self.assertTrue(chamada["pedido"].startswith(f"/gateflow:start {n}\n"), chamada["pedido"])
+            args = " ".join(chamada["args"])
+            for trecho in ("-p --output-format stream-json --verbose", "--permission-mode auto",
+                           "--max-budget-usd 15.00", f"--session-id {chamada['sessao']}", "--model sonnet",
+                           "--effort low"):
+                self.assertIn(trecho, args)
+            self.assertEqual(self.git("rev-parse", "HEAD", cwd=self.pasta(n)),
+                             self.git("rev-parse", "origin/develop", cwd=self.raiz))
+        self.assertEqual(self.chamadas("fila-4"), [])
+        self.assertEqual(self.git("status", "--porcelain", cwd=self.raiz), "")
+
+    def test_plugin_de_uma_pasta_toma_o_lugar_do_instalado(self):
+        self.epic(1, 2)
+        self.gerente("inicia", "1", "--plugin", str(self.falso))
+        self.espera_turnos()
+        (chamada,) = self.chamadas("fila-2")
+        args = chamada["args"]
+        self.assertEqual(args[args.index("--plugin-dir") + 1], str(self.falso))
+        trocados = json.loads(args[args.index("--settings") + 1])["enabledPlugins"]
+        self.assertEqual(trocados, {"gateflow@gateflow": False, "gateflow@inline": True})
+
+    def test_temp_nao_ignorado_pelo_projeto_vai_para_o_exclude_da_raiz(self):
+        self.escreve(self.raiz, ".gitignore", "")
+        self.abre(2)
+        exclui = (self.raiz / ".git" / "info" / "exclude").read_text(encoding="utf-8").splitlines()
+        self.assertIn("/temp/", exclui)
+
+    def test_fila_retomada_nao_abre_a_mesma_tarefa_duas_vezes(self):
+        self.abre(2, 3)
+        self.gerente("inicia", "1")
+        self.espera_turnos()
+        self.gerente("acompanha")
+        self.gerente()
+        self.assertEqual([c["pasta"] for c in self.chamadas()], ["fila-2", "fila-3"])
+
+    def test_reserva_sem_processo_avisa_so_depois_de_um_tempo_e_nao_reabre(self):
+        self.epic(1, 2)
+        self.gerente("inicia", "1")
+        self.espera_turnos()
+        dados = self.estado()
+        dados["tarefas"]["2"]["turnos"] = []  # como se o programa tivesse caído antes de abrir o processo
+        arquivo = self.raiz / ".git" / "gateflow" / "gerente.json"
+        arquivo.write_text(json.dumps(dados), encoding="utf-8")
+        self.assertNotIn("não chegou a abrir", self.gerente("acompanha"))
+        self.adiante += 61
+        saida = self.gerente("acompanha")
+        self.assertIn("#2 · a sessão foi reservada e não chegou a abrir", saida)
+        self.assertIn("`libera 2`", saida)
+        self.assertEqual(len(self.chamadas()), 1)
+
+    def test_pasta_que_ja_existe_nao_vira_sessao(self):
+        self.epic(1, 2)
+        self.escreve(self.pasta(2), "meu.txt", "guardar")
+        saida = self.gerente("inicia", "1")
+        self.assertIn("não abri #2", saida)
+        self.assertEqual(self.chamadas(), [])
+        self.assertEqual(json.loads(self.registro.read_text(encoding="utf-8"))["abertas"], {})
+        self.assertTrue((self.pasta(2) / "meu.txt").is_file())
+        resumo = self.gerente()
+        self.assertIn("pronta e não aberta: #2 · a pasta", resumo)
+        self.assertIn("resolvido o motivo, rode `acompanha`", resumo)
+        (self.pasta(2) / "meu.txt").unlink()
+        self.pasta(2).rmdir()
+        self.assertIn("abri #2", self.gerente("acompanha"))
+        self.assertEqual(self.estado()["falhas"], {})
+
+    def test_falha_ao_abrir_desfaz_a_reserva(self):
+        self.epic(1, 2)
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_EXECPATH": str(self.tmp / "nao-existe")}):
+            saida = self.gerente("inicia", "1")
+        self.assertIn("não abri #2", saida)
+        self.assertEqual(json.loads(self.registro.read_text(encoding="utf-8"))["abertas"], {})
+        self.assertEqual(self.estado()["tarefas"], {})
+        self.assertFalse(self.pasta(2).exists())
+
+    def test_um_acompanhamento_por_vez(self):
+        self.abre(2)
+        arquivo = self.raiz / ".git" / "gateflow" / "gerente.json"
+        dados = self.estado()
+        pai = os.getppid()
+        dados["espera"] = {"pid": pai, "batida": time.time()}
+        arquivo.write_text(json.dumps(dados), encoding="utf-8")
+        self.assertIn("já há um acompanhamento", self.gerente("acompanha", codigo=1))
+
+    def test_sem_subcomando_colhe_o_que_acabou(self):
+        self.epic(1, 2)
+        self.gerente("inicia", "1")
+        self.espera_turnos()
+        saida = self.gerente()
+        self.assertIn('#2 parou em "implemento?"', saida)
+        self.assertIn("com você: #2", saida)
+
+    def test_previa_e_escopo_novo_voltam_a_base_padrao(self):
+        self.abre(2)
+        dados = self.fila_gravada()
+        dados["base"] = "main"
+        self.registro.write_text(json.dumps(dados), encoding="utf-8")
+        self.assertIn("base develop", self.gerente("previa", "1"))
+        self.gerente("inicia", "1")
+        self.assertEqual(self.fila_gravada()["base"], "")
+
+    def test_opcoes_da_fila_gravada_ficam_quando_nao_sao_pedidas(self):
+        self.epic(1, 2)
+        self.gerente("inicia", "1", "--teto", "3", "--modelo", "sonnet")
+        self.espera_turnos()
+        saida = self.gerente("inicia", "1")
+        self.assertIn("mantido da fila gravada: teto US$ 3,00, modelo sonnet", saida)
+        self.gerente("inicia", "1", "--modelo", "haiku")
+        opcoes = self.estado()["opcoes"]
+        self.assertEqual((opcoes["teto"], opcoes["modelo"]), (3.0, "haiku"))
+
+    def test_tarefa_nova_no_epic_entra_com_o_sim_do_dev(self):
+        self.abre(2)
+        self.epic(1, 2, 3)
+        self.assertIn("inclui 3", self.gerente("acompanha"))
+        self.assertEqual(self.chamadas("fila-3"), [])
+        self.assertIn("na fila: #3", self.gerente("inclui", "3"))
+        self.gerente("acompanha")
+        self.espera_turnos()
+        self.assertEqual(len(self.chamadas("fila-3")), 1)
+
+    def test_libera_apaga_o_worktree_limpo_e_a_tarefa_abre_de_novo(self):
+        self.abre(2)
+        saida = self.gerente("libera", "2")
+        self.assertIn("liberada: #2", saida)
+        self.assertNotIn("mantido", saida)
+        self.assertFalse(self.pasta(2).exists())
+        self.assertTrue((self.raiz / "temp" / "fila" / "2" / "temp" / "plano-2.md").is_file())
+        self.assertEqual(self.estado()["tarefas"], {})
+        self.assertEqual(self.fila_gravada()["abertas"], {})
+        self.gerente("acompanha")
+        self.espera_turnos()
+        primeira, segunda = self.chamadas("fila-2")
+        self.assertNotEqual(primeira["sessao"], segunda["sessao"])
+
+    def test_libera_recusa_sessao_aberta_e_mantem_worktree_com_mudanca(self):
+        self.abre(2)
+        arquivo = self.sessao_viva(pasta=self.pasta(2))
+        self.assertIn("está aberta em outro lugar", self.gerente("libera", "2", codigo=1))
+        arquivo.unlink()
+        self.escreve(self.pasta(2), "rascunho.txt", "não commitado")
+        saida = self.gerente("libera", "2")
+        self.assertRegex(saida, r"mantido: #2 · .*mudança sem commit")
+        self.assertTrue((self.pasta(2) / "rascunho.txt").is_file())
+
+    def test_ambiente_guarda_a_configuracao_do_usuario(self):
+        ambiente = runpy.run_path(str(TOOLS / "gerente.py"))["ambiente"]
+        variaveis = {"CLAUDECODE": "1", "CLAUDE_CODE_GIT_BASH_PATH": "x", "CLAUDE_CODE_USE_BEDROCK": "1",
+                     "CLAUDE_CODE_HOST_SESSION_ID": "x", "ANTHROPIC_BASE_URL": "x", "CLAUDE_CODE_OAUTH_TOKEN": "x",
+                     "OUTRA": "x"}
+        ficam = {"CLAUDE_CODE_GIT_BASH_PATH", "CLAUDE_CODE_USE_BEDROCK", "OUTRA"}
+        do_terminal = {"ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN"}
+        for entrada, esperadas in (("claude-desktop", ficam), ("cli", ficam | do_terminal)):
+            with mock.patch.dict(os.environ, {**variaveis, "CLAUDE_CODE_ENTRYPOINT": entrada}):
+                self.assertEqual(set(variaveis) & set(ambiente()), esperadas, entrada)
+
+
+class Paradas(CasoGerente):
+    def test_cada_parada_aparece_uma_vez_com_a_forma_de_responder(self):
+        saida = self.abre(2)
+        (linha,) = re.findall(r"(?m)^#2 parou em .*$", saida)
+        self.assertIn('parou em "implemento?"', linha)
+        self.assertIn("gasto US$ 0,25 de US$ 15,00", linha)
+        self.assertIn('responde 2 "<resposta>"', linha)
+        self.assertIn("com você: #2 (implemento?)", saida)
+        self.assertIn("título: 🟡 · fila · 0 rodando, 1 com você", saida)
+        self.assertNotIn("TEXTO-DA-TAREFA", saida)
+        arquivo = self.raiz / "temp" / "fila" / "2" / "parada-1.md"
+        self.assertIn(arquivo.as_posix(), linha)
+        self.assertIn("TEXTO-DA-TAREFA", arquivo.read_text(encoding="utf-8"))
+        outra = self.gerente("acompanha")
+        self.assertNotIn("parou em", outra)
+        self.assertIn("com você: #2", outra)
+
+    def test_a_resposta_volta_para_a_mesma_sessao_com_o_teto_que_resta(self):
+        self.abre(2)
+        self.roteiro("fila-2", custo=0.75, parada="posso usar a opção B?")
+        self.gerente("responde", "2", "sim, implemente: ação já")
+        self.espera_turnos()
+        primeira, segunda = self.chamadas("fila-2")
+        self.assertEqual(segunda["sessao"], primeira["sessao"])
+        self.assertEqual(segunda["pedido"], "sim, implemente: ação já")
+        self.assertIn("--resume", segunda["args"])
+        self.assertIn("14.75", segunda["args"])
+        self.assertIn("posso usar a opção B?", self.gerente("acompanha"))
+
+    def test_pode_abrir_passa_para_o_dev_e_nao_e_retomada(self):
+        self.roteiro("fila-2", parada="pode abrir?", estado="🔵 Coding")
+        saida = self.abre(2)
+        self.assertIn("claude --resume", saida)
+        self.assertIn("claude --desktop --resume", saida)
+        self.assertEqual(self.estado()["tarefas"]["2"]["dono"], "dev")
+        self.assertIn("é sua", self.gerente("responde", "2", "pode abrir", codigo=1))
+        self.assertEqual(len(self.chamadas()), 1)
+
+    def test_claude_fora_do_path_sai_com_o_caminho_do_executavel(self):
+        self.claude_no_path = None
+        self.abre(2)
+        sessao = self.chamadas()[0]["sessao"]
+        self.assertIn(f'& "{FALSO}" --resume {sessao}', self.gerente("sessao", "2"))
+
+    def test_numero_de_processo_reaproveitado_nao_e_o_turno(self):
+        self.abre(2)
+        nascimento = runpy.run_path(str(TOOLS / "gerente.py"))["nascimento"]
+        pai = os.getppid()
+        for nasceu, acabou in ((nascimento(pai), False), ("outro", True)):
+            dados = self.estado()
+            turno = dados["tarefas"]["2"]["turnos"][-1]
+            turno.pop("fim", None)
+            turno.update(pid=pai, nasceu=nasceu)
+            self.grava_estado(dados)
+            self.gerente()
+            self.assertEqual("fim" in self.estado()["tarefas"]["2"]["turnos"][-1], acabou, nasceu)
+
+    def test_sessao_entregue_ao_dev_nao_e_retomada(self):
+        self.abre(2)
+        saida = self.gerente("sessao", "2")
+        sessao = self.chamadas()[0]["sessao"]
+        self.assertIn(f"claude --resume {sessao}", saida)
+        self.assertIn("é sua", self.gerente("responde", "2", "sim", codigo=1))
+
+    def test_sessao_aberta_em_outro_lugar_nao_e_retomada(self):
+        self.abre(2)
+        sessao = self.chamadas()[0]["sessao"]
+        for dados in ({"sessao": sessao}, {"pasta": self.pasta(2)}):
+            arquivo = self.sessao_viva(**dados)
+            self.assertIn("está aberta em outro lugar", self.gerente("responde", "2", "sim", codigo=1))
+        arquivo.unlink()
+        self.assertEqual(len(self.chamadas()), 1)
+        self.gerente("responde", "2", "sim")
+
+    def test_turno_sem_resultado_ou_com_erro_vai_para_o_dev(self):
+        self.roteiro("fila-2", sem_resultado=True)
+        self.roteiro("fila-3", tipo="error_max_budget_usd", custo=15.0)
+        self.roteiro("fila-4", tipo="error_during_execution")
+        self.roteiro("fila-5", plano=False)
+        self.roteiro("fila-6", parada="Nenhum.", estado="🔵 Coding")
+        saida = self.abre(2, 3, 4, 5, 6)
+        self.assertRegex(saida, r"#2 turno interrompido, sem resultado")
+        self.assertRegex(saida, r"#3 o teto de gasto acabou")
+        self.assertRegex(saida, r"#4 o turno terminou com erro \(error_during_execution\)")
+        self.assertRegex(saida, r"#5 terminou sem gravar o plano")
+        self.assertRegex(saida, r"#6 terminou sem parada pendente")
+        self.assertNotIn('parou em "implemento?"', saida)
+        self.assertIn("o teto de #3 acabou", self.gerente("responde", "3", "siga", codigo=1))
+        self.roteiro("fila-3", custo=16.0)
+        self.gerente("responde", "3", "siga", "--teto", "20")
+        self.espera_turnos()
+        self.assertIn("5.00", self.chamadas("fila-3")[1]["args"])
+
+    def test_turno_rodando_nao_recebe_resposta(self):
+        self.roteiro("fila-2", dorme=5)
+        self.epic(1, 2)
+        self.gerente("inicia", "1")
+        self.assertIn("turno rodando", self.gerente("responde", "2", "sim", codigo=1))
+        self.assertIn("turno rodando", self.gerente("sessao", "2", codigo=1))
+        self.assertEqual(self.estado()["tarefas"]["2"]["dono"], "programa")
+
+
+class DepoisDoMerge(CasoGerente):
+    def test_merge_confirmado_guarda_plano_e_remove_worktree_e_branch(self):
+        self.abre(2, 3)
+        ramo = self.entrega(2)
+        self.escreve(self.pasta(2), "temp/evidencia/RESUMO.md", "evidência")
+        self.escreve(self.pasta(2), "tools/__pycache__/x.pyc", "")
+        self.escreve(self.raiz, ".git/info/exclude", ".claude/worktrees/\n__pycache__/\n")
+        saida = self.gerente("acompanha")
+        self.assertIn("#2 entregue (merge confirmado)", saida)
+        self.assertIn(f"#2 limpa: removi o worktree e a branch {ramo}", saida)
+        self.assertFalse(self.pasta(2).exists())
+        self.assertEqual(self.git("branch", "--list", ramo, cwd=self.raiz), "")
+        guardado = self.raiz / "temp" / "fila" / "2" / "temp"
+        self.assertTrue((guardado / "plano-2.md").is_file())
+        self.assertEqual((guardado / "evidencia" / "RESUMO.md").read_text(encoding="utf-8"), "evidência")
+        self.assertTrue(self.pasta(3).is_dir())
+        self.assertNotIn("#2 entregue", self.gerente("acompanha"))
+
+    def mantem(self, trecho):
+        saida = self.gerente("acompanha")
+        self.assertRegex(saida, rf"mantido: #2 · .*{trecho}")
+        self.assertTrue(self.pasta(2).is_dir())
+        self.assertTrue(self.git("branch", "--list", "feat/2-algo", cwd=self.raiz))
+        self.assertNotIn("mantido: #2 · " + self.pasta(2).as_posix(), self.gerente("acompanha"))
+        self.assertIn("mantido: #2", self.gerente())
+
+    def test_mudanca_sem_commit_mantem(self):
+        self.abre(2)
+        self.entrega(2)
+        self.escreve(self.pasta(2), "rascunho.txt", "não commitado")
+        self.mantem("mudança sem commit")
+        (self.pasta(2) / "rascunho.txt").unlink()
+        saida = self.gerente("limpa", "2")
+        self.assertIn("#2 limpa", saida)
+        self.assertIn("título:", saida)
+        self.assertFalse(self.pasta(2).exists())
+        self.assertIn("título:", self.gerente("limpa", "2"))
+
+    def test_link_ja_copiado_nao_impede_a_limpeza(self):
+        self.abre(2)
+        self.entrega(2)
+        try:
+            os.symlink("plano-2.md", self.pasta(2) / "temp" / "atalho.md")
+        except OSError:
+            self.skipTest("sem permissão para criar link")
+        self.escreve(self.pasta(2), "rascunho.txt", "não commitado")
+        self.gerente("acompanha")
+        (self.pasta(2) / "rascunho.txt").unlink()
+        self.assertIn("#2 limpa", self.gerente("limpa", "2"))
+
+    def test_branch_apagada_na_limpeza_nao_derruba_o_resumo(self):
+        self.abre(2)
+        self.entrega(2)
+        saida = self.gerente("acompanha")
+        self.assertIn("#2 limpa", saida)
+        self.assertNotIn("não consegui comparar", saida)
+
+    def test_arquivo_ignorado_que_nao_se_refaz_mantem(self):
+        self.abre(2)
+        self.entrega(2)
+        self.escreve(self.raiz, ".git/info/exclude", ".claude/worktrees/\n.env\n")
+        self.escreve(self.pasta(2), ".env", "X=1")
+        self.mantem(r"fora do git que não se refaz: \.env")
+
+    def test_commit_que_nao_foi_na_pr_mantem(self):
+        self.abre(2)
+        self.entrega(2)
+        self.escreve(self.pasta(2), "depois.txt", "depois do merge")
+        self.commita(self.pasta(2), "depois do merge")
+        self.mantem("commit nela que não foi na PR mergeada")
+
+    def test_worktree_travado_mantem_e_ensina_a_destravar(self):
+        self.abre(2)
+        self.entrega(2)
+        self.git("worktree", "lock", "--reason", "em uso", str(self.pasta(2)), cwd=self.raiz)
+        self.mantem(r"worktree travado \(em uso\); destrave: git worktree unlock")
+
+    def test_sessao_aberta_na_pasta_mantem(self):
+        self.abre(2)
+        self.entrega(2)
+        self.sessao_viva(pasta=self.pasta(2))
+        self.mantem("há uma sessão aberta nela")
+
+    def test_espera_o_merge_e_abre_a_dependente(self):
+        self.epic(1, 2, 3)
+        self.issue(3, "- **Bloqueada por:** #2.")
+        self.roteiro("fila-2", parada="pode abrir?")
+        self.gerente("inicia", "1")
+        self.espera_turnos()
+        self.gerente("acompanha")
+        self.ao_dormir = [lambda: None] * 30 + [lambda: self.entrega(2)]
+        saida = self.gerente("acompanha")
+        self.assertIn("#2 entregue", saida)
+        self.assertIn("abri #3", saida)
+        self.assertIn('#3 parou em "implemento?"', saida)
+        self.assertEqual([c["pasta"] for c in self.chamadas()], ["fila-2", "fila-3"])
+
+
+class Pendencias(CasoGerente):
+    CORPO = ("## Pendências\n\n"
+             "- [ ] conferência · agente · conferir a página no ar\n"
+             "- [ ] ação do dev · dev · apagar o ensaio\n"
+             "- [ ] conferência · agente · medir de novo · depois de #3")
+
+    def entregue_com_pendencia(self):
+        self.abre(2, 3)
+        self.entrega(2, self.CORPO)
+        return self.gerente("acompanha")
+
+    def test_cada_pendencia_uma_vez_e_so_a_do_agente_pronta_roda(self):
+        saida = self.entregue_com_pendencia()
+        linhas = self.pendencias(saida)
+        self.assertEqual(len(linhas), 3, saida)
+        for linha in linhas:
+            self.assertIn(f"{URL}/pull/52", linha)
+        self.espera_turnos()
+        saida = self.gerente("acompanha")
+        self.assertEqual(self.pendencias(saida), [])
+        self.assertIn(f"conferência terminou · {URL}/pull/52", saida)
+        conferencias = self.chamadas("fila-conf-*")
+        self.assertEqual(len(conferencias), 1, conferencias)
+        (conferencia,) = conferencias
+        self.assertIn("conferir a página no ar", conferencia["pedido"])
+        args = conferencia["args"]
+        self.assertEqual(args[args.index("--max-budget-usd") + 1], "1.00")
+        self.assertIn("Bash(git push:*)", args)
+        self.assertIn("PowerShell(gh pr merge:*)", args)
+        self.assertIn("condição escrita ainda não cumprida", conferencia["pedido"])
+        self.assertEqual(list((self.raiz / ".claude" / "worktrees").glob("fila-conf-*")), [])
+        self.gerente("acompanha")
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 1)
+
+    def test_pendencia_de_fork_nao_roda(self):
+        self.abre(2)
+        ramo, sha = self.trabalha(2)
+        self.mergeia(ramo)
+        self.pr(52, "Closes #2\n\n" + self.CORPO, cabeca=ramo, ponta=sha, fork=True)
+        saida = self.gerente("acompanha")
+        self.assertEqual(len(self.pendencias(saida)), 3, saida)
+        self.espera_turnos()
+        self.assertEqual(self.estado()["pendencias"], {})
+        self.assertEqual(self.chamadas("fila-conf-*"), [])
+
+    def test_conferencia_do_dev_nao_roda(self):
+        self.abre(2)
+        self.entrega(2, "## Pendências\n\n- [ ] conferência · dev · olhar a tela")
+        self.gerente("acompanha")
+        self.assertEqual(self.estado()["pendencias"], {})
+
+    def test_uma_conferencia_por_pr_de_cada_vez(self):
+        self.abre(2)
+        self.entrega(2, "## Pendências\n\n- [ ] conferência · agente · a primeira\n"
+                        "- [ ] conferência · agente · a segunda")
+        self.gerente("acompanha")
+        self.assertEqual(len(self.estado()["pendencias"]), 1)
+        self.espera_turnos()
+        self.gerente("acompanha")
+        self.espera_turnos()
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 2)
+
+    def test_caixa_que_ganhou_resultado_sem_marcar_nao_roda_de_novo(self):
+        self.abre(2)
+        ramo, sha = self.trabalha(2)
+        self.mergeia(ramo)
+        corpo = "Closes #2\n\n## Pendências\n\n- [ ] conferência · agente · conferir"
+        self.pr(52, corpo, cabeca=ramo, ponta=sha)
+        self.gerente("acompanha")
+        self.espera_turnos()
+        self.prs[-1]["body"] = corpo + " — não deu: sem rede"  # a mesma PR, com o corpo editado
+        self.gerente("acompanha")
+        self.gerente("acompanha")
+        self.espera_turnos()
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 1)
+
+    def test_conferencia_que_nao_abre_e_tentada_de_novo(self):
+        self.abre(2)
+        self.entrega(2, "## Pendências\n\n- [ ] conferência · agente · conferir")
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_EXECPATH": str(self.tmp / "nao-existe")}):
+            saida = self.gerente("acompanha")
+        self.assertIn("não consegui rodar a conferência", saida)
+        self.assertEqual(self.estado()["pendencias"], {})
+        self.assertEqual(list((self.raiz / ".claude" / "worktrees").glob("fila-conf-*")), [])
+        self.gerente("acompanha")
+        self.espera_turnos()
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 1)
+        # interrompida entre gravar o registro e abrir o processo
+        dados = self.estado()
+        (registro,) = dados["pendencias"].values()
+        registro.update(turnos=[], reservada=0)
+        self.grava_estado(dados)
+        self.gerente("acompanha")
+        self.espera_turnos()
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 2)
+
+    def test_conferencia_que_passa_do_prazo_e_parada(self):
+        self.abre(2)
+        self.entrega(2, "## Pendências\n\n- [ ] conferência · agente · conferir")
+        dorme = [sys.executable, "-c", "import time; time.sleep(600)"]
+
+        def lento(cmd, *args, **kwargs):
+            if cmd[0] != FALSO:
+                return POPEN_REAL(cmd, *args, **kwargs)
+            processo = POPEN_REAL(dorme, *args, **kwargs)
+            self.addCleanup(processo.kill)
+            return processo
+
+        with mock.patch("subprocess.Popen", lento):
+            saida = self.gerente("acompanha")
+            if "passou de 10 minutos" not in saida:
+                saida = self.gerente("acompanha")
+        self.assertIn("passou de 10 minutos", saida)
+
+    def test_nao_conclui_com_pendencia_e_encerra_quando_o_dev_manda(self):
+        self.abre(2)
+        self.entrega(2, "## Pendências\n\n- [ ] ação do dev · dev · apagar o ensaio")
+        saida = self.gerente("acompanha")
+        self.assertIn("a fila não está concluída", saida)
+        self.assertNotIn("Fila concluída", saida)
+        self.assertIn("falta: ação do dev · #2 · dev · apagar o ensaio", self.gerente())
+        saida = self.gerente("encerra")
+        self.assertIn("fica registrada: ação do dev · #2 · dev · apagar o ensaio", saida)
+        self.assertIn("encerrada pelo dev com 1 pendência", saida)
+        self.assertEqual(json.loads(self.registro.read_text(encoding="utf-8"))["escopo"], [])
+
+    def test_sem_pendencia_a_fila_conclui(self):
+        self.abre(2)
+        self.entrega(2, "## Pendências\n\nNenhuma")
+        saida = self.gerente("acompanha")
+        self.assertIn("Fila concluída: nada pendente.", saida)
+        self.assertIn("título: ✅ · fila · 0 rodando, 0 com você", saida)
+
+    def test_nao_encerra_com_tarefa_sem_entrega(self):
+        self.abre(2)
+        self.assertIn("tarefa sem entrega: #2", self.gerente("encerra", codigo=1))
+
+
+if __name__ == "__main__":
+    unittest.main()

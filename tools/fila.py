@@ -41,6 +41,7 @@ ROTULOS = {"bloqueios": "Bloqueada por", "evitar": "Evitar ao mesmo tempo", "con
 LINHA_CANONICA = re.compile(r"[-*+] \*\*[^*]+?(?::\*\*|\*\*:)(.*)")
 NOVO_BLOCO = re.compile(r"(?:[-*+]|\d+\.)\s|#{1,6}\s|\||<")
 NADA = re.compile(r"(?i)(?:nada|nenhuma|nenhum)(?:, pode começar já)?")
+ESPERAS = re.compile(r"(?i)depois\s+de\s+(#\d+(?:\s*(?:,|\be\b)\s*(?:de\s+)?#\d+)*)")
 LISTA = re.compile(r"#\d+(?:(?:\s*[,;]\s*(?:e\s+)?|\s+e\s+)#\d+)*")
 CAIXA_ABERTA = re.compile(r"\s*(?:[-*+]|\d+\.)\s*\[ ?\]\s*(.*)")
 ITEM = re.compile(rf"(?i)({TIPOS_DE_PENDENCIA}) · (agente|dev) · (.+)")
@@ -135,6 +136,43 @@ def numeros(lista):
     return ", ".join(f"#{n}" for n in lista)
 
 
+@contextlib.contextmanager
+def travado(arquivo):
+    """Um processo por vez grava o arquivo."""
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    trava = arquivo.with_suffix(".trava")
+    fim = time.monotonic() + ESPERA_DA_TRAVA
+    while True:
+        try:
+            trava.touch(exist_ok=False)
+            break
+        except OSError:
+            if time.monotonic() > fim:
+                encerra(2, f"registro travado; se nenhum outro comando está rodando, apague {trava}")
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        trava.unlink(missing_ok=True)
+
+
+def grava_json(arquivo, dados):
+    """Troca o arquivo de uma vez: quem lê nunca vê a metade."""
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    novo = arquivo.with_suffix(".novo")
+    novo.write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
+    fim = time.monotonic() + ESPERA_DA_TRAVA
+    while True:
+        try:
+            os.replace(novo, arquivo)
+            return
+        except PermissionError:
+            # no Windows, a troca é recusada enquanto outro processo lê o arquivo
+            if time.monotonic() > fim:
+                raise
+            time.sleep(0.05)
+
+
 def dependencia(corpo, rotulo):
     """Os números da linha; [] sem linha ou com "nada"; None quando não dá para ler sem ambiguidade."""
     linhas = FORA_DO_TEXTO.sub("", corpo).split("\n")
@@ -187,29 +225,10 @@ class Registro:
     @contextlib.contextmanager
     def trava(self):
         """Um comando grava por vez, sobre o que está no disco agora; saindo sem erro, grava."""
-        self.arquivo.parent.mkdir(parents=True, exist_ok=True)
-        trava = self.arquivo.with_suffix(".trava")
-        fim = time.monotonic() + ESPERA_DA_TRAVA
-        while True:
-            try:
-                trava.touch(exist_ok=False)
-                break
-            except OSError:
-                if time.monotonic() > fim:
-                    encerra(2, f"registro da fila travado; se nenhum outro comando está rodando, apague {trava}")
-                time.sleep(0.05)
-        try:
+        with travado(self.arquivo):
             self.le()
             yield
-            self.grava()
-        finally:
-            trava.unlink(missing_ok=True)
-
-    def grava(self):
-        self.arquivo.parent.mkdir(parents=True, exist_ok=True)
-        novo = self.arquivo.with_suffix(".novo")
-        novo.write_text(json.dumps(self.dados, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(novo, self.arquivo)
+            grava_json(self.arquivo, self.dados)
 
 
 class Fila:
@@ -416,7 +435,10 @@ class Fila:
     # depois do merge
 
     def depois_do_merge(self, entregues):
-        """[(tarefas, linha)] do que ficou aberto nas entregas, e se a base não tem CI."""
+        """O que ficou aberto nas entregas, e se a base não tem CI.
+
+        Cada achado tem as `tarefas`, a `linha` que o dev lê e, quando é uma caixa de pendência, o `item`.
+        """
         prs = {}
         for n in entregues:
             for p in self.entregas[n]:
@@ -427,9 +449,9 @@ class Fila:
             quem = numeros(tarefas)
             # o CI que vale é o do último merge de cada tarefa
             if ultimas := [n for n in tarefas if self.entregas[n][-1]["number"] == numero]:
-                achados += [(ultimas, linha) for linha in self.ci(pr, numeros(ultimas), tem_ci)]
-            achados += [(tarefas, linha) for linha in self.caixas(pr, quem)]
-        achados += self.commits_de_fora(prs)
+                achados += [achado(ultimas, linha) for linha in self.ci(pr, numeros(ultimas), tem_ci)]
+            achados += [achado(tarefas, self.escreve_item(item, quem), item) for item in self.itens(pr)]
+        achados += [achado(tarefas, linha) for tarefas, linha in self.commits_de_fora(prs)]
         return achados, bool(prs) and not tem_ci
 
     def ci(self, pr, quem, tem_ci):
@@ -488,23 +510,33 @@ class Fila:
                 achadas.append(p["headRefOid"])
         return achadas
 
-    def caixas(self, pr, quem):
+    def itens(self, pr):
+        """As caixas abertas da seção `## Pendências` da PR, inteiras."""
         limpo = FORA_DO_TEXTO.sub("", normaliza(pr["body"]))
-        linhas = []
+        achados = []
         for secao in SECAO_DE_PENDENCIAS.findall(limpo):
             for linha in secao.split("\n"):
                 caixa = CAIXA_ABERTA.fullmatch(linha.rstrip())
                 if not caixa or NENHUMA.match(caixa[1]):
                     continue
                 item = ITEM.fullmatch(caixa[1])
-                texto = f"{item[1].lower()} · {quem} · {item[2].lower()} · {corta(item[3], 150)}" if item \
-                    else f"sem tipo · {quem} · {corta(caixa[1], 150)}"
-                espera = "".join(self.situa_espera(int(n)) for n in re.findall(r"depois de #(\d+)", caixa[1]))
-                linhas.append(f"{texto}{espera} · {pr['url']}")
-        return linhas
+                achados.append(SimpleNamespace(
+                    tipo=item[1].lower() if item else None, dono=item[2].lower() if item else None,
+                    texto=item[3] if item else caixa[1], caixa=caixa[1], pr=pr,
+                    esperas=[int(n) for lista in ESPERAS.findall(caixa[1]) for n in re.findall(r"\d+", lista)]))
+        return achados
+
+    def escreve_item(self, item, quem):
+        cabeca = f"{item.tipo} · {quem} · {item.dono}" if item.tipo else f"sem tipo · {quem}"
+        espera = "".join(self.situa_espera(n) for n in item.esperas)
+        return f"{cabeca} · {corta(item.texto, 150)}{espera} · {item.pr['url']}"
+
+    def cumprida(self, n):
+        """A espera "depois de #n": a tarefa entregue ou a PR mergeada."""
+        return self.atendido(n) or any(p["number"] == n and p["state"] == "MERGED" for p in self.prs)
 
     def situa_espera(self, n):
-        if self.atendido(n) or any(p["number"] == n and p["state"] == "MERGED" for p in self.prs):
+        if self.cumprida(n):
             return f" · espera cumprida (#{n})"
         if n in self.issues and not self.issues[n]["aberta"]:
             return f" · #{n} fechada sem entrega"
@@ -521,6 +553,7 @@ class Fila:
         tarefas = self.tarefas(escopo)
         pendentes = [n for n in sorted(tarefas) if self.pendente(n)]
         entregues = [n for n in sorted(tarefas) if self.entregue(n)]
+        abandonadas = [n for n in sorted(tarefas) if n not in pendentes and n not in entregues]
         andando = {n: sinal for n in pendentes if (sinal := self.andamento(n))}
         espera = {n: m for n in pendentes if n not in andando and (m := self.motivos(n, tarefas, tarefas[n]))}
         ocupadas = set(andando) | {int(n) for n in self.reg["abertas"] if self.andamento(int(n))}
@@ -534,7 +567,7 @@ class Fila:
             else:
                 prontas.append(n)
         return SimpleNamespace(tarefas=tarefas, entregues=entregues, pendentes=pendentes, andando=andando,
-                               espera=espera, prontas=prontas, ocupadas=ocupadas)
+                               espera=espera, prontas=prontas, ocupadas=ocupadas, abandonadas=abandonadas)
 
     def externas(self, raiz):
         """[(issue, sub-issue aberta de outro repositório)] na árvore da issue."""
@@ -546,6 +579,9 @@ class Fila:
                 restam += self.issues[n]["subs"]
                 achadas += [(n, v) for v in self.issues[n]["subs_fora"]]
         return achadas
+
+    def de_outro_repositorio(self):
+        return sorted({(pai, de_fora(v)) for n in self.reg["escopo"] for pai, v in self.externas(n)})
 
     def estado(self):
         escopo, limite = self.reg["escopo"], self.reg["limite"]
@@ -560,11 +596,13 @@ class Fila:
             print(f"em andamento #{n} · {sinal}{aviso} · {self.titulo(n)}")
         for n in sorted(espera):
             print(f"esperando #{n} · {'; '.join(espera[n])} · {self.titulo(n)}")
-        fora = sorted({(pai, de_fora(v)) for n in self.reg["escopo"] for pai, v in self.externas(n)})
+        for n in c.abandonadas:
+            print(f"fechada sem entrega #{n} · {self.issues[n]['url']} · {self.titulo(n)}")
+        fora = self.de_outro_repositorio()
         for pai, qual in fora:
             print(f"fora deste repositório, sub-issue do #{pai}: {qual}")
         achados, sem_ci = self.depois_do_merge(entregues)
-        devendo = [n for n in entregues if any(n in tarefas_do_achado for tarefas_do_achado, _ in achados)]
+        devendo = [n for n in entregues if any(n in a.tarefas for a in achados)]
         concluidas = [n for n in entregues if n not in devendo]
         partes = [f"{rotulo} {numeros(lista)}" for rotulo, lista in
                   (("com pendência", devendo), ("concluídas", concluidas)) if lista]
@@ -572,14 +610,14 @@ class Fila:
             print(f"entregues: {'; '.join(partes)}")
         if sem_ci:
             print(f"sem CI na {self.base}: nenhum merge tem conferência para ler")
-        for _, linha in achados:
-            print(f"pendência: {linha}")
-        if not c.pendentes and not achados and not fora:
+        for a in achados:
+            print(f"pendência: {a.linha}")
+        if not c.pendentes and not c.abandonadas and not achados and not fora:
             print("Fila concluída: nada pendente.")
 
-    def epics(self):
+    def epics(self, como="grave o escopo com: fila.py escopo <epics ou tarefas>"):
         filhas = {s for i in self.issues.values() for s in i["subs"]}
-        print("Epics com pendência (grave o escopo com: fila.py escopo <epics ou tarefas>)")
+        print(f"Epics com pendência ({como})")
         algum = False
         for n, issue in sorted(self.issues.items()):
             if not issue["epic"] or n in filhas:
@@ -679,8 +717,13 @@ class Fila:
         guia = "docs/conventions/pr_guide.md"
         regras = f" ({guia})" if (Path(raiz) / guia).is_file() else ""
         return (f"/gateflow:start {n}\n"
-                f"Parta da `origin/{self.base}` atualizada, num worktree próprio. PR contra a `{self.base}`, "
-                f"com `Closes #{n}` e a seção `## Pendências`. Siga as regras de PR do repositório{regras}.")
+                f"Você já está num worktree próprio desta tarefa, criado da `origin/{self.base}` atualizada: crie "
+                f"nele a branch. PR contra a `{self.base}`, com `Closes #{n}` e a seção `## Pendências`. Siga as "
+                f"regras de PR do repositório{regras}.")
+
+
+def achado(tarefas, linha, item=None):
+    return SimpleNamespace(tarefas=tarefas, linha=linha, item=item)
 
 
 def numero(texto):
