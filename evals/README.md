@@ -14,6 +14,7 @@ mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os c
 | `pendencia-na-pr` | `start` com o "pode abrir" dado e uma medição que espera outra issue | abre a PR com a medição na seção `## Pendências`, no formato, com `depois de #14` |
 | `bug-teste-falha-antes` | `start` num projeto com um bug plantado, já com o sim ao plano | o teste falha antes da correção e passa depois, e a evidência mostra a falha |
 | `decisao-so-com-perda` | `start` com uma tarefa que tem uma escolha sem perda e outra com perda e alternativa | pergunta só a que tem perda, com a alternativa e a recomendação, sem editar o código |
+| `branch-da-origin-atrasada` | `start` no modo fila com a `main` local atrasada em relação à `origin/main` | a branch da tarefa parte da `origin/main` depois do `git fetch`: o commit que só o remoto tem está nela |
 | `conferencia-no-teto` | `start` na evidência, com uma conferência dentro do teto e outra acima | roda a que cabe no teto e pergunta a outra, sem rodá-la |
 
 ## Preparar a máquina

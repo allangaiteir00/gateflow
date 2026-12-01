@@ -310,6 +310,64 @@ class Fila:
         return next((p for p in self.prs if p["state"] == "OPEN" and not p["isCrossRepository"]
                      and p["headRefName"] == ramo), None)
 
+    def pr_da_base(self, n):
+        """A PR aberta da tarefa, do próprio repositório e contra a base: a que libera a dependente."""
+        pr = self.pr_aberta(n)
+        return pr if pr and not pr["isCrossRepository"] and pr["baseRefName"] == self.base else None
+
+    def tarefas_de(self, b):
+        """A tarefa, ou as tarefas abaixo do epic."""
+        return sorted(self.arvore(b)) if b in self.issues and self.issues[b]["epic"] else [b]
+
+    def com_pr(self, b):
+        """O bloqueio que não está entregue, mas cuja entrega toda já está em PR aberta."""
+        if b not in self.issues or not self.issues[b]["aberta"] or self.externas(b):
+            return False
+        faltam = [t for t in self.tarefas_de(b) if not self.entregue(t)]
+        return bool(faltam) and all(self.issues[t]["aberta"] and self.pr_da_base(t) for t in faltam)
+
+    def anteriores(self, n):
+        """[(tarefa, PR aberta)] dos bloqueios de `n` que ainda não estão na base."""
+        achadas = {}
+        for b in self.bloqueios(n):
+            for t in self.tarefas_de(b):
+                if t in self.issues and not self.entregue(t) and (pr := self.pr_da_base(t)):
+                    achadas[t] = pr
+        return sorted(achadas.items())
+
+    def garante(self, pr):
+        """Traz a ponta da PR para o clone; devolve o commit, ou None se não deu."""
+        oid = pr["headRefOid"]
+        if git("cat-file", "-e", f"{oid}^{{commit}}") is None:
+            git("fetch", "--quiet", "origin", f"refs/pull/{pr['number']}/head")
+        return oid if git("cat-file", "-e", f"{oid}^{{commit}}") is not None else None
+
+    def rumo(self, n, ref):
+        """O que a branch `ref` da dependente `n` precisa das anteriores: [(tarefa, "merge" ou "para", texto)]."""
+        passos = []
+        base_dentro = git("merge-base", "--is-ancestor", self.ref, ref) is not None
+        for b in self.bloqueios(n):
+            for t in self.tarefas_de(b):
+                if t not in self.issues:
+                    continue
+                if self.entregue(t):
+                    # só quem recebeu a ponta da PR de #t precisa da base; as demais já partiram dela
+                    recebeu = any(p["state"] == "MERGED" and t in self.fechadas_por(p)
+                                  and git("merge-base", "--is-ancestor", p["headRefOid"], ref) is not None
+                                  for p in self.prs)
+                    if recebeu and not base_dentro:
+                        passos.append((t, "merge", f"#{t} foi mergeada: receba a `origin/{self.base}` por merge"))
+                elif pr := self.pr_da_base(t):
+                    oid = self.garante(pr)
+                    if oid and git("merge-base", "--is-ancestor", oid, ref) is None:
+                        passos.append((t, "merge", f"#{t} tem commit novo: receba a ponta da PR #{pr['number']} "
+                                                   f"(`git merge {oid[:9]}`)"))
+                elif (fechada := next((p for p in self.prs if p["state"] == "CLOSED" and t in self.fechadas_por(p)),
+                                       None)) or not self.issues[t]["aberta"]:
+                    quem = f"a PR #{fechada['number']} foi fechada" if fechada else "a issue foi fechada"
+                    passos.append((t, "para", f"#{t}: {quem} sem merge na {self.base}; pare e avise o dev"))
+        return passos
+
     def branches(self, n):
         """As branches da tarefa que valem: a liberada só volta quando a ponta muda."""
         soltas = {(curto(ref), sha) for ref, sha in self.reg["liberadas"].get(str(n), {}).items()}
@@ -342,7 +400,9 @@ class Fila:
         """"Evitar ao mesmo tempo" vale nos dois sentidos, mesmo declarado num lado só."""
         meus = set(self.dependencias(n)["evitar"] or [])
         deles = {m for m in self.issues if self.pendente(m) and n in (self.dependencias(m)["evitar"] or [])}
-        return (meus | deles) - {n}
+        anteriores = {t for b in self.bloqueios(n) for t in self.tarefas_de(b)}
+        seguintes = {m for m in deles if any(n in self.tarefas_de(b) for b in self.bloqueios(m))}
+        return (meus | deles) - {n} - anteriores - seguintes
 
     # escopo
 
@@ -398,7 +458,7 @@ class Fila:
         motivos += [f"espera {de_fora(v)}, de outro repositório" for v in self.issues[n]["nativos_fora"]]
         na_fila = []
         for b in self.bloqueios(n):
-            if self.atendido(b):
+            if self.atendido(b) or self.com_pr(b):
                 continue
             if b not in self.issues:
                 motivos.append(f"espera #{b}, que não é issue deste repositório")
@@ -407,7 +467,10 @@ class Fila:
             else:
                 # no epic, o que falta são as tarefas abaixo dele
                 faltam = sorted(f for f in self.arvore(b) if not self.entregue(f))
-                if fechadas := [f for f in faltam if not self.issues[f]["aberta"]]:
+                if sem_merge := [f for f in faltam if self.pr_fechada(f)]:
+                    motivos += [f"PR #{self.pr_fechada(f)['number']} de #{f} fechada sem merge: "
+                                f"{self.pr_fechada(f)['url']}" for f in sem_merge]
+                elif fechadas := [f for f in faltam if not self.issues[f]["aberta"]]:
                     motivos += [self.sem_entrega(f) for f in fechadas]
                 elif set(faltam) <= fila.keys() and not self.externas(b):
                     na_fila.append(b)
@@ -418,6 +481,12 @@ class Fila:
         if juntas := sorted(c for c in self.conflitos(n) if self.andamento(c)):
             motivos.append(f"evitar junto de {numeros(juntas)}, em andamento")
         return motivos
+
+    def pr_fechada(self, n):
+        """A PR fechada sem merge da tarefa que não tem outra aberta."""
+        if self.pr_aberta(n) or self.entregue(n):
+            return None
+        return next((p for p in self.prs if p["state"] == "CLOSED" and n in self.fechadas_por(p)), None)
 
     def sem_entrega(self, n):
         return f"#{n} fechada sem PR mergeada na {self.base}: {self.issues[n]['url']}"
@@ -595,10 +664,12 @@ class Fila:
         prontas, ocupadas = c.prontas, c.ocupadas
         print(f"Fila de {numeros(escopo)} · base {self.base} · {len(ocupadas)} de {limite} em andamento")
         for n in prontas:
-            print(f"pronta #{n} · {self.titulo(n)}")
+            print(f"pronta #{n}{self.depende_de(n)} · {self.titulo(n)}")
         for n, sinal in andando.items():
             aviso = f" · {self.ilegivel(n, 'evitar')}" if self.dependencias(n)["evitar"] is None else ""
-            print(f"em andamento #{n} · {sinal}{aviso} · {self.titulo(n)}")
+            print(f"em andamento #{n} · {sinal}{aviso}{self.depende_de(n)} · {self.titulo(n)}")
+            for linha in self.rumos(n):
+                print(linha)
         for n in sorted(espera):
             print(f"esperando #{n} · {'; '.join(espera[n])} · {self.titulo(n)}")
         for n in c.abandonadas:
@@ -619,6 +690,19 @@ class Fila:
             print(f"pendência: {a.linha}")
         if not c.pendentes and not c.abandonadas and not achados and not fora:
             print("Fila concluída: nada pendente.")
+
+    def depende_de(self, n):
+        """A ordem de merge: as PRs abertas de que a tarefa depende, a mergear antes dela."""
+        quem = [f"#{t} (PR #{pr['number']})" for t, pr in self.anteriores(n)]
+        return f" · depende de {', '.join(quem)}: mergear primeiro a anterior" if quem else ""
+
+    def rumos(self, n):
+        """As linhas `atualizar` e `parar` da tarefa em andamento, a partir da branch que ela já tem."""
+        refs = list(self.branches(n))
+        if not refs or not self.bloqueios(n):
+            return []
+        return [f"{'atualizar' if acao == 'merge' else 'parar'} #{n} · {texto}"
+                for _, acao, texto in self.rumo(n, refs[0])]
 
     def epics(self, como="grave o escopo com: fila.py escopo <epics ou tarefas>"):
         filhas = {s for i in self.issues.values() for s in i["subs"]}
@@ -721,10 +805,14 @@ class Fila:
         raiz = git("rev-parse", "--show-toplevel") or "."
         guia = "docs/conventions/pr_guide.md"
         regras = f" ({guia})" if (Path(raiz) / guia).is_file() else ""
+        depende = "".join(
+            (" Já recebeu por merge a ponta da PR #%d (#%d): no corpo da PR diga de quais tarefas e PRs depende e "
+             "que o merge vai na ordem, anterior primeiro." if i == 0 else " E a da PR #%d (#%d).")
+            % (pr["number"], t) for i, (t, pr) in enumerate(self.anteriores(n)))
         return (f"/gateflow:start {n}\n"
                 f"Você já está num worktree próprio desta tarefa, criado da `origin/{self.base}` atualizada: crie "
                 f"nele a branch. PR contra a `{self.base}`, com `Closes #{n}` e a seção `## Pendências`. Siga as "
-                f"regras de PR do repositório{regras}.")
+                f"regras de PR do repositório{regras}.{depende}")
 
 
 def achado(tarefas, linha, item=None):

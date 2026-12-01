@@ -766,19 +766,77 @@ class DepoisDoMerge(CasoGerente):
         self.espera_turnos()
         ramo, sha = self.trabalha(2)
         self.pr(52, "Closes #2", estado="OPEN", cabeca=ramo, ponta=sha)
-        self.assertIn("#2 abriu a PR", self.gerente("acompanha"))
+        saida = self.gerente("acompanha")
+        self.assertIn("#2 abriu a PR", saida)
+        self.assertIn("abri #3", saida)  # a PR aberta já libera a dependente, sem esperar o merge
 
-        def merge_do_dev():
-            self.mergeia(ramo)
-            self.prs.clear()
-            self.pr(52, "Closes #2", cabeca=ramo, ponta=sha)
-
-        self.ao_dormir = [lambda: None] * 30 + [merge_do_dev]
+        self.mergeia(ramo)
+        self.prs.clear()
+        self.pr(52, "Closes #2", cabeca=ramo, ponta=sha)
         saida = self.gerente("acompanha")
         self.assertIn("#2 entregue", saida)
-        self.assertIn("abri #3", saida)
-        self.assertIn('#3 parou em "implemento?"', saida)
         self.assertEqual([c["pasta"] for c in self.chamadas()], ["fila-2", "fila-2", "fila-3"])
+
+
+class DependenteEmPr(CasoGerente):
+    def anterior_em_pr(self):
+        ramo = "feat/2-algo"
+        self.git("switch", "-q", "-c", ramo, cwd=self.raiz)
+        self.escreve(self.raiz, "anterior.txt", "anterior")
+        sha = self.commita(self.raiz, "anterior")
+        self.git("push", "-q", "origin", ramo, cwd=self.raiz)
+        self.git("switch", "-q", "develop", cwd=self.raiz)
+        self.pr(52, "Closes #2", estado="OPEN", cabeca=ramo, ponta=sha)
+        return sha
+
+    def test_a_base_atrasada_na_pasta_principal_nao_atrasa_a_tarefa(self):
+        self.epic(1, 2)
+        self.escreve(self.raiz, "novo.txt", "do remoto")
+        self.commita(self.raiz, "avanço")
+        self.git("push", "-q", "origin", "develop", cwd=self.raiz)
+        self.git("reset", "-q", "--hard", "HEAD~1", cwd=self.raiz)  # a develop local fica atrasada
+        self.gerente("inicia", "1")
+        self.espera_turnos()
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=self.pasta(2)),
+                         self.git("rev-parse", "origin/develop", cwd=self.raiz))
+        self.assertNotEqual(self.git("rev-parse", "develop", cwd=self.raiz),
+                            self.git("rev-parse", "origin/develop", cwd=self.raiz))
+
+    def test_dependente_abre_com_a_base_e_a_ponta_da_anterior(self):
+        self.epic(1, 2, 3)
+        self.issue(3, "- **Bloqueada por:** #2.")
+        sha = self.anterior_em_pr()  # a anterior sai da base antiga; depois a base avança
+        self.escreve(self.raiz, "base.txt", "base")
+        self.commita(self.raiz, "base nova")
+        self.git("push", "-q", "origin", "develop", cwd=self.raiz)
+        saida = self.gerente("inicia", "1", "--limite", "2")
+        self.espera_turnos()
+        self.assertIn("abri #3", saida)
+        pasta = self.pasta(3)
+        for ponta in ("origin/develop", sha):
+            self.git("merge-base", "--is-ancestor", ponta, "HEAD", cwd=pasta)
+        (chamada,) = self.chamadas("fila-3")
+        self.assertIn("Já recebeu por merge a ponta da PR #52 (#2)", chamada["pedido"])
+        self.assertIn("de quais tarefas e PRs depende", chamada["pedido"])
+
+    def test_conflito_com_a_anterior_e_parada_com_o_motivo(self):
+        self.epic(1, 2, 3)
+        self.issue(3, "- **Bloqueada por:** #2.")
+        ramo = "feat/2-algo"
+        self.git("switch", "-q", "-c", ramo, cwd=self.raiz)
+        self.escreve(self.raiz, "x.txt", "da anterior")
+        sha = self.commita(self.raiz, "anterior")
+        self.git("push", "-q", "origin", ramo, cwd=self.raiz)
+        self.git("switch", "-q", "develop", cwd=self.raiz)
+        self.escreve(self.raiz, "x.txt", "da base")
+        self.commita(self.raiz, "base")
+        self.git("push", "-q", "origin", "develop", cwd=self.raiz)
+        self.pr(52, "Closes #2", estado="OPEN", cabeca=ramo, ponta=sha)
+        self.gerente("inicia", "3")
+        self.espera_turnos()
+        self.assertEqual(self.chamadas("fila-3"), [])
+        self.assertFalse(self.pasta(3).exists())
+        self.assertIn("conflito ao receber a PR #52 de #2", self.gerente("acompanha"))
 
 
 class Pendencias(CasoGerente):
