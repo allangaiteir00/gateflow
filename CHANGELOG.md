@@ -2,6 +2,21 @@
 
 Uma seção `## X.Y.Z · AAAA-MM-DD` por versão liberada, a mais nova em cima. Ela é escrita na branch da versão ([guia de PR](docs/conventions/pr_guide.md)) e vira a nota do release. As versões até a 0.8.0 não têm tag.
 
+## 0.10.0 · 2026-12-01
+
+Fila de tarefas
+- `/gateflow:fila` abre cada tarefa de um escopo (epics, tarefas soltas ou os dois) em sessão própria quando ela libera, com limite de sessões, teto de custo por tarefa e limpeza dos worktrees. `tools/fila.py` diz o que pode começar sem gastar o modelo.
+- A dependente começa quando a anterior já tem PR aberta: a branch parte de `origin/<base>` depois do `git fetch` e recebe por merge a da anterior (sem rebase); a PR diz de quais tarefas depende e o merge vai na ordem.
+- Na fila não há "implemento?": a tarefa só para quando há o que escolher ou desvio, com relatório curto. A parada na abertura da PR continua, e o portão deixa de repetir a pergunta no push e na PR da tarefa liberada. Fora da fila, nada muda.
+
+Decisões e pendências
+- A PR ganha a seção `## Pendências`, com uma caixa por item que sobra depois do merge; `checks.py pr` bloqueia corpo sem ela.
+- Regra de quando a IA decide e de como a decisão aparece na conversa e na PR (`references/rules.md`).
+- As decisões da revisão local ficam gravadas na saída de ferramenta e aparecem com resumo; o `evaluate` as conta.
+
+Custo
+- `evaluate --onda` separa o custo do chat gerenciador do custo das tarefas.
+
 ## 0.9.0 · 2026-11-30
 
 Tarefa e plano
