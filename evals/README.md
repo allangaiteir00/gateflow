@@ -68,8 +68,8 @@ Toda execução é chamada real ao modelo e conta no uso do plano ou da API. O `
 `--max-cost-usd`. Medições de 29/11/2026 com o modelo padrão. Os custos de mais de um caso somam
 rodadas medidas à parte (a base na 0.8.0, o caso de bug e uma execução por lado dos casos de pedido em
 texto, na `develop`; em 30/11/2026, uma execução por lado do `pendencia-na-pr`, de US$ 0,22 a 0,28, do
-`decisao-so-com-perda`, de US$ 0,22, e do `conferencia-no-teto`, de US$ 0,27 a 0,32); o tempo da suíte
-inteira ainda não foi medido:
+`decisao-so-com-perda`, de US$ 0,22, do `conferencia-no-teto`, de US$ 0,27 a 0,32, e do
+`fila-segue-sem-implemento`, de US$ 0,29); o tempo da suíte inteira ainda não foi medido:
 
 | Quando | Comando | Execuções | Medido |
 |---|---|---|---|

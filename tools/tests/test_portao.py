@@ -21,6 +21,9 @@ GRUPO, = HOOKS["hooks"]["PreToolUse"]
 HOOK, = GRUPO["hooks"]
 SHELLS = ("Bash", "PowerShell")
 PR = "gh pr create --base develop --title t --body-file corpo.md"
+# as duas formas que passam sem pergunta no turno liberado pela fila
+ENVIO = "git push -u origin feat/15-x:feat/15-x"
+PR_LIBERADA = "gh pr create --head feat/15-x --base develop --title t -F corpo.md"
 
 
 class Base(Caso):
@@ -451,17 +454,17 @@ class Liberada(Base):
 
     def setUp(self):
         super().setUp()
-        os.environ["GATEFLOW_ENVIO"] = f"15:{BRANCH}"
+        os.environ["GATEFLOW_ENVIO"] = f"15:{BRANCH}:develop"
         self.evidencia()
         self.corpo()
 
     def test_o_envio_da_branch_passa_calado(self):
         raiz = self.projeto.as_posix()
         casos = (
-            "git push -u origin feat/15-x", "git push origin feat/15-x", "git push -q --set-upstream origin HEAD",
-            "git push origin feat/15-x:refs/heads/feat/15-x", "git push origin HEAD:feat/15-x 2>&1 | tail -3",
-            f'git -C "{raiz}" push origin feat/15-x', f'cd "{raiz}" && git push origin feat/15-x', PR,
-            "gh pr create --head feat/15-x -F corpo.md", "git push -u origin feat/15-x && gh pr create -F corpo.md",
+            ENVIO, "git push origin feat/15-x:feat/15-x", "git push origin feat/15-x:refs/heads/feat/15-x",
+            "git push -q --set-upstream origin refs/heads/feat/15-x:feat/15-x", f"{ENVIO} 2>&1 | tail -3",
+            f'git -C "{raiz}" push origin feat/15-x:feat/15-x', f'cd "{raiz}" && {ENVIO}', PR_LIBERADA,
+            "gh pr create -H feat/15-x -B develop -F corpo.md", f"{ENVIO} && {PR_LIBERADA}",
         )
         for ferramenta in SHELLS:
             for comando in casos:
@@ -471,41 +474,58 @@ class Liberada(Base):
                     self.cala(comando, ferramenta=ferramenta)
 
     def test_outra_forma_de_enviar_continua_perguntando(self):
+        par = "feat/15-x:feat/15-x"
         casos = (
-            "git push", "git push -u origin", "git push -f origin feat/15-x", "git push --force origin feat/15-x",
-            "git push --force-with-lease origin feat/15-x", "git push origin +feat/15-x", "git push --all origin",
-            "git push origin feat/15-x:main", "git push origin feat/15-x develop", "git push upstream feat/15-x",
-            "git -c push.default=current push origin feat/15-x", "git push -o ci.skip origin feat/15-x",
-            "git push --tags origin feat/15-x", "gh pr create -R dono/repo -F corpo.md",
-            "gh pr create --head dono:feat/15-x -F corpo.md", 'gh pr create --base "$BASE" -F corpo.md',
+            "git push", "git push -u origin", f"git push -f origin {par}", f"git push --force origin {par}",
+            f"git push --force-with-lease origin {par}", f"git push origin +{par}", "git push --all origin",
+            "git push origin feat/15-x:main", f"git push origin {par} develop", f"git push upstream {par}",
+            f"git -c push.default=current push origin {par}", f"git push -o ci.skip origin {par}",
+            f"git push --tags origin {par}", f"{PR_LIBERADA} -R dono/repo",
+            "gh pr create --head dono:feat/15-x --base develop -F corpo.md",
+            'gh pr create --head feat/15-x --base "$BASE" -F corpo.md',
         )
         for comando in casos:
             with self.subTest(comando):
-                self.pergunta(comando, "passa sem pergunta só `git push -u origin feat/15-x`")
+                self.pergunta(comando, "passa sem pergunta só `git push -u origin feat/15-x:feat/15-x`")
+
+    def test_sem_o_destino_ou_a_branch_pelo_nome_continua_perguntando(self):
+        """Sem `:destino` o git pode enviar a outra branch; HEAD é lido antes de a linha rodar."""
+        for comando in ("git push -u origin feat/15-x", "git push origin HEAD", "git push origin HEAD:feat/15-x",
+                        "git switch develop && git push origin HEAD"):
+            with self.subTest(comando):
+                self.pergunta(comando)
+
+    def test_a_pr_so_passa_com_a_branch_e_a_base_da_fila(self):
+        for opcoes in ("", "--head feat/15-x", "--base develop", "--head feat/15-x --base main"):
+            with self.subTest(opcoes):
+                self.pergunta(f"gh pr create {opcoes} --title t -F corpo.md",
+                              "`gh pr create --head feat/15-x --base develop`")
 
     def test_um_envio_a_mais_na_linha_traz_a_pergunta(self):
         for resto in ("git push origin develop", "git push --delete origin feat/15-x", "git push origin :velha",
                       'gh pr create --head "$OUTRA" -F corpo.md'):
             with self.subTest(resto):
-                self.pergunta(f"git push origin feat/15-x && {resto}")
+                self.pergunta(f"{ENVIO} && {resto}")
 
     def test_outra_tarefa_ou_branch_continua_perguntando(self):
-        for valor in ("16:feat/15-x", "15:feat/15-y", "15", "15:", "feat/15-x", ""):
+        for valor in ("16:feat/15-x:develop", "15:feat/15-y:develop", "15:feat/15-x", "15:feat/15-x:",
+                      "15:feat/15-x:develop:x", "feat/15-x", ""):
             with self.subTest(valor), mock.patch.dict(os.environ, {"GATEFLOW_ENVIO": valor}):
-                self.pergunta("git push -u origin feat/15-x")
+                self.pergunta(ENVIO)
 
     def test_a_liberacao_nao_cobre_a_tarefa_vizinha(self):
         pasta = self.tmp / "vizinha"
         self.git("worktree", "add", "-q", "-b", "feat/16-y", str(pasta), cwd=self.projeto)
         self.plano("16", branch="feat/16-y")
         self.evidencia("16", raiz=pasta)
-        for comando in ("git push origin feat/16-y", "git push origin feat/15-x && git push origin feat/16-y"):
+        vizinho = "git push origin feat/16-y:feat/16-y"
+        for comando in (vizinho, f"{ENVIO} && {vizinho}"):
             with self.subTest(comando):
                 self.pergunta(comando, "(branch feat/16-y)")
 
     def test_bloqueio_nega_mesmo_liberada(self):
         (self.projeto / "temp/evidencia/evidencia-15/RESUMO.md").unlink()
-        for comando in ("git push -u origin feat/15-x", PR):
+        for comando in (ENVIO, PR_LIBERADA):
             with self.subTest(comando):
                 self.nega(comando, "falta a evidência")
 
@@ -577,9 +597,26 @@ class Abrir(Base):
 
     def test_a_liberacao_nao_cala_o_abrir(self):
         self.evidencia()
-        os.environ["GATEFLOW_ENVIO"] = f"15:{BRANCH}"
+        os.environ["GATEFLOW_ENVIO"] = f"15:{BRANCH}:develop"
         self.pergunta(self.COMANDO, "sem bloqueios")
-        self.pergunta(f"{self.COMANDO} && git push origin feat/15-x", "abrir da tarefa 15")
+        self.pergunta(f"{self.COMANDO} && {ENVIO}", "abrir da tarefa 15")
+
+    def test_linha_barrada_nao_anota(self):
+        self.evidencia()
+        self.git("branch", "feat/16-y", cwd=self.projeto)
+        self.plano("16", branch="feat/16-y")
+        self.nega(f"{self.COMANDO} && git push origin feat/16-y", "falta a evidência")
+        self.assertFalse(self.marca.exists())
+
+    def test_confere_contra_a_base_da_fila(self):
+        self.evidencia()
+        self.escreve(self.projeto, ".git/gateflow/fila.json", json.dumps({"base": BRANCH}))
+        self.nega(self.COMANDO, f"você está na própria base ({BRANCH})")
+
+    def test_sem_fila_no_repositorio_nao_opina(self):
+        (self.projeto / ".git/gateflow/gerente.json").unlink()
+        self.cala(self.COMANDO)
+        self.assertFalse(self.marca.exists())
 
     def test_o_que_nao_e_abrir_passa_calado(self):
         casos = (

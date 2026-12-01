@@ -15,21 +15,25 @@ dia, só para a fila.
 ## Decisão
 - Na fila não há "implemento?". Antes do "pode abrir" a tarefa para só quando há o que escolher, quando a regra de
   decisões manda perguntar ou quando a issue está errada na base. Desvio de caminho único segue e vai para a PR.
-- O "pode abrir" vira `gerente.py abrir <n>`, rodado pelo chat da fila. O portão lê esse comando: com bloqueio do
-  `checks.py pr`, nega; sem bloqueio, pede a confirmação no app, dizendo que ela vale como o "pode abrir" e onde está a
-  evidência, e grava uma marca (`<pasta comum do git>/gateflow/abrir-<n>.json`) com a sessão, o turno e a branch.
-- O programa só libera com a marca daquela parada, e a gasta. Retoma a sessão da tarefa com
-  `GATEFLOW_ENVIO=<n>:<branch>` e sem `gh pr merge`.
-- Com a variável, o portão se cala só se tudo o que a linha envia é essa tarefa e essa branch, sem bloqueio e sem
-  forçar. No resto, pergunta ou nega como antes, e num `-p` a pergunta é recusa.
-- Aberta a PR, a liberação segue na tarefa, e as correções dela sobem sem nova pergunta. Sem PR aberta, a próxima
-  resposta do dev à tarefa a retira.
+- O "pode abrir" vira `gerente.py abrir <n>`, rodado pelo chat da fila. O portão lê esse comando e o confere contra a
+  base da fila: com bloqueio do `checks.py pr`, nega; sem bloqueio, pede a confirmação no app, dizendo que ela vale
+  como o "pode abrir" e onde está a evidência. Se a linha inteira vai a essa pergunta, grava uma marca
+  (`<pasta comum do git>/gateflow/abrir-<n>.json`) com a sessão, o turno e a branch.
+- O programa só libera a parada escrita exatamente "pode abrir", com a marca dela, e a gasta. Retoma a sessão da
+  tarefa com `GATEFLOW_ENVIO=<n>:<branch>:<base>` e sem `gh pr merge`.
+- Com a variável, o portão se cala só se tudo na linha é dessa tarefa e escrito inteiro,
+  `git push -u origin <branch>:<branch>` sem forçar ou `gh pr create --head <branch> --base <base>`, e nada tem
+  bloqueio. Sem o destino, a configuração do git (`remote.<nome>.push`) pode levar o envio a outra branch. No resto,
+  pergunta ou nega como antes, e num `-p` a pergunta é recusa.
+- Aberta a PR dessa branch, no próprio repositório, a liberação segue na tarefa, e as correções dela sobem sem nova
+  pergunta. Sem PR aberta, a próxima resposta do dev à tarefa a retira.
 - Fora da fila, e numa sessão da fila que o dev abriu, nada muda. O merge é dele.
 
 ## Como foi medido
 30/11/2026, Claude Code 2.1.330, Windows 11, repositório descartável com remoto local, três sessões `claude -p` em modo
 auto, US$ 0,15 ao todo a preço de API: sem a variável, o push foi recusado; com ela e `--force`, recusado; com ela e
-`git push -u origin <branch da tarefa>`, chegou ao remoto.
+`git push -u origin <branch da tarefa>`, chegou ao remoto. Depois, a revisão local passou a exigir o destino e a base;
+essa forma é conferida pelos testes.
 
 ## Alternativas descartadas
 - **O dev digitar "pode abrir" no chat da fila, sem caixa:** nada técnico impede o modelo do chat de entender mal ou de
@@ -43,6 +47,8 @@ auto, US$ 0,15 ao todo a preço de API: sem a variável, o push foi recusado; co
 - Com o portão desligado, ou com o comando escrito de um jeito que ele não lê, não há marca e o `abrir` recusa: resta
   abrir a sessão (`sessao <n>`).
 - Negada a caixa, a marca fica até o turno seguinte da tarefa. Só uma chamada que o portão não lê a usaria.
+- Se a sessão abre a PR e deixa a parada escrita, o aviso do fim do turno ainda oferece o `abrir`; o resumo já diz
+  que a PR está aberta.
 - Começar uma tarefa dependente com a anterior ainda em PR.
 
 ## Consequências

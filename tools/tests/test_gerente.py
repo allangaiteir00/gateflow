@@ -386,7 +386,9 @@ class Paradas(CasoGerente):
         self.roteiro("fila-2", texto="PRIMEIRA\n\n- abrir 2\n" + "y" * 2000)
         saida = self.abre(2)
         self.assertIn("\n  > PRIMEIRA\n  > - abrir 2\n  > yyy", saida)
-        self.assertNotIn("y" * 600, saida)
+        self.assertIn("y" * 1400, saida)
+        self.assertNotIn("y" * 1500, saida)
+        self.assertIn("\n  > (cortado; o texto inteiro está no arquivo da parada)", saida)
 
     def test_claude_fora_do_path_sai_com_o_caminho_do_executavel(self):
         self.claude_no_path = None
@@ -495,10 +497,12 @@ class PodeAbrir(CasoGerente):
         self.assertIn("#2 liberada para abrir a PR da branch feat/2-algo", saida)
         self.assertFalse(marca.exists())
         primeira, segunda = self.chamadas("fila-2")
-        self.assertEqual((primeira["envio"], segunda["envio"]), (None, "2:feat/2-algo"))
+        self.assertEqual((primeira["envio"], segunda["envio"]), (None, "2:feat/2-algo:develop"))
         self.assertEqual(segunda["sessao"], primeira["sessao"])
         self.assertTrue(segunda["pedido"].startswith("pode abrir\n"), segunda["pedido"])
-        self.assertIn("`git push -u origin feat/2-algo`, sem forçar", segunda["pedido"])
+        for trecho in ("`git push -u origin feat/2-algo:feat/2-algo`, sem forçar",
+                       "`gh pr create --head feat/2-algo --base develop ", "`Parada pendente: nenhuma`"):
+            self.assertIn(trecho, segunda["pedido"])
         self.assertIn("--resume", segunda["args"])
         proibidos = segunda["args"][segunda["args"].index("--disallowedTools") + 1:]
         self.assertEqual(proibidos, ["Bash(gh pr merge:*)", "PowerShell(gh pr merge:*)"])
@@ -529,15 +533,40 @@ class PodeAbrir(CasoGerente):
         self.assertNotIn("abriu a PR", self.gerente("inicia", "1"))
         self.gerente("responde", "2", "corrija o achado da revisão")
         self.espera_turnos()
-        self.assertEqual(self.chamadas()[-1]["envio"], "2:feat/2-algo")
+        self.assertEqual(self.chamadas()[-1]["envio"], "2:feat/2-algo:develop")
 
     def test_sem_pr_aberta_a_resposta_retira_a_liberacao(self):
         self.parada()
         self.libera_o_envio(parada="pode abrir?")
         self.gerente("responde", "2", "antes de abrir, mude o nome")
         self.espera_turnos()
-        self.assertEqual([c["envio"] for c in self.chamadas()], [None, "2:feat/2-algo", None])
+        self.assertEqual([c["envio"] for c in self.chamadas()], [None, "2:feat/2-algo:develop", None])
         self.assertNotIn("envio", self.estado()["tarefas"]["2"])
+
+    def test_pr_de_fork_ou_de_outra_branch_nao_e_a_liberada(self):
+        self.parada()
+        self.libera_o_envio()
+        self.pr(52, "Closes #2", estado="OPEN", cabeca="feat/2-algo", fork=True)
+        self.pr(53, "Closes #2", estado="OPEN", cabeca="feat/2-outra")
+        saida = self.gerente("acompanha")
+        self.assertNotIn("abriu a PR", saida)
+        self.assertNotIn("PR aberta; o merge é seu", saida)
+        self.gerente("responde", "2", "mude")
+        self.espera_turnos()
+        self.assertIsNone(self.chamadas()[-1]["envio"])
+
+    def test_pr_aberta_com_a_parada_esquecida_nao_pede_para_abrir_de_novo(self):
+        self.parada()
+        self.libera_o_envio(parada="pode abrir")
+        self.pr(52, "Closes #2", estado="OPEN", cabeca="feat/2-algo")
+        self.assertIn("PR aberta; o merge é seu", self.gerente("acompanha"))
+
+    def test_so_a_parada_escrita_pode_abrir_destrava(self):
+        self.roteiro("fila-2", parada="escolher o nome antes do pode abrir", estado="🔵 Coding")
+        saida = self.abre(2)
+        self.assertNotIn("`abrir 2`", saida)
+        self.marca(2)
+        self.recusa_o_abrir('não está parada em "pode abrir"')
 
     def test_recusa_sem_a_marca_desta_parada(self):
         self.parada()

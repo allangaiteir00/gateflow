@@ -6,12 +6,14 @@ nada. Exceção: `gh pr create` com o `--head` em variável, havendo tarefa em a
 confirmação. Com bloqueio, nega; sem bloqueio, pede a confirmação do dev. A decisão vai no JSON e o
 código de saída é sempre 0.
 Na fila, o `gerente.py abrir <n>` é conferido do mesmo jeito: a confirmação dele é o "pode abrir", e a
-sessão que o programa retoma leva GATEFLOW_ENVIO=<n>:<branch>. Com ela o portão se cala quando tudo o
-que a linha envia é essa branch, sem forçar e sem bloqueio.
+sessão que o programa retoma leva GATEFLOW_ENVIO=<n>:<branch>:<base>. Com ela o portão se cala quando tudo
+na linha é `git push -u origin <branch>:<branch>`, sem forçar, ou a PR dessa branch contra essa base, e nada
+tem bloqueio.
 GATEFLOW_PORTOES=0 desliga. Trava contra descuido, não contra quem quer passar: alias, script e
 `bash -c` não são lidos.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -261,16 +263,15 @@ def ref_simples(globais, args):
     return soltos[1] if marcas.keys() <= PUSH_LIBERADO and soltos[:1] == ["origin"] and len(soltos) == 2 else None
 
 
-def so_a_branch(acao, ramo, atual):
-    """O que a ação envia é só a branch `ramo`, sem forçar?"""
+def so_a_branch(acao, ramo, base):
+    """O envio é só o liberado: a branch para ela mesma, com os dois lados escritos, ou a PR dela contra a base."""
     simples = acao["simples"]
     if simples is None:
         return False
     if acao["tipo"] == "gh pr create":
-        return (simples or atual) == ramo
-    origem, dois_pontos, destino = simples.partition(":")
-    return all((atual if r in ("HEAD", "@") else r.removeprefix("refs/heads/")) == ramo
-               for r in (origem, destino if dois_pontos else origem))
+        return simples == ramo and acao["base"] == base
+    # sem o `:destino` a configuração do git pode levar a outra branch; HEAD é lido antes de a linha rodar
+    return [r.removeprefix("refs/heads/") for r in simples.split(":")] == [ramo, ramo]
 
 
 def pedido_de_abrir(nome, args):
@@ -394,11 +395,14 @@ def marca_do_abrir(comum, tarefa):
 
 
 def confere_abrir(acao, limite):
-    """("deny" ou "ask", texto) do `gerente.py abrir <n>`; sem bloqueio, anota que o pedido passou por aqui."""
+    """("deny" ou "ask", texto, o que anotar ou None) do `gerente.py abrir <n>`; None sem fila no repositório."""
     n = acao["tarefa"]
     try:
         comum = git(acao["pasta"], "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
-        item = json.loads((Path(comum) / "gateflow" / "gerente.json").read_text(encoding="utf-8"))["tarefas"][n]
+        estado = Path(comum) / "gateflow" / "gerente.json"
+        if not comum or not estado.is_file():
+            return None  # o `gerente.py` de outro projeto
+        item = json.loads(estado.read_text(encoding="utf-8"))["tarefas"][n]
         raiz = Path(item["pasta"])
         plano = {"arquivo": raiz / "temp" / f"plano-{n}.md"}
         ramo = branch_do({"campos": le_plano(plano["arquivo"])[1]})
@@ -407,21 +411,23 @@ def confere_abrir(acao, limite):
         marca = marca_do_abrir(comum, n)
         marca.unlink(missing_ok=True)
         visto = {"sessao": item["sessao"], "turno": item["turnos"][-1]["k"], "ramo": ramo}
+        base = ""  # a base da fila; vazia é a padrão do repositório
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            base = json.loads((estado.parent / "fila.json").read_text(encoding="utf-8")).get("base") or ""
         evidencia = raiz / "temp" / "evidencia" / f"evidencia-{n}" / "RESUMO.md"
         pergunta = ('Confirmar vale como o seu "pode abrir": a sessão da tarefa faz o push e abre a PR sem '
                     "perguntar de novo, e as correções dessa PR sobem do mesmo jeito. "
                     f"Evidência: {evidencia.as_posix()}")
+        pedido = {"tipo": "abrir", "pasta": raiz, "base": base, "pergunta": pergunta}
         try:
-            decisao, texto = confere({"tipo": "abrir", "pasta": raiz, "pergunta": pergunta}, n, ramo, plano, limite)
+            decisao, texto = confere(pedido, n, ramo, plano, limite)
         except Exception as e:
             decisao, texto = "ask", (f"abrir da tarefa {n} (branch {ramo}): não consegui conferir "
                                      f"({type(e).__name__}). {pergunta}")
-        if decisao == "ask":
-            marca.write_text(json.dumps(visto), encoding="utf-8")
-        return decisao, texto
+        return decisao, texto, (marca, visto) if decisao == "ask" else None
     except Exception as e:
         return "ask", (f"abrir da tarefa {n}: não consegui conferir a tarefa ({type(e).__name__}). "
-                       "Confirme só se você conferiu à mão.")
+                       "Confirme só se você conferiu à mão."), None
 
 
 def decide(entrada):
@@ -431,15 +437,18 @@ def decide(entrada):
         return None
     limite = time.monotonic() + PRAZO
     pasta = Path(entrada.get("cwd") or os.getcwd())
-    # a tarefa e a branch que o dev liberou pela fila
-    liberada = os.environ.get("GATEFLOW_ENVIO", "").strip().partition(":")[::2]
+    # a tarefa, a branch e a base que o dev liberou pela fila (`:` não cabe em nome de branch)
+    liberada = os.environ.get("GATEFLOW_ENVIO", "").strip().split(":")
     respostas = {}
+    anotacoes = []  # o que o `abrir` anota, e só se a linha inteira for à pergunta
     achadas = acoes(comando, ferramenta == "PowerShell", pasta)
     passam = 0  # envios que são o liberado e não têm bloqueio
     for acao in achadas:
         if acao["tipo"] == "abrir":
-            decisao, texto = confere_abrir(acao, limite)
-            respostas.setdefault(decisao, []).append(texto)
+            if conferido := confere_abrir(acao, limite):
+                decisao, texto, anotar = conferido
+                respostas.setdefault(decisao, []).append(texto)
+                anotacoes += [anotar] if anotar else []
             continue
         planos = em_andamento(acao["pasta"])
         if not planos:
@@ -459,12 +468,13 @@ def decide(entrada):
                 continue
             try:
                 decisao, texto = confere(acao, tarefa, ramo, plano, limite)
-                if decisao == "ask" and (tarefa, ramo) == liberada:
-                    if so_a_branch(acao, ramo, atual):
+                if decisao == "ask" and len(liberada) == 3 and all(liberada) and [tarefa, ramo] == liberada[:2]:
+                    base = liberada[2]
+                    if so_a_branch(acao, ramo, base):
                         passam += 1
                     else:
-                        texto += (f"\nNesta sessão passa sem pergunta só `git push -u origin {ramo}`, sem forçar, "
-                                  "e a PR dessa branch.")
+                        texto += (f"\nNesta sessão passa sem pergunta só `git push -u origin {ramo}:{ramo}`, sem "
+                                  f"forçar, e `gh pr create --head {ramo} --base {base}`.")
             except Exception as e:
                 decisao, texto = "ask", (f"{acao['tipo']} da tarefa {tarefa}: não consegui conferir "
                                          f"({type(e).__name__}). Confirme só se você conferiu à mão.")
@@ -473,6 +483,10 @@ def decide(entrada):
     if not respostas or passam == len(achadas):
         return None
     decisao = "deny" if "deny" in respostas else "ask"
+    if decisao == "ask":
+        for arquivo, visto in anotacoes:
+            with contextlib.suppress(OSError):  # sem a anotação, o gerente recusa o `abrir`
+                arquivo.write_text(json.dumps(visto), encoding="utf-8")
     texto = "gateflow: " + "\n".join(respostas[decisao])
     if decisao == "deny":
         texto += "\nResolva o que falta. Não contorne nem desligue o portão: pular é decisão do dev."
