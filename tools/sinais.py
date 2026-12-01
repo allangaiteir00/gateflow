@@ -9,7 +9,7 @@ motivo. O sinal que não se aplica à conversa (sem revisão, sem ferramenta) fi
 Mudou um identificador ou o que um número conta: suba o `formato` do registro no evaluate.py.
 """
 
-# a mesma chamada (ferramenta e entrada) com erro esse tanto de vezes na mesma conversa ou subagente
+# a mesma chamada (ferramenta e entrada) com erro esse tanto de vezes seguidas, sem acerto dela no meio
 REPETICOES = 3
 # compactações numa conversa; nas 91 conversas medidas em 01/12/2026, 9 tinham 8 ou mais
 COMPACTACOES = 8
@@ -41,11 +41,11 @@ CATALOGO = {
     },
     "erro-repetido": {
         "tipo": "erro repetido",
-        "condicao": f"a mesma chamada de ferramenta voltou com erro {REPETICOES} vezes ou mais",
+        "condicao": f"a mesma chamada de ferramenta voltou com erro {REPETICOES} vezes seguidas ou mais",
         "arquivo": "skills/implementation-workflow/SKILL.md",
         "regra": None,
-        "validar": "ache na transcrição a chamada repetida e o erro: se um passo do fluxo manda rodar o que "
-                   "falha nesse ambiente, o passo precisa dizer o que fazer",
+        "validar": "ache na transcrição a chamada repetida e o erro: teste refeito depois de cada correção é ciclo "
+                   "normal; se um passo do fluxo manda rodar o que falha nesse ambiente, é o passo que falta ajustar",
     },
     "compactacoes-demais": {
         "tipo": "compactações demais",

@@ -1436,6 +1436,22 @@ class Sinais(Avaliacao):
             with self.subTest(nome):
                 self.assertEqual(self.estado("erro-repetido", *eventos), "nao_disparado")
 
+    def test_erro_sem_a_chamada_na_transcricao_nao_soma(self):
+        """Resultado cuja chamada não foi gravada não tem entrada para comparar: três deles não são repetição."""
+        self.assertEqual(self.estado("erro-repetido", chamou("m9", 0, "t9"),
+                                     *[falhou(f"r{n}", n, f"sumida{n}") for n in (1, 2, 3)]), "nao_disparado")
+
+    def test_acerto_no_meio_zera_a_repeticao(self):
+        eventos = [*tentou(1), *tentou(2), *tentou(3, deu_erro=False), *tentou(4), *tentou(5)]
+        sinal = self.sinais(*eventos)["erro-repetido"]
+        self.assertEqual((sinal["estado"], sinal["numeros"]["maior_repeticao"]), ("nao_disparado", 2))
+
+    def test_titulo_trocado_fora_do_formato_nao_e_etapa_pulada(self):
+        troca = trocou_o_titulo("m1", 2)
+        troca["message"]["content"][0]["input"] = {"title": "Coding · #1"}
+        self.assertEqual(self.estado("titulo-sem-estado", carga("c1", 1, "0.9.0", comando=True), troca),
+                         "nao_disparado")
+
     def test_chamadas_sem_resultado_gravado_e_nao_medido(self):
         self.assertEqual(self.estado("erro-repetido", chamou("m1", 1, "t1"), chamou("m2", 2, "t2")), "nao_medido")
 

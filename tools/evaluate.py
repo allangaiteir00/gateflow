@@ -35,8 +35,9 @@ turnOrigin), não o começo do texto: a fala do dev chega com avisos grudados an
 meio de um turno, não abre outro. Abriu tarefa o turno com chamada de abrir sessão sem erro, proposta inclusive.
 Regravação é o pedido com mais de 100k de cache escrito.
 Sinais de problema: o catálogo e a conta estão no sinais.py; aqui só se junta, por conversa, o que eles leem. Sem
-dado, o sinal sai "não medido", nunca zero. Erro repetido é a mesma ferramenta com a mesma entrada devolvendo erro,
-na conversa ou no mesmo subagente; recusa de permissão não é erro. Conversa de tarefa é a que carregou o comando
+dado, o sinal sai "não medido", nunca zero. Erro repetido é a mesma ferramenta com a mesma entrada devolvendo erro
+seguidas vezes, na conversa ou no mesmo subagente: o acerto dela zera a conta, recusa de permissão não é erro e
+resultado sem a chamada gravada não entra. Troca de título é toda chamada de set_session_title, no formato ou não. Conversa de tarefa é a que carregou o comando
 start ou a skill implement-issue.
 --salva grava o texto em ~/.gateflow/evaluations.md e uma linha JSON em ~/.gateflow/evaluations.jsonl;
 reavaliar o mesmo recorte do mesmo projeto substitui a linha.
@@ -658,11 +659,12 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
         return True
 
     # linha do tempo dos estados, pelas trocas de título da própria conversa
-    marcos, titulo = [], sessao[:8]
+    marcos, titulo, trocas = [], sessao[:8], 0
     for e in principal:
         titulo = e.get("customTitle") or e.get("aiTitle") or titulo
         for x in blocos(e):
             if x.get("type") == "tool_use" and str(x.get("name")).endswith("set_session_title"):
+                trocas += 1
                 r = re.match(rf"\s*([{EMOJIS}] [^·]+?)\s*·", str((x.get("input") or {}).get("title")))
                 if r:
                     marcos.append((hora(e["timestamp"]), r[1]))
@@ -678,7 +680,7 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
     entradas = {x.get("id"): json.dumps(x.get("input"), sort_keys=True, default=str)
                 for _, _, e in eventos for x in blocos(e) if x.get("type") == "tool_use"}
     # o que os sinais leem: chamadas, resultados, os que trazem a decisão de permissão, erros por chamada igual
-    lido, erros = collections.Counter(), collections.Counter()
+    lido, erros, seguidos = collections.Counter(), collections.Counter(), collections.Counter()
     devolvidos, compactacoes, horarios, contados = set(), {}, [], set()
     do_revisor, custo_execucao, falas = collections.defaultdict(list), collections.Counter(), []
     decididas = {x.get("id") for agente, _, e in eventos if agente == "principal" for x in blocos(e)
@@ -732,8 +734,13 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
                 if isinstance(d, dict) and (d.get("decision"), d.get("source")) == ("reject", "hook"):
                     s["barrados"] += 1
                 lido.update(resultados=1, com_permissao=isinstance(d, dict))
-                if x.get("is_error") and not (isinstance(d, dict) and d.get("decision") == "reject"):
-                    erros[execucao, chamadas.get(ident), entradas.get(ident)] += 1
+                # sem a chamada gravada não há entrada para comparar; o acerto da mesma chamada zera a sequência
+                igual = (execucao, chamadas[ident], entradas[ident]) if ident in entradas else None
+                if igual and not x.get("is_error"):
+                    seguidos[igual] = 0
+                elif igual and not (isinstance(d, dict) and d.get("decision") == "reject"):
+                    seguidos[igual] += 1
+                    erros[igual] = max(erros[igual], seguidos[igual])
                 partes = partes_de(x.get("content"))
                 ferramentas[chamadas.get(ident, "desconhecida")].update(
                     resultados=1, imagens=sum(y.get("type") == "image" for y in partes),
@@ -826,7 +833,7 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             "sinais": {"revisao": rendimento(chamadas_revisao) if chamadas_revisao else None,
                        "usos": lido["usos"], "resultados": lido["resultados"], "com_permissao": lido["com_permissao"],
                        "barrados": s["barrados"], "erros": sorted(erros.values()), "carregou": bool(cargas),
-                       "de_tarefa": de_tarefa, "titulos": len(marcos), "marcas": len(compactacoes),
+                       "de_tarefa": de_tarefa, "titulos": trocas, "marcas": len(compactacoes),
                        "resumos": lido["resumos"], "versoes": sorted(desta["versoes"])}})
 
 aviso = (f"A branch também aparece fora do projeto, sem contar: {', '.join(topos(alheias))} (--projeto <pasta>)."
