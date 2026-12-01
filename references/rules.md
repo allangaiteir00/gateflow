@@ -13,7 +13,10 @@ Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) 
 
 ## Antes de planejar
 - Número repetido (migration, ADR): veja os arquivos das PRs abertas (`gh pr list --json number,files`) e avise antes de escrever código.
-- **Base do projeto**: `develop` quando existir; sem ela, a branch principal. A branch sai dela atualizada e a PR volta para ela.
+- **Base do projeto**: `develop` quando existir; sem ela, a branch principal. A branch sai da `origin/<base>` depois do `git fetch` (nunca da local, que pode estar
+  atrasada) e a PR volta para ela.
+- **Tarefa que depende de outra em PR aberta** pode começar: a branch recebe por merge a da anterior e a PR diz de quais
+  depende; o merge vai na ordem, anterior primeiro. Anterior fechada sem merge: pare.
 
 ## Antes de abrir PR
 - Rode `python <plugin>/tools/checks.py pr --issue <n> --body-file <arquivo>`. Antes da evidência ele sempre bloqueia. O hook do `gh pr create` confere o mesmo arquivo: escreva-o num comando anterior e passe o caminho literal.

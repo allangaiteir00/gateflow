@@ -29,6 +29,7 @@ A autorização que o app pede para o `abrir` é a pergunta ao dev, e o sim dele
 |---|---|
 | responde uma parada, ou pede mudança antes de a PR abrir | `responde <n> -`, com o texto dele, sem mudar, pela entrada padrão: no `Bash`, heredoc com o delimitador entre aspas (`<<'FIM'`; troque o `FIM` se ele aparecer no texto); `--teto USD` se ele aumentar o teto |
 | quer abrir a sessão da tarefa | `sessao <n>`; mostre os comandos que ele imprimir |
+| (linha `atualizar #n` ou `parar #n` na saída) | `responde <n> -` com a linha, sem mudar |
 | resolveu o que segurava um worktree | `limpa <n>` |
 | resolveu o que impedia abrir uma tarefa | `acompanha` |
 | diz sim à tarefa nova ou ao bloqueio de fora que o programa apontou | `inclui <n>...` |

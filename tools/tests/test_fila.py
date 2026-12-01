@@ -942,3 +942,88 @@ class SoLe(CasoFila):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AnteriorEmPr(CasoFila):
+    """A dependente começa quando a anterior tem PR aberta; sem PR, espera como antes."""
+
+    def anterior_em_pr(self, ramo="feat/2-algo", **mais):
+        sha = self.branch(ramo)
+        self.pr(50, "Closes #2", estado="OPEN", cabeca=ramo, ponta=sha, **mais)
+        return ramo, sha
+
+    def prepara(self):
+        self.epic(1, 2, 3)
+        self.issue(3, "- **Bloqueada por:** #2.")
+
+    def test_bloqueio_com_pr_aberta_libera_e_sem_pr_continua_esperando(self):
+        self.prepara()
+        self.assertIn("espera #2", self.linha(self.ok("escopo", "1"), 3))
+        self.anterior_em_pr()
+        saida = self.ok()
+        self.assertEqual(self.prontas(saida), [3])
+        self.assertIn("depende de #2 (PR #50): mergear primeiro a anterior", self.linha(saida, 3))
+
+    def test_pr_de_fork_ou_contra_outra_base_nao_libera(self):
+        self.prepara()
+        self.ok("escopo", "1")
+        self.pr(50, "Closes #2", estado="OPEN", cabeca="feat/2-algo", fork=True)
+        self.assertIn("espera #2", self.linha(self.ok(), 3))
+        self.prs.clear()
+        self.pr(51, "Closes #2", estado="OPEN", cabeca="feat/2-algo", base="outra")
+        self.assertIn("espera #2", self.linha(self.ok(), 3))
+
+    def test_epic_bloqueando_so_libera_com_todas_as_tarefas_entregues_ou_em_pr(self):
+        self.epic(1, 2, 3, 4)
+        self.epic(5, 2, 3)
+        self.issue(4, "- **Bloqueada por:** #5.")
+        self.ok("escopo", "1")
+        self.pr(50, "Closes #2", estado="OPEN", cabeca="feat/2-algo")
+        self.assertNotIn(4, self.prontas(self.ok()))
+        self.pr(51, "Closes #3", estado="OPEN", cabeca="feat/3-algo")
+        self.assertIn(4, self.prontas(self.ok()))
+
+    def test_anterior_nao_segura_a_propria_dependente_mas_as_demais_sim(self):
+        self.epic(1, 2, 3, 4)
+        self.issue(3, "- **Bloqueada por:** #2.\n- **Evitar ao mesmo tempo:** #2, #4.")
+        self.anterior_em_pr()
+        saida = self.ok("escopo", "1")
+        self.assertEqual(self.prontas(saida), [3])
+        self.assertNotIn("evitar junto de #2", saida)
+        self.assertIn("evitar junto de #3, que vem antes", self.linha(saida, 4))
+
+    def test_fechada_sem_merge_para_a_dependente_com_o_motivo(self):
+        self.prepara()
+        self.pr(50, "Closes #2", estado="CLOSED", cabeca="feat/2-algo")
+        saida = self.ok("escopo", "1")
+        self.assertIn(f"PR #50 de #2 fechada sem merge: {URL}/pull/50", self.linha(saida, 3))
+        self.assertNotIn(3, self.prontas(saida))
+
+    def test_rumo_da_dependente_em_andamento(self):
+        self.prepara()
+        ramo, _ = self.anterior_em_pr()
+        self.ok("escopo", "1")
+        # a branch da dependente nasce da base, já com a ponta da anterior
+        self.git("switch", "-q", "-c", "feat/3-algo", ramo, cwd=self.raiz)
+        self.git("push", "-q", "origin", "feat/3-algo", cwd=self.raiz)
+        self.git("switch", "-q", "develop", cwd=self.raiz)
+        saida = self.ok()
+        self.assertNotIn("atualizar #3", saida)
+        # commit novo na anterior: a dependente recebe por merge
+        novo = self.mais_um(ramo, "mais um")
+        self.prs[0]["headRefOid"] = novo
+        saida = self.ok()
+        self.assertIn("atualizar #3 · #2 tem commit novo: receba a ponta da PR #50", saida)
+        # a dependente recebe a ponta nova por merge; a anterior é mergeada: ela recebe a base
+        self.git("switch", "-q", "feat/3-algo", cwd=self.raiz)
+        self.git("merge", "-q", "--no-edit", novo, cwd=self.raiz)
+        self.git("push", "-q", "origin", "feat/3-algo", cwd=self.raiz)
+        self.git("switch", "-q", "develop", cwd=self.raiz)
+        self.mergeia(ramo)
+        self.prs[0].update(state="MERGED", mergedAt=ANTIGO, mergeCommit={"oid": "1" * 40, "url": f"{URL}/c",
+                                                                          "statusCheckRollup": {"state": "SUCCESS"}})
+        self.assertIn("atualizar #3 · #2 foi mergeada: receba a `origin/develop` por merge", self.ok())
+        # anterior fechada sem merge: a dependente para
+        self.prs[0].update(state="CLOSED", mergedAt=None, mergeCommit=None)
+        saida = self.ok()
+        self.assertIn("parar #3 · #2: a PR #50 foi fechada sem merge na develop", saida)

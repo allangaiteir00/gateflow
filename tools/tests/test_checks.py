@@ -168,6 +168,20 @@ class AntesDaPR(Caso):
     def corpo(self, depois_do_closes):
         return f"Closes #7\n\n{depois_do_closes}\n## Evidência\n[RESUMO.md]({LINK})\n"
 
+    def test_commits_da_anterior_ainda_nao_mergeada_nao_bloqueiam_a_pr_dependente(self):
+        self.git("switch", "-q", "-c", "feat/anterior", "develop", cwd=self.projeto)
+        self.escreve(self.projeto, "docs/decisions/0003-anterior.md", "adr")
+        self.commita(self.projeto, "anterior")
+        self.git("push", "-q", "origin", "feat/anterior", cwd=self.projeto)
+        self.git("switch", "-q", "feat/tela", cwd=self.projeto)
+        self.git("merge", "-q", "--no-edit", "feat/anterior", cwd=self.projeto)
+        self.escreve(self.projeto, "tela.txt", "tela")
+        self.commita(self.projeto, "tela")
+        self.gh["pr list"] = [{"number": 5, "headRefName": "feat/anterior",
+                               "files": [{"path": "docs/decisions/0003-anterior.md"}]}]
+        saida = self.libera(self.corpo("Depende de #6 (PR #5): mergear a anterior primeiro.\n\n" + SEM_PENDENCIA))
+        self.assertEqual(saida.strip(), "sem bloqueios")
+
     def test_corpo_sem_a_secao_pendencias_bloqueia(self):
         casos = {
             "sem a seção": "",

@@ -122,12 +122,14 @@ de checklist e é o que sobrevive à sessão (seção 0).
 
 ## 3. Uma branch por issue — e o que fazer quando uma depende da outra
 
-- Uma branch por issue, a partir da base do projeto. Nunca misture o código de duas issues na mesma
+- Uma branch por issue, a partir da `origin/<base>` depois do `git fetch`, nunca da branch local da base,
+  que pode estar atrasada. Nunca misture o código de duas issues na mesma
   branch/commit, mesmo quando uma depende fisicamente da outra.
-- **Issue B depende da issue A ainda não mergeada**: crie a branch de B a partir da branch de A e
-  **rebase B sobre a base atualizada** quando A mergear, para a PR de B não arrastar os commits de A.
+- **Issue B depende da issue A ainda não mergeada**: crie a branch de B da `origin/<base>` e traga a de A por
+  **merge**; quando A mudar ou mergear, B recebe a atualização por merge, sem rebase nem envio forçado.
+  Conflito é parada, com o motivo. A fechada sem merge também para B.
 - **A PR é sempre contra a base do projeto** — nunca contra a branch de A. Dependência não mergeada
-  vira **aviso no corpo da PR** ("Bloqueada: depende da PR #NN"), nunca troca de base para "esconder"
+  vira **aviso no corpo da PR** ("Depende de #A (PR #NN); mergear a anterior primeiro"), nunca troca de base para "esconder"
   o diff.
 - **Toda vez que a base entrar na branch (merge ou rebase), atualize o ambiente local**
   (dependências, migrações, build); senão a validação manual roda contra um estado mais velho que o

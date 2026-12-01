@@ -487,6 +487,8 @@ class Gerente:
                                     "reservada": agora()}
         criada, erro = tenta("worktree", "add", "--quiet", "--detach", str(pasta), self.fila.ref)
         if criada:
+            erro = self.recebe_anteriores(n, pasta)
+        if criada and not erro:
             with self.estado.trava() as d:
                 tarefa = d["tarefas"][str(n)]
                 erro = self.inicia_turno(str(n), tarefa, pedido, self.teto(tarefa))
@@ -497,6 +499,20 @@ class Gerente:
         with self.estado.trava() as d:
             d["falhas"].pop(str(n), None)
         print(f"abri #{n} · sessão {sessao} · {self.fila.titulo(n)}", flush=True)
+
+    def recebe_anteriores(self, n, pasta):
+        """Merge, no worktree, da ponta de cada anterior em PR; conflito é parada. Devolve o erro, ou None."""
+        for t, pr in self.fila.anteriores(n):
+            oid = self.fila.garante(pr)
+            if not oid:
+                return f"não achei a ponta da PR #{pr['number']} de #{t}"
+            certo, erro = tenta("-C", str(pasta), "merge", "--no-edit", "-m",
+                                f"Merge da PR #{pr['number']} (#{t}) para #{n}", oid)
+            if not certo:
+                if not tenta("-C", str(pasta), "merge", "--abort")[0]:
+                    tenta("worktree", "remove", "--force", str(pasta))  # pasta recém-criada: seguro apagar
+                return f"conflito ao receber a PR #{pr['number']} de #{t}: {erro}"
+        return None
 
     def nao_abriu(self, n, motivo):
         """O motivo fica gravado: todo resumo repete enquanto a tarefa não abrir."""
