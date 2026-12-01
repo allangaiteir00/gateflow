@@ -59,6 +59,8 @@ PROIBIDO_NA_CONFERENCIA = [f"{shell}({comando}:*)" for shell in ("Bash", "PowerS
                            for comando in ("git push", "gh pr merge")]
 # ignorado pelo git que se refaz sozinho: não segura o worktree
 REFAZ = {"__pycache__", "node_modules", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".cache"}
+# com `--plugin`, o instalado de mesmo nome sai de cena: sem isto é ele que a sessão carrega
+TROCA_DE_PLUGIN = json.dumps({"enabledPlugins": {"gateflow@gateflow": False, "gateflow@inline": True}})
 # configuração do usuário, que a sessão aberta de dentro do Claude Code mantém
 DO_USUARIO = {"CLAUDE_CONFIG_DIR", "CLAUDE_CODE_GIT_BASH_PATH", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
               "CLAUDE_CODE_USE_FOUNDRY"}
@@ -299,6 +301,8 @@ class Gerente:
         for chave, flag in (("modelo", "--model"), ("esforco", "--effort"), ("plugin", "--plugin-dir")):
             if opcoes.get(chave):
                 cmd += [flag, opcoes[chave]]
+        if opcoes.get("plugin"):
+            cmd += ["--settings", TROCA_DE_PLUGIN]
         if extra:
             cmd += ["--disallowedTools", *extra]
         try:

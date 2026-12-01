@@ -196,6 +196,16 @@ class Abertura(CasoGerente):
         self.assertEqual(self.chamadas("fila-4"), [])
         self.assertEqual(self.git("status", "--porcelain", cwd=self.raiz), "")
 
+    def test_plugin_de_uma_pasta_toma_o_lugar_do_instalado(self):
+        self.epic(1, 2)
+        self.gerente("inicia", "1", "--plugin", str(self.falso))
+        self.espera_turnos()
+        (chamada,) = self.chamadas("fila-2")
+        args = chamada["args"]
+        self.assertEqual(args[args.index("--plugin-dir") + 1], str(self.falso))
+        trocados = json.loads(args[args.index("--settings") + 1])["enabledPlugins"]
+        self.assertEqual(trocados, {"gateflow@gateflow": False, "gateflow@inline": True})
+
     def test_temp_nao_ignorado_pelo_projeto_vai_para_o_exclude_da_raiz(self):
         self.escreve(self.raiz, ".gitignore", "")
         self.abre(2)
