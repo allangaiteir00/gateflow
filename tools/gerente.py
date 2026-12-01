@@ -433,7 +433,8 @@ class Gerente:
             # só a parada escrita assim: "decidir X antes do pode abrir" ainda espera a resposta do dev
             no_abrir = not erro and bool(re.fullmatch(r"pode abrir\W*", parada.casefold()))
             tarefa["parada"] = {"motivo": motivo, "curto": parada if parada and not erro else motivo,
-                                "abrir": no_abrir, "livre": bool(plano) and not erro and not parada}
+                                "abrir": no_abrir, "livre": bool(plano) and not erro and not parada,
+                                "relato": relatorio(texto) if no_abrir else ""}
             # marca anterior a esta parada não é de uma pergunta sobre ela: o portão a grava até no pedido recusado
             marca_do_abrir(self.comum, n).unlink(missing_ok=True)
             corpo = "\n".join([f"# #{n} · turno {k}", f"- {motivo}", f"- Sessão: {tarefa['sessao']}",
@@ -1111,6 +1112,13 @@ class Gerente:
         ativo = outro and vivo(outro["pid"]) and agora() - outro["batida"] < 4 * INTERVALO
         print(f"fila gravada: {numeros(self.registro.dados['escopo'])} · acompanhamento "
               f"{'rodando' if ativo else 'parado'}")
+        # chat novo ou retomado: o aviso da parada já saiu uma vez, e o dev só confirma o `abrir` com o relatório à vista
+        for n, tarefa in sorted(self.tarefas.items(), key=lambda x: int(x[0])):
+            parada = tarefa.get("parada", {})
+            if (parada.get("abrir") and parada.get("relato") and not self.rodando(tarefa)
+                    and not self.fila.pr_da_branch(tarefa.get("envio"))):
+                print(f'#{n} segue parada em "pode abrir" · `abrir {n}` · `responde {n} "<o que mudar>"`'
+                      f"{parada['relato']}")
         self.mostra()
 
 

@@ -22,7 +22,7 @@ Saída com a linha "continuar: rode `acompanha`": rode o `acompanha` em segundo 
 - Saída 1 ou 2: diga em uma linha o que o programa respondeu e não insista.
 
 ## Parada em "pode abrir"
-A autorização que o app pede para o `abrir` é a pergunta ao dev, e o sim dele ali é o "pode abrir": **não pergunte antes no chat**. Mostre a parada, rode o "Acompanhar" se a saída pedir e rode `abrir <n>`, num comando só dele, uma tarefa por vez. Autorizado: o programa retoma a sessão, que faz o push e abre a PR sem outra pergunta; o merge continua do dev. Negado, ou recusado pelo programa: não repita nem contorne; diga o motivo em uma linha e pergunte o que mudar.
+A autorização que o app pede para o `abrir` é a pergunta ao dev, e o sim dele ali é o "pode abrir": **não pergunte antes no chat**. Mostre a parada (o programa a repete ao retomar a fila: o relatório vem antes da caixa), rode o "Acompanhar" se a saída pedir e rode `abrir <n>`, num comando só dele, uma tarefa por vez. Autorizado: o programa retoma a sessão, que faz o push e abre a PR sem outra pergunta; o merge continua do dev. Negado, ou recusado pelo programa: não repita nem contorne; diga o motivo em uma linha e pergunte o que mudar.
 
 ## Quando o dev responde
 | O dev | Subcomando |

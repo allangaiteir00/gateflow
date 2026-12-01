@@ -488,6 +488,20 @@ class PodeAbrir(CasoGerente):
         tarefa = self.estado()["tarefas"]["2"]
         self.assertEqual((tarefa["dono"], tarefa["parada"]["abrir"]), ("programa", True))
 
+    def test_chat_novo_ve_de_novo_o_relatorio_da_parada_em_pode_abrir(self):
+        self.parada()  # já mostrou o aviso uma vez
+        self.assertNotIn("TEXTO-DA-TAREFA", self.gerente("acompanha"))
+        saida = self.gerente()  # o chat retomado não o veria sem isto
+        self.assertIn('#2 segue parada em "pode abrir"', saida)
+        self.assertIn("\n  > TEXTO-DA-TAREFA", saida)
+        self.assertIn("`abrir 2`", saida)
+
+    def test_o_relatorio_nao_volta_depois_da_pr_aberta(self):
+        self.parada()
+        self.libera_o_envio(parada="pode abrir")
+        self.pr(52, "Closes #2", estado="OPEN", cabeca="feat/2-algo")
+        self.assertNotIn("segue parada", self.gerente())
+
     def test_a_confirmacao_libera_a_branch_e_retoma_a_mesma_sessao(self):
         self.parada()
         marca = self.marca(2)
