@@ -85,5 +85,6 @@ O relatório termina com o bloco **Para quem chamou**, que traz:
   chamou mostra ao dev e só com o sim grava, commita e envia;
 - o estado do título, com o nome da tabela de `${CLAUDE_PLUGIN_ROOT}/commands/start.md` §3 (leia-a antes
   de escrever o bloco). Não troque o título: quem troca é quem chamou;
-- as linhas `DECISÃO <número>: aceito|descartado` dos achados do revisor, quando ele rodou, para repetir na
-  conversa.
+- as decisões sobre os achados do revisor, quando ele rodou (`<número>: aceito|descartado · <o que foi
+  achado> · <o que foi feito ou o motivo>`), para quem chamou gravá-las com `checks.py decisao`
+  (`implementation-workflow` §6).

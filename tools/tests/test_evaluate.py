@@ -770,6 +770,17 @@ def relatorio_da_skill(*classes):
     return "\n\n".join([*achados, f"REVISÃO · code-review · achados: {len(classes)} · OK"])
 
 
+def roda_decisao(ident, minuto, comando, saida, erro=False):
+    """A conversa principal chamando o Bash e o que ele devolveu."""
+    chamada = pedido(ident, minuto, saida=1)
+    chamada["message"]["content"] = [{"type": "tool_use", "id": f"b-{ident}", "name": "Bash",
+                                      "input": {"command": comando}}]
+    devolvido = {"type": "user", "uuid": f"r-{ident}", "timestamp": hora(minuto), "cwd": LOJA, "gitBranch": BRANCH,
+                 "message": {"content": [{"type": "tool_result", "tool_use_id": f"b-{ident}", "content": saida,
+                                          **({"is_error": True} if erro else {})}]}}
+    return chamada, devolvido
+
+
 class RendimentoDaRevisao(Avaliacao):
     REVISOR = "gateflow:multi-angle-reviewer"
 
@@ -879,6 +890,34 @@ class RendimentoDaRevisao(Avaliacao):
         dados = self.revisao([pedido("m1", 0, saida=1)], [fala("a1", 1, texto), devolve("a2", 2, texto),
                                                           devolve("a3", 3, texto)])[self.REVISOR]
         self.assertEqual((dados["chamadas"], dados["achados"]), (1, 1))
+
+    DECIDE = 'python "C:/plugin/tools/checks.py" decisao "1.1: aceito · falta o teste · teste escrito"'
+    LINHA = "DECISÃO 1.1: aceito · falta o teste · teste escrito"
+
+    def decidido_por(self, comando, saida, erro=False):
+        principal = [pedido("m1", 0, saida=1), *roda_decisao("m2", 6, comando, saida, erro)]
+        return self.revisao(principal, [devolve("a1", 1, relatorio("1", "sugestão"))])[self.REVISOR]
+
+    def test_decisao_gravada_pelo_comando_conta(self):
+        self.assertEqual(self.contagem(self.decidido_por(self.DECIDE, self.LINHA)), (1, 0, 1, 0, 0))
+        descarta = ('python tools/checks.py decisao "1.1: descartado · nome · é o do guia"',
+                    "DECISÃO 1.1: descartado · nome · é o do guia")
+        self.assertEqual(self.contagem(self.decidido_por(*descarta)), (1, 0, 0, 1, 0))
+
+    def test_chamada_com_erro_ou_de_outro_comando_nao_conta(self):
+        erro = "BLOQUEIO: linha fora do formato: x"
+        self.assertEqual(self.contagem(self.decidido_por(self.DECIDE, erro)), (1, 0, 0, 0, 1))
+        self.assertEqual(self.contagem(self.decidido_por(self.DECIDE, self.LINHA, erro=True)), (1, 0, 0, 0, 1))
+        for outro in ("cat tools/tests/test_checks.py", "echo DECISÃO 1.1: aceito",
+                      "python tools/evaluate.py && " + self.DECIDE.split(" && ")[0]):
+            with self.subTest(outro):
+                self.assertEqual(self.contagem(self.decidido_por(outro, self.LINHA)), (1, 0, 0, 0, 1))
+
+    def test_comando_de_subagente_nao_conta(self):
+        chamada, devolvido = roda_decisao("a2", 6, self.DECIDE, self.LINHA)
+        dados = self.revisao([pedido("m1", 0, saida=1)],
+                             [devolve("a1", 1, relatorio("1", "sugestão")), chamada, devolvido])[self.REVISOR]
+        self.assertEqual(self.contagem(dados), (1, 0, 0, 0, 1))
 
     def test_execucao_retomada_vale_outra_chamada_e_o_custo_conta_uma_vez(self):
         principal = [pedido("m1", 0, saida=1), fala("m2", 3, "DECISÃO 1.1: aceito"),
