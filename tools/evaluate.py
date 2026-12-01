@@ -99,8 +99,10 @@ ACHADO = re.compile(r"ACHADO (\d+\.\d+)\s*·\s*(impeditivo|sugestão)\b", re.I)
 FECHO = re.compile(r"REVISÃO\s*·\s*(?:code-review|ângulo\s+(\d+(?:\s*\+\s*\d+)*))\s*·\s*achados:\s*(\d+)", re.I)
 DECISAO = re.compile(r"DECISÃO (\d+\.\d+)\s*:\s*(aceito|descartado)\b", re.I)
 MARCACAO = re.compile(r"^(?:\s|[>#-]|\d+[.)]\s)+")
-# o comando que grava as decisões (tools/checks.py decisao): só a chamada inteira, sem encadeamento, conta
-COMANDO_DE_DECISAO = re.compile(r"""(?:py|python[\d.]*)\s+["']?[^\s"']*checks\.py["']?\s+decisao(?:\s+(?:"[^"\n]*"|'[^'\n]*'))+""")
+# o comando que grava as decisões (tools/checks.py decisao), com prefixo ou redirecionamento à vontade;
+# o que conta é a saída: sem erro e só com linhas DECISÃO no formato do comando
+COMANDO_DE_DECISAO = re.compile(r"""(?:py|python[\d.]*)\s+["']?[^\s"']*checks\.py["']?\s+decisao\b""")
+LINHA_DE_DECISAO = re.compile(r"DECISÃO \d+\.\d+: (?:aceito|descartado) · \S.* · \S.*")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--branch")
@@ -668,7 +670,7 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
     do_revisor, custo_execucao, falas = collections.defaultdict(list), collections.Counter(), []
     decididas = {x.get("id") for agente, _, e in eventos if agente == "principal" for x in blocos(e)
                  if x.get("type") == "tool_use" and x.get("name") == "Bash"
-                 and COMANDO_DE_DECISAO.fullmatch(str((x.get("input") or {}).get("command") or "").strip())}
+                 and COMANDO_DE_DECISAO.search(str((x.get("input") or {}).get("command") or ""))}
     respostas = []
     for agente, execucao, ev in eventos:
         sec = execucao is not None
@@ -706,7 +708,10 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
                     continue
                 devolvidos.add(ident)
                 if ident in decididas and not x.get("is_error"):
-                    falas.append(("\n".join(str(y.get("text") or "") for y in partes_de(x.get("content"))), t))
+                    saida = "\n".join(str(y.get("text") or "") for y in partes_de(x.get("content")))
+                    linhas = [s.strip() for s in saida.splitlines() if s.strip()]
+                    if linhas and all(LINHA_DE_DECISAO.fullmatch(s) for s in linhas):
+                        falas.append((saida, t))
                 d = ev.get("permissionDecision")
                 if isinstance(d, dict) and (d.get("decision"), d.get("source")) == ("reject", "hook"):
                     s["barrados"] += 1

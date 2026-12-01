@@ -908,10 +908,17 @@ class RendimentoDaRevisao(Avaliacao):
         erro = "BLOQUEIO: linha fora do formato: x"
         self.assertEqual(self.contagem(self.decidido_por(self.DECIDE, erro)), (1, 0, 0, 0, 1))
         self.assertEqual(self.contagem(self.decidido_por(self.DECIDE, self.LINHA, erro=True)), (1, 0, 0, 0, 1))
-        for outro in ("cat tools/tests/test_checks.py", "echo DECISÃO 1.1: aceito",
-                      "python tools/evaluate.py && " + self.DECIDE.split(" && ")[0]):
+        for outro in ("cat tools/tests/test_checks.py", "echo DECISÃO 1.1: aceito"):
             with self.subTest(outro):
                 self.assertEqual(self.contagem(self.decidido_por(outro, self.LINHA)), (1, 0, 0, 0, 1))
+        misturada = self.LINHA + "\nDECISÃO 1.1: descartado"
+        self.assertEqual(self.contagem(self.decidido_por(self.DECIDE, misturada)), (1, 0, 0, 0, 1))
+
+    def test_comando_com_prefixo_sufixo_ou_apostrofo_conta(self):
+        for comando in ("cd C:/x && " + self.DECIDE, self.DECIDE + " 2>&1",
+                        'python tools/checks.py decisao "1.1: aceito · falta o teste do d\'água · teste escrito"'):
+            with self.subTest(comando):
+                self.assertEqual(self.contagem(self.decidido_por(comando, self.LINHA)), (1, 0, 1, 0, 0))
 
     def test_comando_de_subagente_nao_conta(self):
         chamada, devolvido = roda_decisao("a2", 6, self.DECIDE, self.LINHA)

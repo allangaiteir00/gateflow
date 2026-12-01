@@ -234,9 +234,12 @@ Outro nível só a pedido do dev. Skill indisponível, trocada por uma local de 
 não escolheu (o preflight avisa) ou relato sem a linha `REVISÃO` é etapa que não rodou (seção 1).
 Ela não verifica o que acha: verifique cada achado (acima) e grave as decisões com
 `python <RAIZ>/tools/checks.py decisao '1.<n>: aceito · <o que foi achado> · <o que foi feito>'
-'1.<m>: descartado · <o que foi achado> · <motivo>'` (várias numa chamada; ele só imprime se todas
-estiverem no formato). A saída, que o `evaluate` conta, é a linha `DECISÃO`; texto escrito entre duas
-ferramentas pode não chegar à transcrição. Aceito é o que procede, corrigido agora ou registrado. Ficam com você, porque ela só lê o `CLAUDE.md`: as **convenções** dos guias e
+'1.<m>: descartado · <o que foi achado> · <motivo>'` (várias numa chamada, aspas duplas se o texto
+tiver apóstrofo; ele só imprime se todas estiverem no formato). A saída, que o `evaluate` conta, é a
+linha `DECISÃO`; texto escrito entre duas ferramentas pode não chegar à transcrição. Cole as linhas em
+`## Decisões` do plano. Aceito é o que procede, corrigido agora ou registrado.
+
+Ficam com você, porque ela só lê o `CLAUDE.md`: as **convenções** dos guias e
 de `docs/licoes.md` (só violação citável: regra exata + linha exata; divergindo, vale o guia) e o
 **contrato da issue** (releia cada critério de aceite e confirme que existe teste ou comportamento
 correspondente).
