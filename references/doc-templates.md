@@ -63,9 +63,13 @@ Na issue, a linha `#` vira o título, sem o número.
 ```markdown
 Closes #
 
+## Decisões e desvios
+### Desvios
+### Decisões tomadas
 ## O que muda
 ## Como foi testado
-## O que ficou de fora
+## Acompanhamento
+## Pendências
 ```
 
 ## Skill do projeto (.claude/skills/<nome>/SKILL.md)

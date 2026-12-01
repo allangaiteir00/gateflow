@@ -53,12 +53,12 @@ Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança 
 Diagrama: `${CLAUDE_PLUGIN_ROOT}/references/session-states.md`.
 
 ## 4. Fluxo
-O dev só usa `start`, `assess-project`, `setup-project` e `evaluate`; as demais skills são internas e você as chama, menos `implementation-workflow`, que não se invoca: leia o arquivo `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md`. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `gateflow:evidence` ou `gateflow:review-pr`.
+O dev só usa `start`, `fila`, `assess-project`, `setup-project` e `evaluate`; as demais skills são internas e você as chama, menos `implementation-workflow`, que não se invoca: leia o arquivo `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md`. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `gateflow:evidence` ou `gateflow:review-pr`.
 
 Siga `gateflow:implement-issue`, com esse arquivo como roteiro: onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é a local (`implementation-workflow` §6).
 
 **Bug** (a tarefa corrige comportamento que já deveria funcionar): antes de auditar e planejar, leia `${CLAUDE_PLUGIN_ROOT}/references/bug-fix.md` e siga-a dentro desse roteiro. Nas demais tarefas, não a leia.
 
-**Pare e pergunte "implemento?"** depois do plano. **Pare na evidência**; só abra a PR com "pode abrir". Antes de abrir, rode `checks.py pr`.
+**Pare e pergunte "implemento?"** depois do plano (na fila, não: `rules.md`, "Paradas"). **Pare na evidência**; só abra a PR com "pode abrir". Antes de abrir, rode `checks.py pr`. Pendência que surgir depois, mesmo em ✅ Merged, vai para onde o `rules.md` manda ("Fechamento").
 
 Para revisão e evidência use os componentes deste plugin, salvo o dev ter escolhido outro no passo 1.

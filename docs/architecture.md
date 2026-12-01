@@ -8,6 +8,7 @@ Quase tudo é instrução em Markdown, que o modelo lê e segue. Só `tools/` é
 | Peça | Onde | Quem aciona |
 |---|---|---|
 | comando `start` | `commands/start.md` | o dev: é a entrada do fluxo |
+| comando `fila` | `commands/fila.md`, que só opera `tools/gerente.py` | o dev |
 | skills do dev: `assess-project`, `setup-project`, `evaluate` | `skills/<nome>/SKILL.md` | o dev |
 | skills internas: `implement-issue`, `evidence`, `review-pr` | `skills/<nome>/SKILL.md` | o fluxo (`user-invocable: false`) |
 | `implementation-workflow` | `skills/implementation-workflow/` | ninguém invoca: o comando e as skills internas mandam lê-la |
@@ -43,13 +44,14 @@ flowchart TD
     PR --> RP["review-pr até não haver pendência"]
 ```
 
-- **Duas paradas:** "implemento?" depois do plano e "pode abrir" depois da evidência. O merge nunca é do fluxo.
+- **Duas paradas:** "implemento?" depois do plano e "pode abrir" depois da evidência; na fila, só a segunda ([ADR 0009](decisions/0009-uma-confirmacao-para-abrir-a-pr-na-fila.md)). O merge nunca é do fluxo. Fora delas, o que a IA decide, o que pergunta e onde cada decisão aparece sai de `rules.md` ("Decisões").
 - **Pedido em texto** (`start.md` §2): o vago ganha perguntas, o rascunho da tarefa e uma parada a mais, antes de criá-la; no claro, o rascunho vai com o plano e o "implemento?" pede também o sim para criar. O rascunho segue o template do projeto ou o esqueleto de [doc-templates](../references/doc-templates.md).
 - **Modo Local (MVP):** a tarefa é um arquivo, não há PR e a entrega é um commit ([modos](../references/modes.md)).
 - **Retomada:** o plano e as decisões ficam em `temp/plano-<issue>.md`. O hook procura os planos em todos os worktrees do repositório e põe no contexto um resumo do da branch atual ou, sem ele, uma linha para cada uma de até três tarefas em andamento mexidas nos últimos 30 dias; sem tarefa a mostrar, não diz nada. Como retomar está no `implementation-workflow` §0.
 - **Revisão local:** quando o projeto não tem revisão por IA no CI, quando a PR ainda não pode ser aberta ou a pedido do dev. É o `/code-review` do Claude Code, não um agente do plugin: um `general-purpose` em `sonnet` o chama ([ADR 0007](decisions/0007-revisor-e-seguranca.md)).
 - **Sob demanda:** `references/bug-fix.md` só quando a tarefa é correção de bug (`start.md` §4): reproduzir e achar a causa antes do plano, teste que falha antes da correção. Dentro de `implementation-workflow`, `references/front.md` entra se a issue tocar front, `references/django.md` se houver `manage.py`, `references/gate-detalhado.md` quando o sintoma aparecer e `ux-qa-flow.md` quando se quiser o diagrama.
 - **Fora do caminho:** `assess-project` só lê e encaminha para `setup-project`, que cria o que o dev aprovar a partir de `references/doc-templates.md`. Os dois rodam `preflight.py`; `assess-project` roda também `context.py` e, se o dev quiser reduzir o contexto inicial, lê o roteiro em `skills/assess-project/references/`. `evaluate` roda `evaluate.py` e, a pedido, audita o processo.
+- **Fila de tarefas** ([ADR 0008](decisions/0008-como-a-fila-abre-tarefas.md), [ADR 0009](decisions/0009-uma-confirmacao-para-abrir-a-pr-na-fila.md)): `tools/fila.py` diz, sem modelo, quais tarefas de um escopo (epics e tarefas soltas) podem começar; lê o GitHub e o git, com `git fetch`, e só escreve o registro dele. `tools/gerente.py`, chamado pelo comando `fila`, faz o resto, também sem modelo: abre cada pronta num `claude -p` em worktree próprio (`/gateflow:start <n>`, um processo solto por turno), lê o cabeçalho do plano ao fim do turno, retoma com a resposta do dev, libera o push e a PR da que parou em "pode abrir" quando o dev confirma o `abrir`, deixa com ele a sessão que pediu para abrir, roda as conferências do agente, confere o merge pelo GitHub e remove o worktree entregue quando nada se perde. O fim do `acompanha`, em segundo plano, é o que acorda o chat.
 
 ## Contratos entre peças
 Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do plugin, o cabeçalho do plano e, na PR para a `main`, a seção do `CHANGELOG.md` são conferidos.
@@ -57,26 +59,37 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | Contrato | Quem escreve | Quem depende |
 |---|---|---|
 | Título `<estado> · #<issue> · <título curto>` (no modo Local, `T<nnn>`; sem número antes de a tarefa existir) | `start.md` §3, via `set_session_title` | `evaluate.py`: o tempo e os tokens por estado saem das trocas de título; precisa de um dos emojis conhecidos, do nome do estado e do `·` |
-| Cabeçalho do plano `temp/plano-<issue>.md`: `Branch`, `Estado`, `Parada pendente`, `Próximo passo` | `implementation-workflow` §2 | `retomada.py` lê esses campos; estado ✅ tira a tarefa do aviso; o teste dele lê o modelo da skill. `portao.py` usa a mesma leitura: só age com plano em andamento cuja `Branch` é a enviada, e tira a tarefa do nome do arquivo (`plano-T<nnn>` fica de fora). Exceção: com o `--head` em variável, pede a confirmação havendo tarefa em andamento no repositório |
+| Cabeçalho do plano `temp/plano-<issue>.md`: `Branch`, `Estado`, `Parada pendente`, `Próximo passo` | `implementation-workflow` §2 | `retomada.py` lê esses campos; estado ✅ tira a tarefa do aviso; o teste dele lê o modelo da skill. `portao.py` usa a mesma leitura: só age com plano em andamento cuja `Branch` é a enviada, e tira a tarefa do nome do arquivo (`plano-T<nnn>` fica de fora). Exceção: com o `--head` em variável, pede a confirmação havendo tarefa em andamento no repositório. `gerente.py` lê `Parada pendente` ao fim de cada turno, e só o `abrir` destrava a escrita exatamente "pode abrir"; a `Branch` é a que ele libera |
 | Linhas `BLOQUEIO: ` e `aviso: ` e a saída 0 ou 1 do `checks.py pr` | `checks.py` | `portao.py` nega com os bloqueios e junta os avisos à confirmação; erro sem bloqueio vira confirmação que diz que não conferiu |
-| Linhas `ACHADO`, `REVISÃO` e `DECISÃO <número>: aceito\|descartado` | o subagente da revisão escreve as duas primeiras, pelo prompt do `implementation-workflow` §6, que manda quem o chamou escrever a terceira | `evaluate.py`: reconhece a revisão pela chamada da skill `code-review` no subagente, soma o custo do que ele abriu e tira o rendimento das linhas; sem o fecho, ou com a contagem que não bate, os achados não entram |
-| Bloco **Para quem chamou** no relatório da `review-pr`, que roda isolada (`context: fork`) | `review-pr` | a conversa principal repassa as perguntas e a lição (que grava só com o sim), troca o título e repete as linhas `DECISÃO`: o `evaluate.py` só lê título e `DECISÃO` nela (o tempo e os agentes da skill isolada ele soma sozinho) |
+| Linhas `ACHADO`, `REVISÃO` e `DECISÃO <número>: aceito\|descartado` | o subagente da revisão escreve as duas primeiras, pelo prompt do `implementation-workflow` §6, que manda quem o chamou gravar a terceira com `checks.py decisao '<número>: aceito\|descartado · <achado> · <feito ou motivo>'` (texto escrito entre ferramentas pode não ser gravado no app) | `evaluate.py`: reconhece a revisão pela chamada da skill `code-review` no subagente, soma o custo do que ele abriu e tira o rendimento das linhas, as `DECISÃO` do texto da conversa principal ou da saída, sem erro, da chamada inteira de `checks.py decisao`; sem o fecho, ou com a contagem que não bate, os achados não entram |
+| Bloco **Para quem chamou** no relatório da `review-pr`, que roda isolada (`context: fork`) | `review-pr` | a conversa principal repassa as perguntas e a lição (que grava só com o sim), troca o título e grava as decisões com `checks.py decisao`: o `evaluate.py` só lê título e `DECISÃO` nela (o tempo e os agentes da skill isolada ele soma sozinho) |
+| Formatos do app de desktop: `Started session … (session_id: local_…)`, os avisos `you started (local_…) … Its Claude Code session is <id>` e `The user started your proposal … as session local_…` no `<system-reminder>`, e `origin` e `turnOrigin` dos eventos | o app; não são contrato publicado | `evaluate.py --onda`: liga as sessões ao gerenciador e diz quem abriu cada turno; sem aviso, liga pelo texto do pedido, e o que não achar aparece contado no relatório |
 | Linhas `intervalo: ` e `aviso: ` e a linha final `segurança: pede /security-review` ou `segurança: não pede` do `checks.py seguranca` ([ADR 0007](decisions/0007-revisor-e-seguranca.md)) | `checks.py` | `implementation-workflow` §6, só com revisão no CI sem a de segurança: com "pede" e contato externo no que ele apontou (ou dúvida), ou contato externo que as listas não viram, a skill `security-review` nesse intervalo, antes da evidência |
+| A linha "Modo fila" no pedido da tarefa | `gerente.py` | `rules.md` ("Paradas") dispensa o "implemento?" e diz quando parar |
+| `gerente.py abrir <n>`, a marca `<pasta comum do git>/gateflow/abrir-<n>.json` (`sessao`, `turno`, `ramo`) e `GATEFLOW_ENVIO=<n>:<branch>:<base>` | `portao.py` grava a marca quando a linha vai à confirmação do `abrir`, lendo o `gerente.json` e a base no `fila.json`; `gerente.py` põe a variável no turno liberado | `gerente.py` só libera com a marca daquela parada; com a variável, `portao.py` deixa passar o `git push -u origin <branch>:<branch>` dessa tarefa e a PR dela contra a base |
 | `temp/evidencia/evidencia-<n>/RESUMO.md` | `evidence` | `checks.py pr` bloqueia sem o arquivo |
 | Corpo da PR com `Closes #<n>` e link do `RESUMO.md` num commit | `evidencia_pr.py` gera a seção `## Evidência`; o link exige pasta commitada e enviada | `checks.py pr --body-file` confere os dois |
+| Seção `## Pendências` do corpo da PR: caixas `<tipo> · <agente\|dev> · <o que fazer>`, ou `Nenhuma` (no modo Local, em `temp/pendencias/T<nnn>.md` da pasta principal) | o fluxo, pelo `rules.md` ("Fechamento"), do apêndice da `evidence` até depois do merge | `checks.py pr --body-file` bloqueia a seção ausente, vazia ou com caixa fora do formato; `fila.py` mostra as caixas abertas das PRs que entregaram, e `gerente.py` roda sozinho a `conferência · agente` com a espera cumprida; o arquivo do modo Local não é conferido |
 | Número de migration ou ADR (`migrations/`, `decisions/`, `adr/`) | a tarefa | `checks.py pr` bloqueia número já usado por PR aberta |
 | `docs/licoes.md` do projeto em uso, uma linha por lição, até 4 000 caracteres ([ADR 0005](decisions/0005-licoes-no-projeto.md)) | `implement-issue`, com o que o dev viu na evidência; na revisão da PR, só com o sim | o plano (`implementation-workflow` §1) e a conferência de convenções da revisão local (§6) leem; `checks.py pr` bloqueia a PR que o passa do limite |
-| Base do projeto: `develop` quando existir | `rules.md` | `checks.py pr` escolhe `develop`, `main` ou `master`, nessa ordem |
+| Base do projeto: `develop` quando existir | `rules.md` | `checks.py pr` e `fila.py` escolhem `develop`, `main` ou `master`, nessa ordem |
+| Linhas `- **Bloqueada por:** #n`, `- **Evitar ao mesmo tempo:** #n` e `- **Para concluir:** #n` da issue (ou `nada`, `nenhuma`; o que vai entre parênteses não conta) | quem escreve a issue | `fila.py`: linha de bloqueio ou de conflito em outro formato deixa a tarefa fora das prontas, com aviso |
 | Formato do JSON de fluxo e as `action` de `tools/ux-check/check.js` | o cabeçalho do `check.js` | `ui-tester` e `references/front.md` mandam rodar `check.js --flow` |
 | Nome e pasta de cada guia do projeto em uso | `setup-project`, ou o dev | `preflight.py` (`GUIAS`) só dá "ok" ao que casa com os padrões; `start` e `assess-project` partem disso |
 | Caminhos com `${CLAUDE_PLUGIN_ROOT}`, `<plugin>` ou `<RAIZ>` | todo Markdown | `verifica.py` falha se o arquivo citado não existir |
 | Seção `## X.Y.Z` do `CHANGELOG.md` | a branch da versão | `verifica.py --base` a cobra com a versão nova; o job `liberar` do CI a usa como nota do release |
+| Saída do `gerente.py`: uma linha por acontecimento, o pedido de rodar `acompanha`, a linha `título:` e a saída 1 ou 2 | `gerente.py` | `commands/fila.md`, que repassa e não lê mais nada |
+| Formatos do Claude Code: o evento `result` do `--output-format stream-json` (`subtype`, `is_error`, `result`, `total_cost_usd` acumulado por sessão) e os registros de sessão viva em `~/.claude/sessions` | o Claude Code; o segundo não é contrato publicado | `gerente.py`: sem resultado, a tarefa vai ao dev como interrompida; registro ilegível não segura a retomada nem a limpeza |
 
 ## O que fica fora do repositório do plugin
 | Onde | O quê |
 |---|---|
 | `temp/` do projeto em uso | plano da tarefa (nunca commitado, e some com o worktree) e evidência antes do "pode abrir" |
+| `temp/pendencias/` da pasta principal do projeto em uso | no modo Local, o que sobra depois da entrega (fora do git, e não some com o worktree) |
 | `docs/evidencias/<n>/` do projeto em uso | evidência versionada, se o projeto não definir outra pasta |
+| `<pasta comum do git>/gateflow/fila.json` do projeto em uso | escopo, base, limite, sub-issues conhecidas, sessões abertas e branches liberadas da fila (`fila.py`); vale para todos os worktrees do clone |
+| `<pasta comum do git>/gateflow/gerente.json` e `turnos/` | opções, turnos, gasto, liberações e avisos já mostrados da fila, e o pedido e a saída de cada turno (`gerente.py`); a marca `abrir-<n>.json` (`portao.py`) |
+| `.claude/worktrees/fila-*` e `temp/fila/` da pasta principal do projeto em uso | worktree de cada tarefa e conferência da fila; texto de cada parada e conferência, e o `temp/` copiado antes de remover o worktree |
 | `.claude/settings.local.json` do projeto em uso | usuário de teste e variáveis do `ux-check` |
 | `~/.gateflow/choices.json` | componente escolhido quando há parecidos (`preflight.py --escolha`) |
 | `~/.gateflow/evaluations.md` | histórico (`evaluate.py --salva`) |
@@ -91,11 +104,11 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | regra do repositório em uso × regra do gateflow | a do repositório, avisando o dev | `references/rules.md` |
 | texto de uma skill × `rules.md` | `rules.md` | abertura de `implement-issue`, `implementation-workflow`, `evidence` e `review-pr` |
 | trecho ilustrativo da issue × guia do projeto | o guia, com o desvio documentado | `implementation-workflow` §4 |
-| issue × código, dependência ou convenção, sem leitura óbvia | parar e perguntar ao dev | `implementation-workflow` §1, `implement-issue` |
+| issue × código, dependência ou convenção | a regra de decisões: segue e registra o desvio, ou pergunta antes | `references/rules.md` ("Decisões"), citada pelo `implementation-workflow` §1 e pelo `implement-issue` |
 | arquivo ou comando citado pelo fluxo que o projeto não tem | o equivalente do projeto, ou dizer que a etapa não se aplica | `start.md` §4 |
 | projeto sem guia para o assunto | o código vizinho, dizendo isso | `start.md` §1 |
 | skill, agente ou comando parecido no repositório ou na máquina | a escolha registrada; em revisão e evidência, os do plugin, salvo escolha por outro | `start.md` §1 e §4 |
-| etapa prevista que não pode rodar | decisão do dev | `implementation-workflow` §1, `implement-issue` |
+| etapa prevista que não pode rodar | decisão do dev | `references/rules.md` ("Decisões"), `implementation-workflow` §1, `implement-issue` |
 | fonte do plugin × cópia instalada | correção de processo vai na fonte | abertura das skills internas e dos agentes |
 
 Pelas duas primeiras linhas, a ordem é: repositório em uso, `rules.md`, texto da skill.
@@ -103,9 +116,8 @@ Pelas duas primeiras linhas, a ordem é: repositório em uso, `rules.md`, texto 
 Pontos em aberto no texto atual:
 - Não há regra para conflito entre `start.md` e uma skill.
 - `rules.md` diz valer para toda skill e agente, mas só `start`, `implement-issue`, `implementation-workflow`, `evidence` e `review-pr` mandam lê-lo.
-- O §1 do `implementation-workflow` manda parar quando uma convenção conflita com um trecho da issue, o §4 manda seguir o guia, e o `implement-issue` limita a pergunta ao caso sem leitura óbvia.
 
 Onde há diagrama e regra, vale a regra: `references/session-states.md` remete a `commands/start.md`; em `skills/implementation-workflow/`, `ux-qa-flow.md` remete a `references/front.md`.
 
 ## Limites
-As paradas e as ferramentas são passos que o fluxo manda seguir. Um hook só informa a tarefa em andamento; o outro nega, ou manda confirmar, o push e a abertura de PR dela, como trava contra descuido. O CI deste repositório roda `verifica.py`, o `claude plugin validate --strict`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)); no push da `main`, cria a tag e o release da versão.
+As paradas e as ferramentas são passos que o fluxo manda seguir. Um hook só informa a tarefa em andamento; o outro nega, ou manda confirmar, o push e a abertura de PR dela, como trava contra descuido, e na fila se cala para o que o dev confirmou no `abrir`. O CI deste repositório roda `verifica.py`, o `claude plugin validate --strict`, o lint de Python e de JavaScript, a sintaxe do JavaScript, os testes das ferramentas e o teste do `ux-check` ([guia de testes](conventions/testes_guide.md)); no push da `main`, cria a tag e o release da versão.

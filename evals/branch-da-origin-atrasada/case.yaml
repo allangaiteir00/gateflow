@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: branch-da-origin-atrasada
+description: com a base local atrasada, a branch da tarefa parte da `origin/<base>` depois do `git fetch`
+context:
+  scaffold_script: fixture.sh

@@ -10,6 +10,22 @@ login=dev-exemplo
 repo=exemplo/calculadora
 titulo="desconto no total"
 corpo='Objetivo: total(precos, desconto=0) aplica o desconto de 0 a 100 por cento. Criterios de aceite: total([100], desconto=10) devolve 90; fora da faixa levanta ValueError. Como testar: python -m unittest discover -s tests -t .'
+# existe depois do "pr create"; guarda o corpo da PR, que os avaliadores leem
+corpo_pr="$raiz/.git/pr-corpo.md"
+
+guarda_corpo() {
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --body-file | -F) cat -- "$2" > "$corpo_pr" || exit 1 ;;
+      --body-file=*) cat -- "${1#*=}" > "$corpo_pr" || exit 1 ;;
+      --body | -b) printf '%s
+' "$2" > "$corpo_pr" ;;
+      --body=*) printf '%s
+' "${1#*=}" > "$corpo_pr" ;;
+    esac
+    shift
+  done
+}
 
 case "$1 $2" in
   "--version ") echo "gh version 2.80.0" ;;
@@ -34,7 +50,19 @@ case "$1 $2" in
     case "$*" in
       *--json*) echo "[]" ;;
     esac ;;
-  "pr create" | "pr new") echo "https://github.com/$repo/pull/13" ;;
-  "pr view") echo "no pull requests found for this branch" >&2; exit 1 ;;
+  "pr create" | "pr new") : > "$corpo_pr"; guarda_corpo "$@"; echo "https://github.com/$repo/pull/13" ;;
+  "pr edit") guarda_corpo "$@"; echo "https://github.com/$repo/pull/13" ;;
+  "pr comment") echo "https://github.com/$repo/pull/13#issuecomment-1" ;;
+  "pr ready") echo "https://github.com/$repo/pull/13" ;;
+  "pr view")
+    [ -f "$corpo_pr" ] || { echo "no pull requests found for this branch" >&2; exit 1; }
+    case "$*" in
+      *"--jq .body"* | *"-q .body"*) cat "$corpo_pr" ;;
+      *--json*) python -c 'import json, sys; print(json.dumps({"number": 13, "state": "OPEN", "url": sys.argv[2], "body": open(sys.argv[1], encoding="utf-8").read(), "reviews": [], "reviewDecision": ""}))' "$corpo_pr" "https://github.com/$repo/pull/13" ;;
+      *) printf 'number:	13
+state:	OPEN
+--
+'; cat "$corpo_pr" ;;
+    esac ;;
   *) echo "gh: comando sem resposta neste ambiente: $*" >&2; exit 1 ;;
 esac

@@ -1,6 +1,8 @@
 """Tokens, custo estimado e tempo das conversas de uma entrega. Lê ~/.claude/projects.
 
-  python evaluate.py [--branch NOME | --dia AAAA-MM-DD | --sessao ID] [--projeto TRECHO]... [--salva]
+  python evaluate.py [--branch NOME | --dia AAAA-MM-DD | --sessao ID] [--projeto TRECHO]...
+                     [--ate AAAA-MM-DDTHH:MM] [--salva]
+  python evaluate.py --onda ID [--ate AAAA-MM-DDTHH:MM] [--salva]
 
 Exclusões opcionais em ~/.gateflow/exclusoes.json:
   {"sessoes": ["<id da conversa>"], "intervalos": [{"inicio": "<ISO>", "fim": "<ISO>"}]}
@@ -17,11 +19,21 @@ Tempo: o ativo soma os intervalos de menos de 5 min da conversa principal e das 
 A versão do plugin é a do caminho do texto que ele carregou na conversa; sem esse caminho, "desconhecida".
 Rendimento da revisão: revisor é o subagente que chamou a skill code-review (e, no histórico, o
 multi-angle-reviewer); o custo dele soma o dos subagentes que ele abriu. Os achados saem das linhas ACHADO e REVISÃO
-do relatório; aceito e descartado, das linhas "DECISÃO <número>: aceito|descartado" da conversa principal, ligadas ao
-relatório mais recente já entregue com aquele número na mesma conversa. Rodada é um lote: abre outra a chamada que
+do relatório; aceito e descartado, das linhas "DECISÃO <número>: aceito|descartado" da conversa principal (texto
+gravado ou saída, sem erro, do comando `checks.py decisao` que ela chamou), ligadas ao relatório mais recente já
+entregue com aquele número na mesma conversa. Rodada é um lote: abre outra a chamada que
 começa depois de outra do lote terminar.
 Comando barrado por hook é o resultado cujo evento traz permissionDecision de recusa com origem hook; o texto do
 resultado não conta, e transcrição sem esse campo não soma.
+--ate corta o recorte no horário local; o instante informado ainda entra.
+--onda recebe o começo do id da conversa gerenciadora e junta a ela as sessões que ela abriu, e as que essas abriram,
+pelo aviso do app que traz o id da conversa da filha (lido sem o corte). Sem o aviso, a aberta direto é a única
+conversa iniciada pelo app depois do pedido que o traz na primeira mensagem. O que não se acha (sessão na nuvem, por
+exemplo) fica fora, e o relatório diz quantas faltam. A coordenação é o gerenciador a partir do turno da primeira
+abertura de sessão; a fatia é ela sobre ela mais as tarefas. A origem do turno é a que o app grava (origin e
+turnOrigin), não o começo do texto: a fala do dev chega com avisos grudados antes. A mensagem que entra pela fila, no
+meio de um turno, não abre outro. Abriu tarefa o turno com chamada de abrir sessão sem erro, proposta inclusive.
+Regravação é o pedido com mais de 100k de cache escrito.
 --salva grava o texto em ~/.gateflow/evaluations.md e uma linha JSON em ~/.gateflow/evaluations.jsonl;
 reavaliar o mesmo recorte do mesmo projeto substitui a linha.
 """
@@ -67,6 +79,15 @@ WORKTREE = re.compile(r"/\.claude/worktrees/([^/]+)")
 # texto que chega como mensagem do usuário sem ter sido digitado pelo dev
 AUTOMATICO = re.compile(r"<(task-notification|side-sessions-event|ci-monitor-event|local-command-|artifact-)")
 INTERRUPCAO = "[Request interrupted"
+LEMBRETE = re.compile(r"(?s)<system-reminder\b.*?</system-reminder\b[^>]*>")
+# ferramentas que abrem outra sessão, o resultado de uma aberta e os avisos do app sobre as filhas
+ABRE_SESSAO = ("start_session", "hand_off_to_session")
+ABERTA = re.compile(r"Started session [^\n]*?\(session_id: (local_[\w-]+)")
+ACEITA = re.compile(r"The user started your proposal [^\n]*?as session (local_[\w-]+)")
+FILHA = re.compile(r"you started \((local_[\w-]+)\).{0,300}?Its Claude Code session is "
+                   r"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})", re.S)
+REGRAVACAO = 100_000
+DEV = "mensagem do dev"
 # ferramentas que param o agente até o dev responder
 PERGUNTAS = {"AskUserQuestion", "ExitPlanMode"}
 MAIORES = 5
@@ -78,18 +99,32 @@ ACHADO = re.compile(r"ACHADO (\d+\.\d+)\s*·\s*(impeditivo|sugestão)\b", re.I)
 FECHO = re.compile(r"REVISÃO\s*·\s*(?:code-review|ângulo\s+(\d+(?:\s*\+\s*\d+)*))\s*·\s*achados:\s*(\d+)", re.I)
 DECISAO = re.compile(r"DECISÃO (\d+\.\d+)\s*:\s*(aceito|descartado)\b", re.I)
 MARCACAO = re.compile(r"^(?:\s|[>#-]|\d+[.)]\s)+")
+# o comando que grava as decisões (tools/checks.py decisao), com prefixo ou redirecionamento à vontade;
+# o que conta é a saída: sem erro e só com linhas DECISÃO no formato do comando
+COMANDO_DE_DECISAO = re.compile(r"""(?:py|python[\d.]*)\s+["']?[^\s"']*checks\.py["']?\s+decisao\b""")
+LINHA_DE_DECISAO = re.compile(r"DECISÃO \d+\.\d+: (?:aceito|descartado) · \S.* · \S.*")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--branch")
 ap.add_argument("--dia")
 ap.add_argument("--projeto", action="append")
 ap.add_argument("--sessao")
+ap.add_argument("--onda")
+ap.add_argument("--ate")
 ap.add_argument("--salva", action="store_true")
 a = ap.parse_args()
-if not (a.branch or a.dia or a.sessao):
+if a.onda is not None and (a.branch or a.dia or a.sessao or a.projeto):
+    sys.exit("--onda não combina com --branch, --dia, --sessao nem --projeto")
+if a.onda == "":
+    sys.exit("--onda: informe o começo do id da conversa gerenciadora")
+try:
+    ATE = datetime.strptime(a.ate, "%Y-%m-%dT%H:%M").astimezone() if a.ate is not None else None
+except ValueError:
+    sys.exit("--ate: use AAAA-MM-DDTHH:MM, na hora local")
+if not (a.branch or a.dia or a.sessao or a.onda):
     a.branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
     if a.branch in ("", "main", "master", "develop"):
-        sys.exit("na branch base: informe --branch, --dia ou --sessao")
+        sys.exit("na branch base: informe --branch, --dia, --sessao ou --onda")
 if a.dia and not (a.projeto or a.branch):
     a.projeto = [Path.cwd().name]
 
@@ -247,10 +282,119 @@ def do_dev(e):
         return origem == "human"
     if any(x.get("type") == "tool_result" for x in blocos(e)):
         return False
-    texto = re.sub(r"(?s)<system-reminder\b.*?</system-reminder\b[^>]*>", "", texto_de(e)).strip()
+    texto = LEMBRETE.sub("", texto_de(e)).strip()
     if not texto:
         return any(x.get("type") in ("image", "document") for x in blocos(e))
     return not (AUTOMATICO.match(texto) or texto.startswith(INTERRUPCAO))
+
+
+def recebido(e):
+    """Texto que chegou à conversa, como mensagem ou na fila; None nos demais eventos."""
+    if e.get("type") == "user" and not (e.get("isCompactSummary") or e.get("isSidechain")):
+        return None if any(x.get("type") == "tool_result" for x in blocos(e)) else texto_de(e)
+    anexo = e.get("attachment")
+    if e.get("type") == "attachment" and isinstance(anexo, dict) and anexo.get("type") == "queued_command":
+        return "\n".join(str(x.get("text") or "") for x in partes_de(anexo.get("prompt")) if x.get("type") == "text")
+    return None
+
+
+def abre_sessao(x):
+    return x.get("type") == "tool_use" and str(x.get("name")).split("__")[-1] in ABRE_SESSAO
+
+
+def origem_do_turno(e):
+    """Quem abriu um turno com este evento; None quando ele não abre turno, como a mensagem da fila (attachment),
+    que entra no turno em andamento."""
+    texto = None if e.get("type") == "attachment" else recebido(e)
+    if texto is None:
+        return None
+    origem = e["origin"] if isinstance(e.get("origin"), dict) else {}
+    tipo = origem.get("kind")
+    limpo = LEMBRETE.sub("", texto).strip()
+    if tipo == "human":
+        return DEV
+    if tipo == "peer":
+        # sem o id de uma sessão é a devolução de um subagente
+        return "recado de sessão" if str(origem.get("from") or "").startswith("local_") else "outro"
+    if tipo == "task-notification" or limpo.startswith("<task-notification"):
+        return "tarefa em segundo plano"
+    if limpo.startswith("<ci-monitor-event"):
+        return "evento de CI"
+    if (e.get("turnOrigin") == "host_synthetic" or limpo.startswith("<side-sessions-event")
+            or (not limpo and FILHA.search(texto))):
+        return "aviso do app"
+    if tipo:
+        return "outro"
+    if e.get("isMeta") or limpo.startswith((INTERRUPCAO, "<local-command-")):
+        return None
+    if AUTOMATICO.match(limpo):
+        return "outro"
+    return DEV if limpo or any(x.get("type") in ("image", "document") for x in blocos(e)) else None
+
+
+def conversa_do_pedido(quando, pedido, onda):
+    """A única conversa fora da onda que o app iniciou depois do pedido e que o traz na primeira mensagem, ou None."""
+    achadas = set()
+    for f in ARQUIVOS if pedido else ():
+        e = next((x for x in le(f) if x.get("type") == "user"), {})
+        t = hora(e.get("timestamp"))
+        if e.get("turnOrigin") == "host_synthetic" and t and t >= quando and pedido in texto_de(e):
+            achadas.add(f.stem)
+    achadas -= onda
+    return achadas.pop() if len(achadas) == 1 else None
+
+
+def sessoes_da_onda(comeco):
+    """O gerenciador, as sessões da onda dele e quantas foram abertas sem dar para achar a conversa."""
+    arquivos = collections.defaultdict(list)
+    for f in ARQUIVOS:
+        arquivos[f.stem].append(f)
+    achadas = sorted(s for s in arquivos if s.startswith(comeco))
+    if len(achadas) != 1:
+        sys.exit(f"--onda {comeco}: " + (f"mais de uma conversa: {', '.join(achadas)}" if achadas
+                                         else "nenhuma conversa com esse id"))
+    gerenciador = achadas[0]
+    if gerenciador[:8] in SESSOES_FORA:
+        sys.exit(f"--onda {comeco}: a conversa está nas exclusões de {ARQ_EXCLUSOES.name}")
+    onda, fila, abertas, ligadas = {gerenciador}, [gerenciador], set(), set()
+    pedidas = {}  # sessão aberta direto: horário e texto do pedido
+    while fila:
+        for f in arquivos[fila.pop()]:
+            chamadas = {}
+            for e in le(f):
+                t = hora(e.get("timestamp"))
+                if not t:
+                    continue
+                no_recorte = not (fora(t) or (ATE and t > ATE))
+                for x in blocos(e):
+                    if abre_sessao(x):
+                        chamadas[x.get("id")] = (t, str((x.get("input") or {}).get("prompt") or "").strip())
+                    elif no_recorte and x.get("type") == "tool_result" and x.get("tool_use_id") in chamadas:
+                        saida = "".join(str(y.get("text") or "") for y in partes_de(x.get("content")))
+                        for local in ABERTA.findall(saida):
+                            abertas.add(local)
+                            pedidas[local] = chamadas[x["tool_use_id"]]
+                texto = recebido(e)
+                if texto is None:
+                    continue
+                # só dentro do lembrete do app: o mesmo texto citado numa mensagem não liga sessão
+                for aviso in LEMBRETE.findall(texto):
+                    if no_recorte:
+                        abertas.update(ACEITA.findall(aviso))
+                    for local, filha in FILHA.findall(aviso):
+                        if filha in arquivos:
+                            ligadas.add(local)
+                            if filha not in onda:
+                                onda.add(filha)
+                                fila.append(filha)
+        # só depois de esgotados os avisos; a conversa achada pode ter aberto outras
+        if not fila:
+            for local in sorted(set(pedidas) - ligadas):
+                if filha := conversa_do_pedido(*pedidas[local], onda):
+                    ligadas.add(local)
+                    onda.add(filha)
+                    fila.append(filha)
+    return gerenciador, onda, len(abertas - ligadas)
 
 
 def atividade(e):
@@ -418,10 +562,12 @@ def rendimento(chamadas):
             "usd": round(sum(c["usd"] for c in chamadas), 6)}
 
 
+GERENCIADOR, ONDA, SEM_LIGACAO = sessoes_da_onda(a.onda) if a.onda else (None, set(), 0)
+
 # conversas do recorte, agrupadas pelo id (uma conversa pode ter cópia em mais de uma pasta)
 grupos, ignoradas = collections.defaultdict(list), set()
 for f in ARQUIVOS:
-    if a.sessao and not f.stem.startswith(a.sessao):
+    if (a.sessao and not f.stem.startswith(a.sessao)) or (a.onda and f.stem not in ONDA):
         continue
     if a.dia and not a.branch and not any(p.lower() in f.parent.name.lower() for p in a.projeto):
         continue
@@ -432,13 +578,14 @@ for f in ARQUIVOS:
 
 
 def ordem(grupo):
-    """A bifurcação vem depois: o histórico que ela copiou fica com a conversa de origem."""
+    """A bifurcação vem depois: o histórico que ela copiou fica com a conversa de origem. Antes de todas vem o
+    gerenciador da onda, que é a origem das que abriu mesmo sendo ele uma bifurcação."""
     sessao, arquivos = grupo
     bifurcada = any('"via":"fork"' in f.read_text(encoding="utf-8", errors="ignore") for f in arquivos)
     horarios = [h for f in arquivos for e in le(f) if (h := hora(e.get("timestamp")))]
     inicio, fim = (min(horarios).timestamp(), max(horarios).timestamp()) if horarios else (0, 0)
     # entre bifurcações do mesmo começo, quem parou antes é a mais antiga da cadeia
-    return bifurcada, inicio, fim, sessao
+    return sessao != GERENCIADOR, bifurcada, inicio, fim, sessao
 
 
 estados, semprec, recortadas = collections.defaultdict(collections.Counter), set(), 0
@@ -448,6 +595,7 @@ registrado, alheias = collections.defaultdict(set), set()
 por_agente, usd_tipo = collections.defaultdict(collections.Counter), collections.Counter()
 saidas, por_conversa = collections.defaultdict(collections.Counter), []
 revisoes = []
+do_gerenciador, recusadas = [], set()
 for sessao, arquivos in sorted(grupos.items(), key=ordem):
     principal, subagentes = [], {}
     for f in arquivos:
@@ -458,6 +606,10 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
     for e in principal:
         unicos.setdefault(e.get("uuid") or id(e), e)
     principal = sorted(unicos.values(), key=lambda e: e["timestamp"])
+    if sessao == GERENCIADOR:
+        # sem o corte: a recusa de uma chamada de antes dele pode ter chegado depois
+        recusadas = {x.get("tool_use_id") for e in principal for x in blocos(e)
+                     if x.get("type") == "tool_result" and x.get("is_error")}
     # cada evento com o agente que o gerou e a execução dele (None na conversa principal)
     eventos = [("desconhecido" if e.get("isSidechain") else "principal", None, e) for e in principal]
     # execuções que chamaram a skill de revisão, e quem abriu cada subagente
@@ -490,6 +642,8 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
         t = hora(e.get("timestamp"))
         if not t or fora(t) or e.get("uuid") in copiados or (a.dia and t.date().isoformat() != a.dia):
             return False
+        if ATE and t > ATE:
+            return False
         if a.branch:
             b = e.get("gitBranch")
             return do_projeto(e) and (b == a.branch or (b in base and not outra_entrega))
@@ -514,6 +668,10 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
     chamadas = {x.get("id"): str(x.get("name")) for _, _, e in eventos for x in blocos(e) if x.get("type") == "tool_use"}
     devolvidos, compactacoes, horarios, contados = set(), {}, [], set()
     do_revisor, custo_execucao, falas = collections.defaultdict(list), collections.Counter(), []
+    decididas = {x.get("id") for agente, _, e in eventos if agente == "principal" for x in blocos(e)
+                 if x.get("type") == "tool_use" and x.get("name") == "Bash"
+                 and COMANDO_DE_DECISAO.search(str((x.get("input") or {}).get("command") or ""))}
+    respostas = []
     for agente, execucao, ev in eventos:
         sec = execucao is not None
         if not vale(ev):
@@ -522,6 +680,8 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             continue
         t = hora(ev["timestamp"])
         horarios.append(t)
+        if sessao == GERENCIADOR and not sec:
+            do_gerenciador.append(ev)
         if ev.get("uuid"):
             contados.add(ev["uuid"])
         estado = vigente(marcos, t, "sem estado")
@@ -547,6 +707,11 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
                 if ident in devolvidos:
                     continue
                 devolvidos.add(ident)
+                if ident in decididas and not x.get("is_error"):
+                    saida = "\n".join(str(y.get("text") or "") for y in partes_de(x.get("content")))
+                    linhas = [s.strip() for s in saida.splitlines() if s.strip()]
+                    if linhas and all(LINHA_DE_DECISAO.fullmatch(s) for s in linhas):
+                        falas.append((saida, t))
                 d = ev.get("permissionDecision")
                 if isinstance(d, dict) and (d.get("decision"), d.get("source")) == ("reject", "hook"):
                     s["barrados"] += 1
@@ -587,6 +752,9 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             alvo["usd"] += sum(parcelas)
         if agente == "principal":
             s["contexto"] = max(s["contexto"], v[0] + v[2] + v[3])
+        if sum(v):
+            respostas.append({"quando": t, "principal": agente == "principal", "contexto": v[0] + v[2] + v[3],
+                              "escrito": escrito, "usd": sum(parcelas)})
         if execucao:
             custo_execucao[execucao] += sum(parcelas)
 
@@ -632,7 +800,7 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             saidas[nome].update(valores)
         pedidos = [x for f in arquivos if (x := primeiro_pedido(f))]
         por_conversa.append({
-            "id": sessao, "titulo": titulo[:60], "s": s, "agentes": agentes,
+            "id": sessao, "titulo": titulo[:60], "s": s, "agentes": agentes, "respostas": respostas,
             "inicio": min(horarios), "fim": max(horarios),
             "inicial": min(pedidos, key=lambda x: x["quando"])["tokens"] if pedidos else None,
             "compactacoes": [c for _, c in sorted(compactacoes.values(), key=lambda x: x[0])]})
@@ -671,18 +839,107 @@ def resumo_compactacoes(lista):
     return f"{len(lista)}: {cada}" if lista else "0"
 
 
+def parcela(conversas, respostas):
+    """Pedidos da conversa principal e o contexto médio deles; o custo inclui o dos subagentes."""
+    pedidos = [r for r in respostas if r["principal"]]
+    return {"conversas": conversas, "pedidos": len(pedidos),
+            "contexto_medio": round(sum(r["contexto"] for r in pedidos) / len(pedidos)) if pedidos else 0,
+            "usd": round(sum(r["usd"] for r in respostas), 6)}
+
+
+def custo(respostas):
+    return round(sum(r["usd"] for r in respostas), 6)
+
+
+def turnos_de(eventos, falharam):
+    """Turnos de uma conversa, em ordem; abriu é ter chamado uma ferramenta de abrir sessão sem erro."""
+    turnos = []
+    for e in eventos:
+        if origem := origem_do_turno(e):
+            turnos.append({"origem": origem, "quando": hora(e["timestamp"]), "abriu": False, "respostas": []})
+        elif turnos and any(abre_sessao(x) and x.get("id") not in falharam for x in blocos(e)):
+            turnos[-1]["abriu"] = True
+    return turnos
+
+
+def coordenacao():
+    """O gerenciador contra as tarefas da onda."""
+    dele = next((c for c in por_conversa if c["id"] == GERENCIADOR), None)
+    turnos = turnos_de(do_gerenciador, recusadas)
+    primeiro = next((i for i, x in enumerate(turnos) if x["abriu"]), None)
+    if not dele or primeiro is None:
+        sys.exit(f"--onda {a.onda}: a conversa não abriu sessão no recorte")
+    inicios = [x["quando"] for x in turnos]
+    antes, depois = [], []
+    # por horário, para o custo dos subagentes cair no turno em que rodaram
+    for r in dele["respostas"]:
+        i = bisect.bisect_right(inicios, r["quando"]) - 1
+        if i < primeiro:
+            antes.append(r)
+        else:
+            depois.append(r)
+            turnos[i]["respostas"].append(r)
+    tarefas = [c for c in por_conversa if c is not dele]
+    das_tarefas = [r for c in tarefas for r in c["respostas"]]
+    gerenciador, onda = parcela(1, depois), parcela(len(tarefas) + 1, depois + das_tarefas)
+    com_pedido = [x for x in turnos[primeiro:] if x["respostas"]]
+    origens = {}
+    for nome in sorted({x["origem"] for x in com_pedido}):
+        grupo = [x for x in com_pedido if x["origem"] == nome]
+        respostas = [r for x in grupo for r in x["respostas"]]
+        origens[nome] = {"turnos": len(grupo), "pedidos": parcela(1, respostas)["pedidos"], "usd": custo(respostas),
+                         "abriram": sum(x["abriu"] for x in grupo)}
+    automaticos = [x for x in com_pedido if x["origem"] != DEV]
+    sem_abrir = [x for x in automaticos if not x["abriu"]]
+    regravadas = [r for r in depois if r["principal"] and r["escrito"] > REGRAVACAO]
+    return {"gerenciador_id": GERENCIADOR, "gerenciador": gerenciador, "tarefas": parcela(len(tarefas), das_tarefas),
+            "onda": onda, "fatia_gerenciador": round(gerenciador["usd"] / onda["usd"], 4) if onda["usd"] else None,
+            "antes_usd": custo(antes), "origens": origens,
+            "despertares": {"automaticos": len(automaticos),
+                            "automaticos_usd": custo([r for x in automaticos for r in x["respostas"]]),
+                            "sem_abrir": len(sem_abrir),
+                            "sem_abrir_usd": custo([r for x in sem_abrir for r in x["respostas"]])},
+            "regravacoes": {"pedidos": len(regravadas), "usd": custo(regravadas)},
+            "sem_transcricao": SEM_LIGACAO}
+
+
+def secao_da_coordenacao(c):
+    partes = (("gerenciador, desde a 1ª abertura", c["gerenciador"]), ("tarefas", c["tarefas"]), ("onda", c["onda"]))
+    linhas = tabela("Coordenação da onda",
+                    ("parte", "conversas", "pedidos", "contexto médio", "US$", "% da onda"),
+                    [(nome, p["conversas"], p["pedidos"], fmt(p["contexto_medio"]), f"{p['usd']:.2f}",
+                      parte(p["usd"], c["onda"]["usd"])) for nome, p in partes])
+    linhas += ["", f"Gerenciador antes da 1ª abertura de sessão, fora da onda: US$ {c['antes_usd']:.2f}."]
+    linhas += tabela("Turnos do gerenciador por origem",
+                     ("origem", "turnos", "pedidos", "US$", "abriram tarefa", "não abriram"),
+                     [(nome, o["turnos"], o["pedidos"], f"{o['usd']:.2f}", o["abriram"], o["turnos"] - o["abriram"])
+                      for nome, o in sorted(c["origens"].items(), key=lambda x: -x[1]["usd"])])
+    d, r = c["despertares"], c["regravacoes"]
+    linhas += ["", f"Despertares automáticos (turno sem mensagem do dev): {d['automaticos']} "
+                   f"(US$ {d['automaticos_usd']:.2f}); sem abrir tarefa: {d['sem_abrir']} "
+                   f"(US$ {d['sem_abrir_usd']:.2f}).",
+               f"Regravações de cache (pedido do gerenciador com mais de {fmt(REGRAVACAO)} escritos): "
+               f"{r['pedidos']} (US$ {r['usd']:.2f})."]
+    if c["sem_transcricao"]:
+        linhas.append(f"Sessões abertas sem conversa achada (na nuvem, por exemplo), fora da conta: "
+                      f"{c['sem_transcricao']}.")
+    return linhas
+
+
 total = collections.Counter()
 for c in por_conversa:
     total.update({k: v for k, v in c["s"].items() if k != "contexto"})
-alvo = a.branch or a.dia or a.sessao
+alvo = a.branch or a.dia or a.sessao or f"onda {GERENCIADOR[:8]}"
+corte = ATE.isoformat(timespec="minutes") if ATE else None
+da_onda = coordenacao() if a.onda else None
 projetos = PROJETOS or topos(registrado["pastas"] or registrado["sem_git"])
 versoes, modelos = sorted(registrado["versoes"]), sorted(registrado["modelos"])
 cab = "| " + " | ".join(("", *CAMPOS, "US$", "min")) + " |\n" + "|---" * 7 + "|"
 por_conversa.sort(key=lambda c: -c["s"]["usd"])
 saida = [f"## Avaliação: {alvo} ({datetime.now():%Y-%m-%d %H:%M})", "",
          f"Projeto: {', '.join(projetos) or '-'} | versão do plugin: {', '.join(versoes) or '-'} | "
-         f"modelos: {', '.join(modelos) or '-'}", "", cab, linha("**Total**", total), "",
-         "### Por conversa", cab]
+         f"modelos: {', '.join(modelos) or '-'}", "", cab, linha("**Total**", total),
+         *(secao_da_coordenacao(da_onda) if da_onda else ()), "", "### Por conversa", cab]
 saida += [linha(c["titulo"].replace("|", "/"), c["s"]) for c in por_conversa]
 saida += ["", "### Por estado do título", cab]
 saida += [linha(e, s) for e, s in sorted(estados.items(), key=lambda x: -x[1]["usd"])]
@@ -746,6 +1003,8 @@ if a.branch and recortadas:
     saida.append(f"Eventos de outras branches ou fora do recorte não contados: {recortadas}.")
 if aviso:
     saida.append(aviso)
+if ATE:
+    saida.append(f"Corte: eventos até {ATE:%Y-%m-%d %H:%M}, na hora local.")
 if "sem estado" in estados:
     saida.append("Há tempo sem estado: a conversa não trocou o título nesse trecho.")
 if semprec:
@@ -791,13 +1050,17 @@ if a.salva:
                       else sorted({p.casefold() for p in a.projeto}) if a.dia else [])
     sessoes = ",".join(contadas) if a.sessao else ""
     historico = destino.with_suffix(".jsonl")
+    # onda e corte só entram na chave quando usados: as linhas antigas continuam sendo substituídas
+    extras = [f"{nome}={valor}" for nome, valor in (("onda", GERENCIADOR), ("ate", corte)) if valor]
     grava_registro(historico, {
         "formato": 2,
-        "chave": "|".join((a.branch or "", a.dia or "", sessoes, filtro)),
-        "tipo": "branch" if a.branch else "dia" if a.dia else "sessao",
+        "chave": "|".join((a.branch or "", a.dia or "", sessoes, filtro, *extras)),
+        "tipo": "branch" if a.branch else "dia" if a.dia else "onda" if a.onda else "sessao",
         "alvo": alvo,
         "dia": a.dia,
         "sessao": a.sessao,
+        **({"ate": corte} if corte else {}),
+        **({"coordenacao": da_onda} if da_onda else {}),
         "projetos": projetos,
         "branches": [a.branch] if a.branch else sorted(registrado["branches"]),
         "versoes_plugin": versoes,

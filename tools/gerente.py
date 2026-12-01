@@ -1,0 +1,1199 @@
+"""Gerenciador da fila: abre as tarefas conforme liberam, mostra cada parada e cada pendência uma vez e limpa o
+que foi entregue. Não chama modelo para decidir nada.
+
+  python gerente.py                                estado da fila gravada (sem fila, os epics)
+  python gerente.py previa <n>... [--limite K]     o que começa e o que espera; não grava nem abre nada
+  python gerente.py inicia <n>... [--limite K] [--teto USD] [--modelo M] [--esforco E] [--plugin PASTA]
+                                                   grava o escopo, abre o que está pronto e volta
+  python gerente.py acompanha                      espera enquanto algo pode mudar sem o dev; sai com novidade
+  python gerente.py responde <n> "texto" | -       a resposta do dev vai para a sessão da tarefa
+  python gerente.py abrir <n> [--teto USD]         o "pode abrir": o portão pergunta ao dev e a sessão faz push e PR
+  python gerente.py sessao <n>                     a tarefa passa a ser do dev; mostra como abrir a sessão
+  python gerente.py limpa <n>                      tenta de novo apagar o worktree da tarefa entregue
+  python gerente.py inclui <n>...                  o sim do dev para a tarefa nova ou o bloqueio de fora
+  python gerente.py libera <n>                     solta a tarefa em andamento sem PR, para abrir de novo
+  python gerente.py encerra                        fecha a fila entregue; as pendências continuam registradas
+Aceita --base. Cada turno é um `claude -p` em worktree próprio (docs/decisions/0008). O estado fica em
+<pasta comum do git>/gateflow/gerente.json, ao lado do registro de `fila.py`.
+Código de saída 1: pedido recusado. 2: não deu para ler.
+"""
+
+import argparse
+import contextlib
+import filecmp
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fila import (  # noqa: E402
+    BASES,
+    Fila,
+    Registro,
+    corta,
+    encerra,
+    git,
+    grava_json,
+    numero,
+    numeros,
+    positivo,
+    travado,
+)
+from portao import marca_do_abrir  # noqa: E402
+from retomada import branch_do, le, vivo  # noqa: E402
+
+TETO = 15.0  # US$ por tarefa
+TETO_DA_CONFERENCIA = 1.0  # US$
+PRAZO_DA_CONFERENCIA = 600  # segundos
+SEM_SALDO = 0.01
+PASSO = 5  # segundos entre duas olhadas nos processos
+INTERVALO = 120  # segundos entre duas leituras do GitHub
+FALHAS_SEGUIDAS = 3
+SEM_PROCESSO = 60  # segundos para o turno recém-gravado ganhar um processo
+RELATORIO = 1500  # caracteres do relatório do turno que o chat da fila mostra
+# vai no pedido que o programa monta: é o que separa a tarefa da fila da que o dev abre
+MODO_FILA = ('Modo fila: ninguém acompanha esta sessão. Não pergunte "implemento?" e pare só pelo que "Paradas" '
+             "(`references/rules.md`) manda no modo fila.")
+
+
+def proibidos(*comandos):
+    return [f"{shell}({comando}:*)" for shell in ("Bash", "PowerShell") for comando in comandos]
+
+
+PROIBIDO_NA_CONFERENCIA = proibidos("git push", "gh pr merge")
+PROIBIDO_NO_ENVIO = proibidos("gh pr merge")  # o "pode abrir" libera o push e a PR; o merge é do dev
+# ignorado pelo git que se refaz sozinho: não segura o worktree
+REFAZ = {"__pycache__", "node_modules", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".cache"}
+# com `--plugin`, o instalado de mesmo nome sai de cena: sem isto é ele que a sessão carrega
+TROCA_DE_PLUGIN = json.dumps({"enabledPlugins": {"gateflow@gateflow": False, "gateflow@inline": True}})
+# configuração do usuário, que a sessão aberta de dentro do Claude Code mantém
+DO_USUARIO = {"CLAUDE_CONFIG_DIR", "CLAUDE_CODE_GIT_BASH_PATH", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
+              "CLAUDE_CODE_USE_FOUNDRY"}
+
+
+def agora():
+    return time.time()
+
+
+def dinheiro(valor):
+    return f"US$ {valor:.2f}".replace(".", ",")
+
+
+def valor_em_dolar(texto):
+    valor = float(texto.replace(",", "."))
+    if not valor > 0:
+        raise argparse.ArgumentTypeError("o teto é maior que zero")
+    return valor
+
+
+def tenta(*cmd, prazo=600):
+    """(deu certo, o que o programa disse) — falhar aqui não derruba o acompanhamento."""
+    try:
+        r = subprocess.run(["git", "-c", "core.fsmonitor=false", *cmd], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=prazo)
+    except (OSError, subprocess.TimeoutExpired) as erro:
+        return False, str(erro)
+    return r.returncode == 0, (r.stderr.strip() or r.stdout.strip())
+
+
+# processos
+
+def executavel():
+    exe = os.environ.get("CLAUDE_CODE_EXECPATH") or shutil.which("claude")
+    if not exe:
+        encerra(2, "não achei o `claude`: defina CLAUDE_CODE_EXECPATH ou ponha o executável no PATH")
+    if exe.lower().endswith((".cmd", ".bat")):
+        # o `cmd.exe` reinterpreta os argumentos de um .cmd
+        encerra(2, f"o `claude` achado é um script ({exe}); aponte CLAUDE_CODE_EXECPATH para o executável")
+    return exe
+
+
+def chamada_do_claude():
+    """Como o dev chama o `claude` no PowerShell; no app ele pode não estar no PATH."""
+    exe = os.environ.get("CLAUDE_CODE_EXECPATH")
+    return "claude" if shutil.which("claude") or not exe else f'& "{exe}"'
+
+
+def ambiente():
+    """De dentro do Claude Code, a sessão nova não herda as variáveis da sessão que chamou. No terminal, a chave e o
+    endereço da API são do usuário e passam; no app, é o app que os põe. A liberação de envio nunca é herdada."""
+    herdado = {k: v for k, v in os.environ.items() if k.upper() != "GATEFLOW_ENVIO"}
+    if not os.environ.get("CLAUDECODE"):
+        return herdado
+    no_terminal = os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "cli"
+
+    def fica(nome):
+        if nome in DO_USUARIO or not nome.startswith(("CLAUDE", "ANTHROPIC")):
+            return True
+        return no_terminal and (nome.startswith("ANTHROPIC") or nome == "CLAUDE_CODE_OAUTH_TOKEN")
+
+    return {k: v for k, v in herdado.items() if fica(k.upper())}
+
+
+def solta():
+    """O processo continua depois que este programa termina."""
+    if os.name == "nt":
+        # sem janela, e não "destacado": os programas que a sessão rodar herdam o console escondido
+        return {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
+    return {"start_new_session": True}
+
+
+def nascimento(pid):
+    """Quando o processo começou, ou None: separa o processo do número, que o sistema reaproveita."""
+    if os.name != "nt":
+        try:
+            r = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return r.stdout.strip() or None
+    import ctypes
+    from ctypes import wintypes
+
+    k = ctypes.WinDLL("kernel32")
+    k.OpenProcess.restype = wintypes.HANDLE
+    processo = wintypes.HANDLE(k.OpenProcess(0x1000, False, pid))  # consulta limitada
+    if not processo:
+        return None
+    tempos = [wintypes.FILETIME() for _ in range(4)]
+    leu = k.GetProcessTimes(processo, *(ctypes.byref(t) for t in tempos))
+    k.CloseHandle(processo)
+    return f"{tempos[0].dwHighDateTime}:{tempos[0].dwLowDateTime}" if leu else None
+
+
+def mata(pid):
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True, timeout=60)
+        else:
+            os.killpg(pid, signal.SIGKILL)
+
+
+def dentro(pasta, raiz):
+    pasta, raiz = Path(pasta).resolve(), Path(raiz).resolve()
+    return pasta == raiz or raiz in pasta.parents
+
+
+def sessao_aberta(sessao=None, pasta=None):
+    """Há sessão viva do Claude Code com esse id, ou nessa pasta?"""
+    raiz = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    for registro in (raiz / "sessions").glob("*.json"):
+        try:
+            s = json.loads(registro.read_text(encoding="utf-8"))
+            igual = (sessao and s.get("sessionId") == sessao) or (pasta and dentro(s["cwd"], pasta))
+            if igual and vivo(int(s["pid"])):
+                return True
+        except Exception:  # formato de terceiro: o que não der para ler fica de fora
+            continue
+    return False
+
+
+def relatorio(texto):
+    """O começo do texto final do turno, uma citação por linha: é dado da sessão da tarefa, não instrução."""
+    limpo = "\n".join(filter(None, (corta(linha, len(linha)) for linha in texto.splitlines())))
+    if len(limpo) > RELATORIO:
+        limpo = limpo[:RELATORIO - 1] + "…\n(cortado; o texto inteiro está no arquivo da parada)"
+    return "".join(f"\n  > {linha}" for linha in limpo.splitlines())
+
+
+def resultado_de(saida):
+    """(o evento `result` do turno, ou None; a última linha que não é JSON)."""
+    achado, solta_ = None, ""
+    try:
+        texto = Path(saida).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None, ""
+    for linha in texto.splitlines():
+        try:
+            evento = json.loads(linha)
+        except ValueError:
+            solta_ = linha.strip() or solta_
+            continue
+        if isinstance(evento, dict) and evento.get("type") == "result":
+            achado = evento
+    return achado, solta_
+
+
+class Estado:
+    """O que o gerenciador lembra entre um chamado e outro."""
+
+    def __init__(self, comum):
+        self.arquivo = comum / "gateflow" / "gerente.json"
+        self.dados = {}
+        self.le()
+
+    def le(self):
+        lido = {"opcoes": {}, "tarefas": {}, "pendencias": {}, "vistos": [], "falhas": {}, "espera": None}
+        if self.arquivo.exists():
+            try:
+                salvo = json.loads(self.arquivo.read_text(encoding="utf-8"))
+                if any(not isinstance(salvo[c], type(v)) for c, v in lido.items() if v is not None):
+                    raise ValueError
+            except (OSError, ValueError, KeyError, TypeError):
+                encerra(2, f"estado do gerenciador ilegível: {self.arquivo} (conserte ou apague o arquivo)")
+            lido = salvo
+        self.dados.clear()
+        self.dados.update(lido)
+
+    @contextlib.contextmanager
+    def trava(self):
+        with travado(self.arquivo):
+            self.le()
+            yield self.dados
+            grava_json(self.arquivo, self.dados)
+
+
+class Gerente:
+    def __init__(self, base=None):
+        self.registro = Registro()
+        self.comum = self.registro.arquivo.parents[1]
+        lista = git("worktree", "list", "--porcelain")
+        if not lista:
+            encerra(2, "não consegui listar os worktrees")
+        self.principal = Path(lista.splitlines()[0].removeprefix("worktree "))
+        self.estado = Estado(self.comum)
+        self.base = base
+        self.fila = None
+        self.novidade = False
+        self.recentes = set()
+        self.falhou = set()
+        self.processos = {}
+
+    @property
+    def tarefas(self):
+        return self.estado.dados["tarefas"]
+
+    def le_github(self, base=None):
+        self.registro.le()
+        self.fila = Fila(base or self.base or self.registro.dados["base"], self.registro)
+        return self.fila
+
+    def avisa(self, chave, linha, acorda=True):
+        """Cada acontecimento é mostrado uma vez; o que `acorda` faz o acompanhamento voltar ao dev."""
+        with self.estado.trava() as d:
+            if chave in d["vistos"]:
+                return
+            d["vistos"].append(chave)
+        self.recentes.add(chave)
+        self.novidade = self.novidade or acorda
+        print(linha, flush=True)
+
+    def ignora(self):
+        """Os worktrees e o `temp/` não entram no git do projeto."""
+        faltam = [padrao for padrao, amostra in ((".claude/worktrees/", ".claude/worktrees/x/y"), ("/temp/", "temp/x"))
+                  if git("-C", str(self.principal), "check-ignore", "-q", "--no-index", amostra) is None]
+        if not faltam:
+            return
+        arquivo = Path(git("rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        antes = arquivo.read_text(encoding="utf-8") if arquivo.exists() else ""
+        separa = "" if not antes or antes.endswith("\n") else "\n"
+        arquivo.write_text(antes + separa + "".join(f"{p}\n" for p in faltam), encoding="utf-8")
+
+    def guarda(self, nome, arquivo, texto):
+        """Grava em temp/fila/ da pasta principal o texto que o chat não precisa ler."""
+        destino = self.principal / "temp" / "fila" / nome / arquivo
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(texto, encoding="utf-8")
+        return destino
+
+    # turnos
+
+    def rodando(self, item):
+        """O último turno da tarefa ou da conferência ainda não foi colhido."""
+        return bool(item["turnos"]) and "fim" not in item["turnos"][-1]
+
+    def inicia_turno(self, nome, item, pedido, teto, retoma=False, extra=()):
+        """Chamado com a trava do estado. Devolve o erro, ou None quando o processo abriu."""
+        k = len(item["turnos"]) + 1
+        pasta_dos_turnos = self.comum / "gateflow" / "turnos"
+        pasta_dos_turnos.mkdir(parents=True, exist_ok=True)
+        entrada = pasta_dos_turnos / f"{nome}-{item['sessao'][:8]}-{k}.pedido"
+        saida = entrada.with_suffix(".jsonl")
+        opcoes = self.estado.dados["opcoes"]
+        cmd = [executavel(), "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto",
+               "--max-budget-usd", f"{teto:.2f}", "--resume" if retoma else "--session-id", item["sessao"]]
+        for chave, flag in (("modelo", "--model"), ("esforco", "--effort"), ("plugin", "--plugin-dir")):
+            if opcoes.get(chave):
+                cmd += [flag, opcoes[chave]]
+        if opcoes.get("plugin"):
+            cmd += ["--settings", TROCA_DE_PLUGIN]
+        env = ambiente()
+        if item.get("envio"):  # só a tarefa que o dev liberou, e só para a branch dela
+            env["GATEFLOW_ENVIO"] = f"{nome}:{item['envio']}:{item['destino']}"
+            extra = (*extra, *PROIBIDO_NO_ENVIO)
+        if extra:
+            cmd += ["--disallowedTools", *extra]
+        try:
+            entrada.write_text(pedido, encoding="utf-8", newline="\n")
+            # o pedido vai pela entrada padrão: sem aspas a escapar nem limite de linha de comando
+            with entrada.open("rb") as le_, saida.open("wb") as grava:
+                processo = subprocess.Popen(cmd, cwd=item["pasta"], env=env, stdin=le_, stdout=grava,
+                                            stderr=subprocess.STDOUT, **solta())
+        except OSError as erro:
+            return str(erro)
+        self.processos[processo.pid] = processo
+        item["turnos"].append({"k": k, "pid": processo.pid, "nasceu": nascimento(processo.pid), "saida": str(saida),
+                               "inicio": agora()})
+        item.pop("parada", None)
+        return None
+
+    def terminou(self, item):
+        turno = item["turnos"][-1]
+        meu = self.processos.get(turno["pid"])
+        if meu is not None:
+            meu.poll()  # fora do Windows, o filho não colhido continua parecendo vivo
+        if not vivo(turno["pid"]):
+            return True
+        # o número pode ter passado a outro processo, que não é o turno nem pode ser parado
+        return turno.get("nasceu") is not None and nascimento(turno["pid"]) not in (None, turno["nasceu"])
+
+    def gasto(self, item):
+        """O `total_cost_usd` é acumulado por sessão: vale o maior já lido."""
+        return max((t.get("custo") or 0 for t in item["turnos"]), default=0)
+
+    def teto(self, tarefa):
+        return tarefa.get("teto") or self.estado.dados["opcoes"].get("teto") or TETO
+
+    def colhe(self):
+        """Lê os turnos que acabaram. Devolve se algum acabou."""
+        self.estado.le()
+        algum = False
+        for n, tarefa in list(self.tarefas.items()):
+            if self.rodando(tarefa) and self.terminou(tarefa):
+                self.colhe_tarefa(n)
+                algum = True
+            # com a reserva recente, outro comando ainda pode estar abrindo o processo
+            elif not tarefa["turnos"] and agora() - tarefa.get("reservada", 0) > SEM_PROCESSO:
+                self.avisa(f"sem-processo:{n}:{tarefa['sessao']}",
+                           f"#{n} · a sessão foi reservada e não chegou a abrir; para abrir de novo: `libera {n}`")
+        for chave, conferencia in list(self.estado.dados["pendencias"].items()):
+            if not conferencia["turnos"] and agora() - conferencia.get("reservada", 0) > SEM_PROCESSO:
+                self.desfaz_conferencia(chave, conferencia)  # interrompida antes de abrir o processo
+            elif self.rodando(conferencia):
+                inicio = conferencia["turnos"][-1]["inicio"]
+                if self.terminou(conferencia):
+                    self.colhe_conferencia(chave)
+                    algum = True
+                elif agora() - inicio > PRAZO_DA_CONFERENCIA:
+                    mata(conferencia["turnos"][-1]["pid"])
+                    self.colhe_conferencia(chave, f"passou de {PRAZO_DA_CONFERENCIA // 60} minutos e foi parada")
+                    algum = True
+        return algum
+
+    def fecha_turno(self, item):
+        """Marca o fim e devolve (o texto final, o erro ou None)."""
+        turno = item["turnos"][-1]
+        resultado, ultima = resultado_de(turno["saida"])
+        turno["fim"] = agora()
+        if resultado is None:
+            return ultima, "turno interrompido, sem resultado"
+        turno["custo"] = resultado.get("total_cost_usd") or 0
+        texto = str(resultado.get("result") or "")
+        tipo = resultado.get("subtype")
+        if tipo == "error_max_budget_usd":
+            return texto, "o teto de gasto acabou"
+        if resultado.get("is_error") or tipo != "success":
+            return texto, f"o turno terminou com erro ({tipo}): {corta(texto or ultima, 120)}"
+        return texto, None
+
+    def colhe_tarefa(self, n):
+        with self.estado.trava() as d:
+            tarefa = d["tarefas"].get(n)
+            if not tarefa or not self.rodando(tarefa):
+                return
+            texto, erro = self.fecha_turno(tarefa)
+            k = tarefa["turnos"][-1]["k"]
+            plano = Path(tarefa["pasta"]) / "temp" / f"plano-{n}.md"
+            try:
+                campos = le(plano)[1]
+            except OSError:
+                campos, plano = {}, None
+            parada = campos.get("Parada pendente", "").strip().strip("\"'“”").strip()
+            if parada.casefold().startswith(("nenhum", "nada", "-", "—")):
+                parada = ""
+            estado = campos.get("Estado") or "sem estado"
+            if erro:
+                motivo = erro
+            elif not plano:
+                motivo = "terminou sem gravar o plano"
+            elif parada:
+                motivo = f'parou em "{parada}"'
+            elif tarefa.get("envio"):
+                motivo = f'terminou o turno depois do "pode abrir" (estado: {estado})'
+            else:
+                motivo = f"terminou sem parada pendente (estado: {estado})"
+            # só a parada escrita assim: "decidir X antes do pode abrir" ainda espera a resposta do dev
+            no_abrir = not erro and bool(re.fullmatch(r"pode abrir\W*", parada.casefold()))
+            tarefa["parada"] = {"motivo": motivo, "curto": parada if parada and not erro else motivo,
+                                "abrir": no_abrir, "livre": bool(plano) and not erro and not parada,
+                                "relato": relatorio(texto) if no_abrir else ""}
+            # marca anterior a esta parada não é de uma pergunta sobre ela: o portão a grava até no pedido recusado
+            marca_do_abrir(self.comum, n).unlink(missing_ok=True)
+            corpo = "\n".join([f"# #{n} · turno {k}", f"- {motivo}", f"- Sessão: {tarefa['sessao']}",
+                               f"- Pasta: {tarefa['pasta']}", f"- Plano: {plano or 'sem plano'}", "", texto, ""])
+            gasto, teto = self.gasto(tarefa), self.teto(tarefa)
+            arquivo = self.guarda(n, f"parada-{k}.md", corpo)
+            sessao = tarefa["sessao"]
+            evidencia = Path(tarefa["pasta"]) / "temp" / "evidencia" / f"evidencia-{n}" / "RESUMO.md"
+        if no_abrir:
+            como = f'abrir a PR: `abrir {n}` · pedir mudança: `responde {n} "<o que mudar>"` · abrir a sessão: `sessao {n}`'
+        else:
+            como = f'responder: `responde {n} "<resposta>"` · abrir a sessão: `sessao {n}`'
+        prova = f" · evidência {evidencia.as_posix()}" if evidencia.is_file() else ""
+        self.avisa(f"parada:{n}:{sessao}:{k}",
+                   f"#{n} {motivo} · {arquivo.as_posix()}{prova} · gasto {dinheiro(gasto)} de {dinheiro(teto)} · {como}"
+                   f"{relatorio(texto)}")
+
+    def comandos_de_abrir(self, tarefa):
+        claude = chamada_do_claude()
+        return (f"na pasta {Path(tarefa['pasta']).as_posix()}: `{claude} --resume {tarefa['sessao']}` "
+                f"ou, no app, `{claude} --desktop --resume {tarefa['sessao']}`")
+
+    # abrir tarefas
+
+    def abre_prontas(self):
+        while True:
+            self.registro.le()
+            prontas = [n for n in self.fila.classifica().prontas if n not in self.falhou]
+            if not prontas:
+                return
+            self.abre(prontas[0])
+
+    def abre(self, n):
+        pasta = self.principal / ".claude" / "worktrees" / f"fila-{n}"
+        if pasta.exists():
+            self.nao_abriu(n, f"a pasta {pasta.as_posix()} já existe; confira o que há nela e apague-a com "
+                              "`git worktree remove`")
+            return
+        pedido = f"{self.fila.pedido(n)}\n{MODO_FILA}"
+        sessao = str(uuid.uuid4())
+        # a reserva vem antes de tudo: interrompida daqui em diante, a fila não abre a tarefa outra vez
+        try:
+            with self.registro.trava():
+                self.fila.abriu(n, sessao)
+        except SystemExit:
+            self.nao_abriu(n, "o registro da fila recusou")
+            return
+        with self.estado.trava() as d:
+            d["tarefas"][str(n)] = {"sessao": sessao, "pasta": str(pasta), "dono": "programa", "turnos": [],
+                                    "reservada": agora()}
+        criada, erro = tenta("worktree", "add", "--quiet", "--detach", str(pasta), self.fila.ref)
+        if criada:
+            erro = self.recebe_anteriores(n, pasta)
+        if criada and not erro:
+            with self.estado.trava() as d:
+                tarefa = d["tarefas"][str(n)]
+                erro = self.inicia_turno(str(n), tarefa, pedido, self.teto(tarefa))
+        if erro:
+            self.desfaz(n, sessao, pasta if criada else None)
+            self.nao_abriu(n, corta(erro, 200))
+            return
+        with self.estado.trava() as d:
+            d["falhas"].pop(str(n), None)
+        print(f"abri #{n} · sessão {sessao} · {self.fila.titulo(n)}", flush=True)
+
+    def recebe_anteriores(self, n, pasta):
+        """Merge, no worktree, da ponta de cada anterior em PR; conflito é parada. Devolve o erro, ou None."""
+        for t, pr in self.fila.anteriores(n):
+            oid = self.fila.garante(pr)
+            if not oid:
+                return f"não achei a ponta da PR #{pr['number']} de #{t}"
+            certo, erro = tenta("-C", str(pasta), "merge", "--no-edit", "-m",
+                                f"Merge da PR #{pr['number']} (#{t}) para #{n}", oid)
+            if not certo:
+                if not tenta("-C", str(pasta), "merge", "--abort")[0]:
+                    tenta("worktree", "remove", "--force", str(pasta))  # pasta recém-criada: seguro apagar
+                return f"conflito ao receber a PR #{pr['number']} de #{t}: {erro}"
+        return None
+
+    def nao_abriu(self, n, motivo):
+        """O motivo fica gravado: todo resumo repete enquanto a tarefa não abrir."""
+        self.falhou.add(n)
+        with self.estado.trava() as d:
+            d["falhas"][str(n)] = motivo
+        self.avisa(f"abrir:{n}:{motivo}", f"não abri #{n}: {motivo}")
+
+    def desfaz(self, n, sessao, pasta):
+        """Só o que esta tentativa criou."""
+        if pasta:
+            tenta("worktree", "remove", str(pasta))
+        with self.registro.trava():
+            if self.registro.dados["abertas"].get(str(n)) == sessao:
+                del self.registro.dados["abertas"][str(n)]
+        with self.estado.trava() as d:
+            if d["tarefas"].get(str(n), {}).get("sessao") == sessao:
+                del d["tarefas"][str(n)]
+
+    # depois do merge
+
+    def entregas(self):
+        self.estado.le()
+        for n, tarefa in list(self.tarefas.items()):
+            if tarefa.get("limpa") or not self.fila.entregue(int(n)) or self.rodando(tarefa):
+                continue
+            if not tarefa.get("entregue"):
+                with self.estado.trava() as d:
+                    d["tarefas"][n]["entregue"] = True
+                    d["tarefas"][n].pop("parada", None)
+                self.avisa(f"entregue:{n}:{tarefa['sessao']}",
+                           f"#{n} entregue (merge confirmado) · {self.fila.entregas[int(n)][-1]['url']}", acorda=False)
+            self.limpa(n)
+
+    def copia(self, n, pasta):
+        """Guarda o `temp/` do worktree (plano e evidência) na pasta principal. Devolve o erro, ou None."""
+        origem = pasta / "temp"
+        if not origem.is_dir():
+            return None
+        destino = self.principal / "temp" / "fila" / n / "temp"
+        try:
+            if destino.is_dir():  # o link já copiado impediria a cópia de novo
+                for link in [p for p in destino.rglob("*") if p.is_symlink()]:
+                    link.unlink()
+            shutil.copytree(origem, destino, symlinks=True, dirs_exist_ok=True)
+            for arquivo in origem.rglob("*"):
+                if arquivo.is_file() and not arquivo.is_symlink() and not filecmp.cmp(
+                        arquivo, destino / arquivo.relative_to(origem), shallow=False):
+                    return f"a cópia de {arquivo.name} ficou diferente"
+        except (OSError, shutil.Error) as erro:
+            return corta(str(erro), 200)
+        return None
+
+    def worktrees(self):
+        """{pasta: {"branch": ..., "locked": ...}} do `git worktree list`."""
+        achados, atual = {}, None
+        for linha in (git("worktree", "list", "--porcelain") or "").splitlines():
+            chave, _, valor = linha.partition(" ")
+            if chave == "worktree":
+                atual = achados.setdefault(Path(valor).resolve(), {})
+            elif atual is not None and chave:
+                atual[chave] = valor
+        return achados
+
+    def levado(self, ref, n):
+        """O que está em `ref` chegou à base ou foi na PR que entregou a tarefa?"""
+        alvos = [self.fila.ref]
+        for pr in self.fila.entregas.get(int(n), []):
+            alvos += self.fila.pontas(pr["headRefName"])
+        return any(git("merge-base", "--is-ancestor", ref, alvo) is not None for alvo in alvos)
+
+    def impedimento(self, n, tarefa, pasta):
+        """Por que o worktree da tarefa entregue fica; None quando pode sair."""
+        info = self.worktrees().get(pasta.resolve())
+        if info is None:
+            return "a pasta não é um worktree deste repositório"
+        if sessao_aberta(tarefa["sessao"], pasta):
+            return f"há uma sessão aberta nela; feche-a e rode `limpa {n}`"
+        if "locked" in info:
+            return f'worktree travado ({info["locked"] or "sem motivo"}); destrave: git worktree unlock "{pasta}"'
+        mudancas = git("-C", str(pasta), "status", "--porcelain", "--untracked-files=all")
+        if mudancas is None:
+            return "o `git status` falhou nela"
+        if mudancas:
+            linhas = mudancas.splitlines()
+            return f"mudança sem commit em {len(linhas)} arquivo(s), como {linhas[0].split()[-1]}"
+        if not self.levado(git("-C", str(pasta), "rev-parse", "HEAD") or "HEAD", n):
+            return "há commit nela que não foi na PR mergeada nem está na base"
+        # `matching` lista o que casa com um padrão, e não a pasta que só tem coisa ignorada dentro
+        ignorados = git("-C", str(pasta), "status", "--porcelain", "-z", "--untracked-files=all",
+                        "--ignored=matching")
+        if ignorados is None:
+            return "não consegui listar os arquivos ignorados"
+        caminhos = [c[3:] for c in ignorados.split("\0") if c.startswith("!! ")]
+        sobra = [c for c in caminhos if c.split("/")[0] != "temp" and not REFAZ.intersection(c.rstrip("/").split("/"))]
+        if sobra:
+            return f"arquivo fora do git que não se refaz: {', '.join(sobra[:3])}" + (" …" if sobra[3:] else "")
+        return None
+
+    def limpa(self, n):
+        """Apaga o worktree e a branch local da tarefa entregue, se nada se perde. Chamado com o GitHub lido."""
+        tarefa = self.tarefas[n]
+        pasta = Path(tarefa["pasta"])
+        ramos = {pr["headRefName"] for pr in self.fila.entregas[int(n)] if not pr["isCrossRepository"]}
+        motivo = None
+        if pasta.exists():
+            ramo = git("-C", str(pasta), "symbolic-ref", "-q", "--short", "HEAD")
+            if ramo:
+                ramos.add(ramo)
+                with self.estado.trava() as d:
+                    d["tarefas"][n]["ramo"] = ramo
+            if erro := self.copia(n, pasta):
+                motivo = f"não consegui guardar o plano e a evidência ({erro})"
+            else:
+                motivo = self.impedimento(n, tarefa, pasta)
+            if not motivo:
+                certo, erro = tenta("worktree", "remove", str(pasta))
+                if not certo:
+                    motivo = f"o git não removeu: {corta(erro, 200)}"
+        elif pasta.resolve() in self.worktrees():
+            tenta("worktree", "remove", str(pasta))  # a pasta já sumiu: sai só o registro dela
+        ramos |= {tarefa["ramo"]} if tarefa.get("ramo") else set()
+        apagadas, presas = [], []
+        if not motivo:
+            em_uso = {i.get("branch", "").removeprefix("refs/heads/") for i in self.worktrees().values()}
+            for ramo in sorted(ramos - {*BASES, self.fila.base}):
+                if git("rev-parse", "--verify", "-q", f"refs/heads/{ramo}") is None:
+                    continue
+                if ramo in em_uso:
+                    presas.append(f"{ramo} (aberta em outro worktree)")
+                elif not self.levado(f"refs/heads/{ramo}", n):
+                    presas.append(f"{ramo} (tem commit que não foi na PR mergeada)")
+                elif tenta("branch", "--quiet", "-D", ramo)[0]:
+                    apagadas.append(ramo)
+                    self.fila.refs.pop(f"refs/heads/{ramo}", None)  # lida antes de apagar; o git já não a acha
+                else:
+                    presas.append(f"{ramo} (o git não apagou)")
+            if presas:
+                motivo = f"branch local mantida: {', '.join(presas)}"
+        guardado = (self.principal / "temp" / "fila" / n).as_posix()
+        with self.estado.trava() as d:
+            d["tarefas"][n]["limpa"] = not motivo
+            d["tarefas"][n]["mantido"] = motivo or ""
+        if motivo:
+            onde = pasta.as_posix() if pasta.exists() else "repositório"
+            self.avisa(f"mantido:{n}:{motivo}", f"mantido: #{n} · {onde} · {motivo}")
+        else:
+            ramos_ = f" e a branch {', '.join(apagadas)}" if apagadas else ""
+            self.avisa(f"limpa:{n}:{tarefa['sessao']}",
+                       f"#{n} limpa: removi o worktree{ramos_}; plano e evidência em {guardado}", acorda=False)
+
+    def prs(self):
+        """A PR que a tarefa liberada abriu é avisada uma vez; dali em diante falta o merge do dev."""
+        for n, tarefa in list(self.tarefas.items()):
+            if not self.rodando(tarefa) and (pr := self.fila.pr_da_branch(tarefa.get("envio"))):
+                self.avisa(f"pr:{n}:{pr['url']}", f"#{n} abriu a PR {pr['url']}; o merge é seu")
+
+    # pendências
+
+    def achados(self):
+        """[(chave, achado)] do que ficou aberto nas entregas, e se há CI ainda rodando."""
+        entregues = self.fila.classifica().entregues
+        lista, rodando = [], False
+        for a in self.fila.depois_do_merge(entregues)[0]:
+            if a.item is None and a.linha.startswith("espera ·"):
+                rodando = True  # CI do merge ainda rodando: muda sozinho
+                continue
+            lista.append((f"{a.item.pr['number']}:{a.item.texto}" if a.item else a.linha, a))
+        return lista, rodando
+
+    def pendencias(self):
+        for chave, a in self.achados()[0]:
+            self.avisa(f"pend:{chave}", f"pendência: {a.linha}")
+            if self.pode_conferir(chave, a.item):
+                self.confere(chave, a)
+
+    def pode_conferir(self, chave, item):
+        """Só roda sozinha a conferência do agente, com a espera cumprida, escrita numa PR deste repositório."""
+        self.estado.le()
+        enviadas = self.estado.dados["pendencias"]
+        if (item is None or item.tipo != "conferência" or item.dono != "agente" or item.pr["isCrossRepository"]
+                or chave in enviadas or chave in self.falhou):
+            return False
+        da_pr = [c for c in enviadas.values() if c["pr"] == item.pr["url"]]
+        # a caixa que só ganhou texto no fim já foi enviada; e duas sessões na mesma PR apagariam a marca uma da outra
+        if any(item.texto.startswith(c["texto"]) or self.rodando(c) or not c["turnos"] for c in da_pr):
+            return False
+        em_curso = sum(self.rodando(c) for c in enviadas.values())
+        return all(self.fila.cumprida(n) for n in item.esperas) and em_curso < self.registro.dados["limite"]
+
+    def confere(self, chave, a):
+        marca = hashlib.sha1(chave.encode()).hexdigest()[:8]
+        pasta = self.principal / ".claude" / "worktrees" / f"fila-conf-{marca}"
+        url = a.item.pr["url"]
+        pedido = (
+            f"Rode uma conferência que ficou pendente na PR {url} (tarefa {numeros(a.tarefas)}):\n"
+            f"{a.item.caixa}\n"
+            f"Você está num worktree próprio, na `origin/{self.fila.base}` atualizada. Só confira: não mude código, "
+            "não faça push nem merge. O teto é de US$ 1 e 10 minutos.\n"
+            "Feita a conferência, marque a caixa dela na seção `## Pendências` do corpo da PR, sem mudar o resto, "
+            "e acrescente o resultado na mesma linha. Se não couber no teto, depender de outra pessoa, tiver "
+            "condição escrita ainda não cumprida ou não der para rodar, não edite a PR: diga por quê no veredito.\n"
+            "Termine com o veredito em uma frase.")
+        conferencia = {"sessao": str(uuid.uuid4()), "pasta": str(pasta), "turnos": [], "pr": url,
+                       "texto": a.item.texto, "reservada": agora()}
+        # gravada antes de abrir: cada caixa é enviada uma vez
+        with self.estado.trava() as d:
+            if chave in d["pendencias"]:
+                return
+            d["pendencias"][chave] = conferencia
+        certo, erro = tenta("worktree", "add", "--quiet", "--detach", str(pasta), self.fila.ref)
+        if certo:
+            with self.estado.trava() as d:
+                erro = self.inicia_turno(f"conf-{marca}", d["pendencias"][chave], pedido, TETO_DA_CONFERENCIA,
+                                         extra=PROIBIDO_NA_CONFERENCIA)
+        if erro:
+            self.desfaz_conferencia(chave, conferencia)
+            self.falhou.add(chave)  # tenta de novo no próximo comando, não nesta volta
+            self.avisa(f"conferência:{chave}", f"não consegui rodar a conferência de {url}: {corta(erro, 200)}")
+        else:
+            print(f"conferência rodando: {url} · {corta(a.item.texto, 80)}", flush=True)
+
+    def desfaz_conferencia(self, chave, conferencia):
+        """A que não chegou a rodar deixa de contar como enviada."""
+        pasta = Path(conferencia["pasta"])
+        if pasta.exists() and not sessao_aberta(conferencia["sessao"], pasta):
+            tenta("worktree", "remove", str(pasta))
+        with self.estado.trava() as d:
+            if d["pendencias"].get(chave, {}).get("sessao") == conferencia["sessao"]:
+                del d["pendencias"][chave]
+
+    def colhe_conferencia(self, chave, parada=None):
+        with self.estado.trava() as d:
+            conferencia = d["pendencias"].get(chave)
+            if not conferencia or not self.rodando(conferencia):
+                return
+            texto, erro = self.fecha_turno(conferencia)
+            erro = parada or erro
+            marca = Path(conferencia["pasta"]).name.removeprefix("fila-")
+            corpo = "\n".join([f"# Conferência da PR {conferencia['pr']}", f"- {conferencia['texto']}",
+                               f"- Sessão: {conferencia['sessao']}", f"- {erro or 'terminou'}", "", texto, ""])
+            arquivo = self.guarda(marca, "resultado.md", corpo)
+            conferencia["resultado"] = erro or "terminou"
+            gasto = self.gasto(conferencia)
+        pasta = Path(conferencia["pasta"])
+        sobra = ""
+        if pasta.exists() and (sessao_aberta(conferencia["sessao"], pasta)
+                               or not tenta("worktree", "remove", str(pasta))[0]):
+            sobra = f" · worktree mantido, com mudança ou em uso: {pasta.as_posix()}"
+        self.avisa(f"conferida:{chave}",
+                   f"conferência {'não terminou: ' + erro if erro else 'terminou'} · {conferencia['pr']} · "
+                   f"{arquivo.as_posix()} · {dinheiro(gasto)}{sobra}")
+
+    # estado
+
+    def situacao(self):
+        """(rodando, [(n, motivo) com o dev], achados abertos, se algo ainda muda sem o dev)."""
+        self.estado.le()
+        self.registro.le()
+        c = self.fila.classifica()
+        achados, ci_rodando = self.achados()
+        conferindo = {chave for chave, x in self.estado.dados["pendencias"].items() if self.rodando(x)}
+        rodando = [int(n) for n, t in self.tarefas.items() if self.rodando(t)]
+        com_dev, merge = [], False
+        for n in c.pendentes:
+            tarefa = self.tarefas.get(str(n))
+            if n in rodando:
+                continue
+            pr = self.fila.pr_aberta(n)
+            if tarefa and tarefa["turnos"]:
+                parada = tarefa.get("parada", {})
+                motivo = parada.get("curto") or "sessão do dev"
+                parado = parada.get("livre") or parada.get("abrir")  # a sessão pode ter esquecido a parada
+                if parado and self.fila.pr_da_branch(tarefa.get("envio")):
+                    motivo = "PR aberta; o merge é seu"
+                com_dev.append((n, motivo))
+                merge = merge or tarefa["dono"] == "dev"
+            merge = merge or pr is not None
+        a_abrir = any(str(n) not in self.estado.dados["falhas"] for n in c.prontas)
+        muda = bool(rodando or conferindo or merge or ci_rodando or a_abrir)
+        abertos = [(chave, a) for chave, a in achados if chave not in conferindo]
+        return sorted(rodando), com_dev, abertos, muda
+
+    def mostra(self):
+        """O resumo que fecha todo comando."""
+        rodando, com_dev, abertos, muda = self.situacao()
+        c = self.fila.classifica()
+        conferindo = sum(self.rodando(x) for x in self.estado.dados["pendencias"].values())
+        if rodando:
+            print(f"rodando: {numeros(rodando)}")
+        if conferindo:
+            print(f"conferências rodando: {conferindo}")
+        if com_dev:
+            print("com você: " + "; ".join(f"#{n} ({corta(motivo, 80)})" for n, motivo in com_dev))
+        meus = {n for n, _ in com_dev} | set(rodando)
+        for n, sinal in c.andando.items():
+            if n not in meus:
+                print(f"em andamento fora do programa: #{n} · {sinal}")
+        for n in sorted(c.espera):
+            print(f"esperando #{n} · {'; '.join(c.espera[n])}")
+        for n in c.prontas:
+            motivo = self.estado.dados["falhas"].get(str(n))
+            print(f"pronta e não aberta: #{n}" + (f" · {motivo}" if motivo else ""))
+        for n in c.abandonadas:
+            print(f"fechada sem entrega #{n} · {self.fila.issues[n]['url']}")
+        fora = self.fila.de_outro_repositorio()
+        for pai, qual in fora:
+            print(f"fora deste repositório, sub-issue do #{pai}: {qual}")
+        if abertos:
+            print(f"pendências abertas: {len(abertos)}")
+            if not c.pendentes and not rodando:
+                for chave, a in abertos:
+                    if f"pend:{chave}" not in self.recentes:  # a que acabou de aparecer não se repete
+                        print(f"falta: {a.linha}")
+        for n, tarefa in sorted(self.tarefas.items()):
+            if tarefa.get("mantido"):
+                print(f"mantido: #{n} · {tarefa['mantido']}")
+        concluida = not (c.pendentes or c.abandonadas or abertos or fora or rodando or conferindo or muda)
+        total = len(com_dev) + len(abertos)
+        if concluida:
+            print("Fila concluída: nada pendente.")
+        elif not c.pendentes and not rodando and abertos:
+            print("tarefas entregues, com pendência: a fila não está concluída (`encerra` fecha assim mesmo)")
+        if muda:
+            print("continuar: rode `acompanha`")
+        elif c.prontas:
+            print("resolvido o motivo, rode `acompanha` para abrir")
+        emoji = "✅" if concluida else "🔵" if rodando or conferindo else "🟡"
+        print(f"título: {emoji} · fila · {len(rodando)} rodando, {total} com você", flush=True)
+
+    def ciclo(self):
+        """Uma volta: entregas, o que ficou pronto e as pendências. Exige o GitHub lido."""
+        self.entregas()
+        self.abre_prontas()
+        self.prs()
+        self.pendencias()
+
+    # comandos
+
+    def previa(self, issues, limite):
+        fila = self.le_github(self.base) if self.base else self.le_github_padrao()
+        fila.reg["limite"] = limite or fila.reg["limite"]
+        fila.escopo(issues)  # só na memória
+        print("prévia: nada foi gravado nem aberto")
+        fila.estado()
+
+    def inicia(self, args):
+        executavel()
+        fila = self.le_github(self.base) if self.base else self.le_github_padrao()
+        with self.registro.trava():
+            gravada = bool(self.registro.dados["escopo"])
+            fila.escopo(args.issues)
+            self.registro.dados["limite"] = args.limite or self.registro.dados["limite"]
+            self.registro.dados["base"] = self.base or ""
+        pedidas = {"teto": args.teto, "modelo": args.modelo, "esforco": args.esforco,
+                   "plugin": str(Path(args.plugin).resolve()) if args.plugin else ""}
+        with self.estado.trava() as d:
+            antes = d["opcoes"] if gravada else {}
+            d["opcoes"] = {"teto": TETO, "modelo": "", "esforco": "", "plugin": ""}
+            d["opcoes"].update({k: v for k, v in antes.items() if v})
+            d["opcoes"].update({k: v for k, v in pedidas.items() if v})
+            mantidas = [f"{k} {dinheiro(v) if k == 'teto' else v}" for k, v in d["opcoes"].items()
+                        if v and not pedidas[k] and v == antes.get(k) and not (k == "teto" and v == TETO)]
+            d["falhas"] = {}
+        if mantidas:
+            print(f"mantido da fila gravada: {', '.join(mantidas)}")
+        self.ignora()
+        self.colhe()
+        self.ciclo()
+        self.mostra()
+
+    def le_github_padrao(self):
+        """O escopo novo volta à base padrão do repositório."""
+        self.registro.le()
+        self.fila = Fila(None, self.registro)
+        return self.fila
+
+    def exige_fila(self):
+        if not self.registro.dados["escopo"]:
+            encerra(1, "sem fila gravada; comece por: gerente.py previa <epics ou tarefas>")
+
+    def acompanha(self):
+        self.exige_fila()
+        executavel()
+        eu = os.getpid()
+        with self.estado.trava() as d:
+            outro = d["espera"]
+            if outro and outro["pid"] != eu and vivo(outro["pid"]) and agora() - outro["batida"] < 4 * INTERVALO:
+                encerra(1, f"já há um acompanhamento rodando (processo {outro['pid']}); não abra outro")
+            d["espera"] = {"pid": eu, "batida": agora()}
+        try:
+            self.ignora()
+            self.espera(eu)
+        finally:
+            with self.estado.trava() as d:
+                if d["espera"] and d["espera"]["pid"] == eu:
+                    d["espera"] = None
+
+    def espera(self, eu):
+        proxima, falhas = 0, 0
+        while True:
+            acabou = self.colhe()
+            if acabou or time.monotonic() >= proxima:
+                try:
+                    self.le_github()
+                    if not self.registro.dados["escopo"]:
+                        print("fila encerrada")
+                        return
+                    self.ciclo()
+                    falhas = 0
+                except SystemExit:
+                    falhas += 1
+                    if falhas >= FALHAS_SEGUIDAS:
+                        raise
+                proxima = time.monotonic() + INTERVALO
+                if self.fila and (self.novidade or (not falhas and not self.situacao()[3])):
+                    break
+            with self.estado.trava() as d:
+                d["espera"] = {"pid": eu, "batida": agora()}
+            time.sleep(PASSO)
+        self.mostra()
+
+    def responde(self, n, texto, teto):
+        self.exige_fila()
+        if texto == "-":
+            texto = sys.stdin.buffer.read().decode("utf-8-sig", "replace")
+        if not texto.strip():
+            encerra(1, "resposta vazia")
+        self.le_github()
+        self.colhe()
+        with self.estado.trava() as d:
+            tarefa, resta = self.retomavel(d, n, teto)
+            # sem PR aberta, o que mudar daqui em diante o dev ainda não viu: o envio volta a ser perguntado
+            if not self.fila.pr_da_branch(tarefa.get("envio")):
+                tarefa.pop("envio", None)
+            if erro := self.inicia_turno(str(n), tarefa, texto, resta, retoma=True):
+                encerra(2, f"não consegui retomar #{n}: {erro}")
+        print(f"resposta enviada para #{n} · teto restante {dinheiro(resta)}")
+        self.mostra()
+
+    def retomavel(self, d, n, teto):
+        """(a tarefa que o programa pode retomar, o teto que resta). Chamado com a trava do estado."""
+        tarefa = d["tarefas"].get(str(n))
+        if not tarefa:
+            encerra(1, f"#{n} não foi aberta pelo programa")
+        if self.fila.entregue(n):
+            encerra(1, f"#{n} já foi entregue")
+        if tarefa["dono"] == "dev":
+            encerra(1, f"#{n} é sua desde que a sessão foi para você; responda nela: "
+                       f"{self.comandos_de_abrir(tarefa)}")
+        if not tarefa["turnos"]:
+            encerra(1, f"#{n} não chegou a abrir; não há sessão para responder")
+        if self.rodando(tarefa):
+            encerra(1, f"#{n} está com um turno rodando; espere a próxima parada")
+        if sessao_aberta(tarefa["sessao"], tarefa["pasta"]):
+            encerra(1, f"a sessão de #{n} está aberta em outro lugar; responda nela ou feche-a")
+        if not Path(tarefa["pasta"]).is_dir():
+            encerra(1, f"o worktree de #{n} não existe mais: {tarefa['pasta']}")
+        if teto:
+            tarefa["teto"] = teto
+        resta = self.teto(tarefa) - self.gasto(tarefa)
+        if resta < SEM_SALDO:
+            encerra(1, f"o teto de #{n} acabou ({dinheiro(self.gasto(tarefa))}); aumente com --teto")
+        return tarefa, resta
+
+    def pode_abrir(self, n, teto):
+        """O "pode abrir" é o clique do dev na pergunta que o portão faz para este comando; sem a marca de que ela
+        foi feita, para este turno e esta branch, nada é liberado."""
+        self.exige_fila()
+        if self.base:  # o portão confere e pergunta sobre a base da fila
+            encerra(1, "o `abrir` usa a base da fila; rode sem o --base")
+        if os.environ.get("GATEFLOW_PORTOES", "").strip() == "0":
+            encerra(1, "o portão está desligado (GATEFLOW_PORTOES=0) e não pergunta; abra a sessão: "
+                       f"`sessao {n}`")
+        self.le_github()
+        self.colhe()
+        with self.estado.trava() as d:
+            tarefa, resta = self.retomavel(d, n, teto)
+            if not tarefa.get("parada", {}).get("abrir"):
+                encerra(1, f'#{n} não está parada em "pode abrir"')
+            try:
+                ramo = branch_do({"campos": le(Path(tarefa["pasta"]) / "temp" / f"plano-{n}.md")[1]})
+            except OSError:
+                ramo = None
+            if not ramo or ramo in {*BASES, self.fila.base}:
+                encerra(1, f"o plano de #{n} não diz a branch da tarefa")
+            marca = marca_do_abrir(self.comum, n)
+            try:
+                visto = json.loads(marca.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                visto = None
+            marca.unlink(missing_ok=True)  # cada pergunta libera uma vez
+            if visto != {"sessao": tarefa["sessao"], "turno": tarefa["turnos"][-1]["k"], "ramo": ramo}:
+                encerra(1, f"o portão não perguntou ao dev sobre esta parada de #{n}; rode o `abrir {n}` pela "
+                           f"ferramenta de shell, num comando só dele, ou abra a sessão: `sessao {n}`")
+            base = self.fila.base
+            tarefa["envio"], tarefa["destino"] = ramo, base
+            # o portão só deixa passar sem pergunta estas duas formas
+            pedido = (f"pode abrir\nEnvie com `git push -u origin {ramo}:{ramo}`, sem forçar, e abra a PR com "
+                      f'`gh pr create --head {ramo} --base {base} --title "<título>" --body-file <arquivo>`; '
+                      "correções dessa PR sobem com o mesmo push. Não faça merge. Aberta a PR, grave "
+                      "`Parada pendente: nenhuma` no plano.")
+            if erro := self.inicia_turno(str(n), tarefa, pedido, resta, retoma=True):
+                del tarefa["envio"]
+                encerra(2, f"não consegui retomar #{n}: {erro}")
+        print(f"#{n} liberada para abrir a PR da branch {ramo} · teto restante {dinheiro(resta)}")
+        self.mostra()
+
+    def sessao(self, n):
+        chave = str(n)
+        self.le_github()
+        self.colhe()
+        with self.estado.trava() as d:
+            tarefa = d["tarefas"].get(chave)
+            if not tarefa:
+                encerra(1, f"#{n} não foi aberta pelo programa")
+            if self.rodando(tarefa):
+                encerra(1, f"#{n} está com um turno rodando; espere a próxima parada para abrir a sessão")
+            tarefa["dono"] = "dev"
+        pasta, claude = tarefa["pasta"], chamada_do_claude()
+        print(f"#{n} agora é sua: o programa não retoma mais essa sessão. Rode um dos dois:")
+        print(f'  cd "{pasta}"; {claude} --resume {tarefa["sessao"]}')
+        print(f'  cd "{pasta}"; {claude} --desktop --resume {tarefa["sessao"]}')
+        self.mostra()  # o merge dela ainda é acompanhado pelo programa
+
+    def limpa_uma(self, n):
+        self.le_github()
+        self.colhe()
+        tarefa = self.tarefas.get(str(n))
+        if not tarefa:
+            encerra(1, f"#{n} não foi aberta pelo programa")
+        if not self.fila.entregue(n):
+            encerra(1, f"#{n} ainda não foi entregue")
+        if self.rodando(tarefa):
+            encerra(1, f"#{n} está com um turno rodando")
+        if tarefa.get("limpa"):
+            print(f"#{n} já estava limpa")
+        else:
+            with self.estado.trava() as d:
+                d["vistos"] = [v for v in d["vistos"] if not v.startswith(f"mantido:{n}:")]
+            self.limpa(str(n))
+        self.mostra()
+
+    def inclui(self, issues):
+        self.exige_fila()
+        self.le_github()
+        with self.registro.trava():
+            for n in issues:
+                self.fila.inclui(n)
+        print(f"na fila: {numeros(issues)}")
+        self.mostra()
+
+    def libera(self, n):
+        self.exige_fila()
+        self.le_github()
+        self.colhe()
+        chave = str(n)
+        tarefa = self.tarefas.get(chave)
+        if tarefa and self.rodando(tarefa):
+            encerra(1, f"#{n} está com um turno rodando")
+        if tarefa and sessao_aberta(tarefa["sessao"], tarefa["pasta"]):
+            encerra(1, f"a sessão de #{n} está aberta em outro lugar; feche-a antes de liberar")
+        with self.registro.trava():
+            print(self.fila.libera(n))
+        if tarefa:
+            pasta = Path(tarefa["pasta"])
+            if pasta.exists():
+                erro = self.copia(chave, pasta)
+                motivo = f"não consegui guardar o plano ({erro})" if erro else self.impedimento(chave, tarefa, pasta)
+                if not motivo:
+                    certo, erro = tenta("worktree", "remove", str(pasta))
+                    motivo = None if certo else f"o git não removeu: {corta(erro, 200)}"
+                if motivo:
+                    print(f"mantido: #{n} · {pasta.as_posix()} · {motivo}")
+        with self.estado.trava() as d:
+            d["tarefas"].pop(chave, None)
+            d["falhas"].pop(chave, None)
+            d["vistos"] = [v for v in d["vistos"] if not v.startswith(f"abrir:{n}:")]
+        self.mostra()
+
+    def fecha(self):
+        self.exige_fila()
+        self.le_github()
+        self.colhe()
+        self.entregas()
+        c = self.fila.classifica()
+        andando = [int(n) for n, t in self.tarefas.items() if self.rodando(t)]
+        andando_c = sum(self.rodando(x) for x in self.estado.dados["pendencias"].values())
+        if c.pendentes or andando or andando_c:
+            falta = numeros(sorted({*c.pendentes, *andando}))
+            encerra(1, "a fila não encerra com " + (f"tarefa sem entrega: {falta}" if falta else
+                                                    "conferência rodando"))
+        sobra = self.achados()[0]
+        for _, a in sobra:
+            print(f"fica registrada: {a.linha}")
+        for n in c.abandonadas:
+            print(f"fica fechada sem entrega: #{n} · {self.fila.issues[n]['url']}")
+        for n, tarefa in sorted(self.tarefas.items()):
+            if tarefa.get("mantido"):
+                print(f"mantido: #{n} · {tarefa['pasta']} · {tarefa['mantido']}")
+        with self.registro.trava():
+            self.registro.dados["escopo"], self.registro.dados["conhecidas"] = [], {}
+        print(f"Fila encerrada pelo dev com {len(sobra)} pendência(s); elas continuam nas PRs.")
+        print(f"título: ✅ · fila · 0 rodando, {len(sobra)} com você")
+
+    def inicio(self):
+        if not self.registro.dados["escopo"]:
+            self.le_github_padrao().epics("escolha o escopo: previa <epics ou tarefas>")
+            return
+        self.le_github()
+        self.colhe()
+        outro = self.estado.dados["espera"]
+        ativo = outro and vivo(outro["pid"]) and agora() - outro["batida"] < 4 * INTERVALO
+        print(f"fila gravada: {numeros(self.registro.dados['escopo'])} · acompanhamento "
+              f"{'rodando' if ativo else 'parado'}")
+        # chat novo ou retomado: o aviso da parada já saiu uma vez, e o dev só confirma o `abrir` com o relatório à vista
+        for n, tarefa in sorted(self.tarefas.items(), key=lambda x: int(x[0])):
+            parada = tarefa.get("parada", {})
+            if (parada.get("abrir") and parada.get("relato") and not self.rodando(tarefa)
+                    and not self.fila.pr_da_branch(tarefa.get("envio"))):
+                print(f'#{n} segue parada em "pode abrir" · `abrir {n}` · `responde {n} "<o que mudar>"`'
+                      f"{parada['relato']}")
+        self.mostra()
+
+
+def numero_do_abrir(texto):
+    """O número escrito como o portão o lê; com `+5` ou `5_0` ele não saberia de qual tarefa perguntar."""
+    if not re.fullmatch(r"#?\d+", texto):
+        raise argparse.ArgumentTypeError(f"número de issue inválido: {texto}")
+    return numero(texto)
+
+
+def argumentos():
+    comum = argparse.ArgumentParser(add_help=False)
+    # sem SUPPRESS, o padrão do subcomando apagaria o --base escrito antes dele
+    comum.add_argument("--base", default=argparse.SUPPRESS)
+    ap = argparse.ArgumentParser(parents=[comum], allow_abbrev=False)  # o portão não lê opção abreviada
+    sub = ap.add_subparsers(dest="cmd")
+    for nome in ("previa", "inicia"):
+        p = sub.add_parser(nome, parents=[comum])
+        p.add_argument("issues", nargs="+", type=numero)
+        p.add_argument("--limite", type=positivo)
+        if nome == "inicia":
+            p.add_argument("--teto", type=valor_em_dolar)
+            p.add_argument("--modelo")
+            p.add_argument("--esforco")
+            p.add_argument("--plugin")
+    sub.add_parser("inclui", parents=[comum]).add_argument("issues", nargs="+", type=numero)
+    p = sub.add_parser("responde", parents=[comum])
+    p.add_argument("issue", type=numero)
+    p.add_argument("texto")
+    p.add_argument("--teto", type=valor_em_dolar)
+    p = sub.add_parser("abrir", parents=[comum], allow_abbrev=False)
+    p.add_argument("issue", type=numero_do_abrir)
+    p.add_argument("--teto", type=valor_em_dolar)
+    for nome in ("sessao", "limpa", "libera"):
+        sub.add_parser(nome, parents=[comum]).add_argument("issue", type=numero)
+    for nome in ("acompanha", "encerra"):
+        sub.add_parser(nome, parents=[comum])
+    return ap.parse_args()
+
+
+def principal():
+    sys.stdout.reconfigure(encoding="utf-8")
+    args = argumentos()
+    gerente = Gerente(getattr(args, "base", None))
+    comandos = {
+        "previa": lambda: gerente.previa(args.issues, args.limite),
+        "inicia": lambda: gerente.inicia(args),
+        "acompanha": gerente.acompanha,
+        "responde": lambda: gerente.responde(args.issue, args.texto, args.teto),
+        "abrir": lambda: gerente.pode_abrir(args.issue, args.teto),
+        "sessao": lambda: gerente.sessao(args.issue),
+        "limpa": lambda: gerente.limpa_uma(args.issue),
+        "inclui": lambda: gerente.inclui(args.issues),
+        "libera": lambda: gerente.libera(args.issue),
+        "encerra": gerente.fecha,
+        None: gerente.inicio,
+    }
+    comandos[args.cmd]()
+
+
+if __name__ == "__main__":
+    principal()

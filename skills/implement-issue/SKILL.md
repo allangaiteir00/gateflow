@@ -34,7 +34,7 @@ recupera depois.
 2. Atribua a issue a mim: `gh issue edit $ARGUMENTS --add-assignee @me`.
 
 Audite a issue contra o código real, escreva o plano (seção 2 do core) e **pare e pergunte
-"implemento?"**. Com o sim, siga numa passada só, sem parar para confirmar cada commit: branch a
+"implemento?"** (na fila, não há essa pergunta: `rules.md`, "Paradas"). Com o sim, siga numa passada só, sem parar para confirmar cada commit: branch a
 partir da base do projeto atualizada, implementação, migrations, testes, gate local (comandos do
 projeto, escopo tirado do diff — seção 5 do core) e a seção 6 do core: sem revisão por IA no CI, a
 revisão do diff; com ela e sem a de segurança, o passo de segurança.
@@ -62,18 +62,16 @@ a entender, o que o gate provou e o corpo da PR pronto). Eu reviso a evidência 
 2. Comente na PR o que foi testado e o que não foi.
 3. Rode a revisão com a skill `/review-pr <n>` — o ciclo de revisão (a do CI, quando existir, e a
    humana) até não haver achado pendente e o CI estar verde.
-4. **Revisão aprovada** (CI verde, sem achado pendente): pare. O merge não é seu. Lição que a
-   revisão deixou vai nesse relatório com o texto exato: grave, commite e envie só com o sim, com a
-   PR ainda aberta (mergeada, por branch nova), e volte ao passo 3.
+4. **Revisão aprovada** (CI verde, sem achado pendente): feche as pendências (`rules.md`,
+   "Fechamento"; o que surgir depois entra lá, mesmo com a PR mergeada), rode o `/gateflow:evaluate`
+   aqui, na conversa principal, e pare. O merge não é seu. Lição que a revisão deixou vai nesse
+   relatório com o texto exato: grave, commite e envie só com o sim, com a PR ainda aberta (mergeada,
+   por branch nova), e volte ao passo 3.
 Antes de encerrar, deixe no plano um **registro das decisões** — o que divergiu da
 issue e por quê, o que foi mantido de propósito, o que ficou fora de escopo. Esse registro alimenta o
 corpo da PR (seção 8) e sobrevive a um resumo do contexto; sem ele, a fase seguinte reconstrói tudo
 de memória.
 
-Fora dessas duas paradas, só me interrompa se achar algo que realmente precise de uma decisão minha: dependência de outra
-issue não implementada, convenção do projeto conflitando com o texto da issue sem uma leitura
-óbvia de qual lado seguir, qualquer ação destrutiva/irreversível fora do fluxo normal (reset,
-force-push, apagar branch), ou **uma etapa do fluxo que não pode rodar** — agente previsto ausente
-(`ui-tester`, `ux-designer`, `issue-auditor`), ferramenta fixa quebrada, gate que não executa. Pular ou
-substituir uma etapa do processo é decisão minha: pergunte antes, nunca registre o pulo só na
-evidência.
+Fora dessas duas paradas, só me interrompa pelo que a regra de decisões manda perguntar (`rules.md`,
+"Decisões"). Ação destrutiva fora do fluxo (reset, force-push, apagar branch) e etapa que não pode
+rodar (seção 1 do core) entram aí: nunca registre o pulo só na evidência.

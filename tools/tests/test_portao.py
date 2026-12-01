@@ -15,18 +15,22 @@ from apoio import REPOSITORIO, TOOLS, Caso, shells
 
 BRANCH = "feat/15-x"
 LINK = "https://github.com/dono/repo/blob/" + "a" * 40 + "/docs/evidencias/15/RESUMO.md"
-CORPO = f"Closes #15\n\n## Evidência\n[RESUMO.md]({LINK})\n"
+CORPO = f"Closes #15\n\n## Pendências\nNenhuma\n\n## Evidência\n[RESUMO.md]({LINK})\n"
 HOOKS = json.loads((REPOSITORIO / "hooks/hooks.json").read_text(encoding="utf-8"))
 GRUPO, = HOOKS["hooks"]["PreToolUse"]
 HOOK, = GRUPO["hooks"]
 SHELLS = ("Bash", "PowerShell")
 PR = "gh pr create --base develop --title t --body-file corpo.md"
+# as duas formas que passam sem pergunta no turno liberado pela fila
+ENVIO = "git push -u origin feat/15-x:feat/15-x"
+PR_LIBERADA = "gh pr create --head feat/15-x --base develop --title t -F corpo.md"
 
 
 class Base(Caso):
     def setUp(self):
         super().setUp()
-        os.environ.pop("GATEFLOW_PORTOES", None)  # o ambiente volta ao fim do teste (apoio.Caso)
+        for herdada in ("GATEFLOW_PORTOES", "GATEFLOW_ENVIO"):  # o ambiente volta ao fim do teste (apoio.Caso)
+            os.environ.pop(herdada, None)
         self.projeto = self.repo(origem=True)
         self.git("switch", "-q", "-c", BRANCH, cwd=self.projeto)
         self.plano()
@@ -264,7 +268,7 @@ class Decisao(Base):
     def test_tarefa_ainda_sem_numero(self):
         (self.projeto / "temp/plano-15.md").unlink()
         self.plano("tela")
-        self.corpo(f"[RESUMO.md]({LINK})\n")
+        self.corpo(CORPO.replace("Closes #15\n", ""))
         self.nega(PR, "falta a evidência: temp/evidencia/evidencia-tela/RESUMO.md")
         self.evidencia("tela")
         self.pergunta(PR, "da tarefa tela")
@@ -443,6 +447,205 @@ class Comandos(Base):
         for comando, cwd in (*comandos, ("gh pr create --head feat/16-y -F corpo.md", pasta)):
             with self.subTest(comando):
                 self.pergunta(comando, "(branch feat/16-y)", cwd=cwd)
+
+
+class Liberada(Base):
+    """O turno que a fila retomou depois do `abrir`: `GATEFLOW_ENVIO` diz a tarefa e a branch liberadas."""
+
+    def setUp(self):
+        super().setUp()
+        os.environ["GATEFLOW_ENVIO"] = f"15:{BRANCH}:develop"
+        self.evidencia()
+        self.corpo()
+
+    def test_o_envio_da_branch_passa_calado(self):
+        raiz = self.projeto.as_posix()
+        casos = (
+            ENVIO, "git push origin feat/15-x:feat/15-x", "git push origin feat/15-x:refs/heads/feat/15-x",
+            "git push -q --set-upstream origin refs/heads/feat/15-x:feat/15-x", f"{ENVIO} 2>&1 | tail -3",
+            f'git -C "{raiz}" push origin feat/15-x:feat/15-x', f'cd "{raiz}" && {ENVIO}', PR_LIBERADA,
+            "gh pr create -H feat/15-x -B develop -F corpo.md", f"{ENVIO} && {PR_LIBERADA}",
+        )
+        for ferramenta in SHELLS:
+            for comando in casos:
+                if ferramenta == "PowerShell" and ("&&" in comando or "tail" in comando):
+                    continue
+                with self.subTest(f"{ferramenta}: {comando}"):
+                    self.cala(comando, ferramenta=ferramenta)
+
+    def test_outra_forma_de_enviar_continua_perguntando(self):
+        par = "feat/15-x:feat/15-x"
+        casos = (
+            "git push", "git push -u origin", f"git push -f origin {par}", f"git push --force origin {par}",
+            f"git push --force-with-lease origin {par}", f"git push origin +{par}", "git push --all origin",
+            "git push origin feat/15-x:main", f"git push origin {par} develop", f"git push upstream {par}",
+            f"git -c push.default=current push origin {par}", f"git push -o ci.skip origin {par}",
+            f"git push --tags origin {par}", f"{PR_LIBERADA} -R dono/repo",
+            "gh pr create --head dono:feat/15-x --base develop -F corpo.md",
+            'gh pr create --head feat/15-x --base "$BASE" -F corpo.md',
+        )
+        for comando in casos:
+            with self.subTest(comando):
+                self.pergunta(comando, "passa sem pergunta só `git push -u origin feat/15-x:feat/15-x`")
+
+    def test_sem_o_destino_ou_a_branch_pelo_nome_continua_perguntando(self):
+        """Sem `:destino` o git pode enviar a outra branch; HEAD é lido antes de a linha rodar."""
+        for comando in ("git push -u origin feat/15-x", "git push origin HEAD", "git push origin HEAD:feat/15-x",
+                        "git switch develop && git push origin HEAD"):
+            with self.subTest(comando):
+                self.pergunta(comando)
+
+    def test_a_pr_so_passa_com_a_branch_e_a_base_da_fila(self):
+        for opcoes in ("", "--head feat/15-x", "--base develop", "--head feat/15-x --base main"):
+            with self.subTest(opcoes):
+                self.pergunta(f"gh pr create {opcoes} --title t -F corpo.md",
+                              "`gh pr create --head feat/15-x --base develop`")
+
+    def test_com_as_duas_grafias_vale_a_ultima_como_no_gh(self):
+        for opcoes in ("--base develop -B main", "-B develop --base=main"):
+            with self.subTest(opcoes):
+                self.pergunta(f"gh pr create --head feat/15-x {opcoes} -F corpo.md",
+                              "`gh pr create --head feat/15-x --base develop`")
+        self.cala("gh pr create --head feat/15-x --base main -B develop -F corpo.md")
+        self.nega("gh pr create --head feat/15-x --base develop -F corpo.md --body-file falta.md", "--body-file")
+        self.git("branch", "feat/16-y", cwd=self.projeto)
+        self.plano("16", branch="feat/16-y")
+        self.evidencia("16")
+        # a branch conferida é a que o gh vai usar, e o corpo é o da outra tarefa
+        self.nega("gh pr create --head feat/15-x -H feat/16-y --base develop -F corpo.md", "(branch feat/16-y)")
+
+    def test_um_envio_a_mais_na_linha_traz_a_pergunta(self):
+        for resto in ("git push origin develop", "git push --delete origin feat/15-x", "git push origin :velha",
+                      'gh pr create --head "$OUTRA" -F corpo.md'):
+            with self.subTest(resto):
+                self.pergunta(f"{ENVIO} && {resto}")
+
+    def test_outra_tarefa_ou_branch_continua_perguntando(self):
+        for valor in ("16:feat/15-x:develop", "15:feat/15-y:develop", "15:feat/15-x", "15:feat/15-x:",
+                      "15:feat/15-x:develop:x", "feat/15-x", ""):
+            with self.subTest(valor), mock.patch.dict(os.environ, {"GATEFLOW_ENVIO": valor}):
+                self.pergunta(ENVIO)
+
+    def test_a_liberacao_nao_cobre_a_tarefa_vizinha(self):
+        pasta = self.tmp / "vizinha"
+        self.git("worktree", "add", "-q", "-b", "feat/16-y", str(pasta), cwd=self.projeto)
+        self.plano("16", branch="feat/16-y")
+        self.evidencia("16", raiz=pasta)
+        vizinho = "git push origin feat/16-y:feat/16-y"
+        for comando in (vizinho, f"{ENVIO} && {vizinho}"):
+            with self.subTest(comando):
+                self.pergunta(comando, "(branch feat/16-y)")
+
+    def test_bloqueio_nega_mesmo_liberada(self):
+        (self.projeto / "temp/evidencia/evidencia-15/RESUMO.md").unlink()
+        for comando in (ENVIO, PR_LIBERADA):
+            with self.subTest(comando):
+                self.nega(comando, "falta a evidência")
+
+    def test_sem_conseguir_conferir_pergunta(self):
+        self.pergunta("gh pr create --base=-x -F corpo.md", "não consegui conferir")
+
+
+class Abrir(Base):
+    """O `gerente.py abrir <n>` da fila: a confirmação dele é o "pode abrir"."""
+
+    COMANDO = 'python "C:/plugin/tools/gerente.py" abrir 15'
+
+    def setUp(self):
+        super().setUp()
+        self.marca = self.projeto / ".git/gateflow/abrir-15.json"
+        self.estado(self.projeto)
+
+    def estado(self, pasta, n="15"):
+        tarefa = {"pasta": str(pasta), "sessao": "s-1", "turnos": [{"k": 1}, {"k": 2}]}
+        return self.escreve(self.projeto, ".git/gateflow/gerente.json", json.dumps({"tarefas": {n: tarefa}}))
+
+    def anotado(self):
+        return json.loads(self.marca.read_text(encoding="utf-8"))
+
+    def test_pede_a_confirmacao_e_anota_o_que_perguntou(self):
+        prova = self.evidencia().as_posix()
+        casos = (
+            ("Bash", self.COMANDO), ("Bash", "python -X utf8 tools/gerente.py abrir 15 --teto 3"),
+            ("Bash", 'py -3 tools/gerente.py --base develop abrir "#15"'),
+            ("Bash", "python3 tools/gerente.py --teto=3 abrir 15"), ("Bash", "./tools/gerente.py abrir 15"),
+            ("PowerShell", '& "C:\\Python\\python.exe" "C:\\plugin\\tools\\gerente.py" abrir 15'),
+        )
+        for ferramenta, comando in casos:
+            with self.subTest(comando):
+                self.marca.unlink(missing_ok=True)
+                self.pergunta(comando, "gateflow: abrir da tarefa 15 (branch feat/15-x): sem bloqueios.",
+                              'Confirmar vale como o seu "pode abrir"', f"Evidência: {prova}", ferramenta=ferramenta)
+                self.assertEqual(self.anotado(), {"sessao": "s-1", "turno": 2, "ramo": BRANCH})
+
+    def test_a_tarefa_vem_do_estado_da_fila(self):
+        """Chamado da pasta principal, confere o worktree, o plano e a evidência da tarefa."""
+        pasta = self.tmp / "fila-16"
+        self.git("worktree", "add", "-q", "-b", "feat/16-y", str(pasta), cwd=self.projeto)
+        self.plano("16", branch="feat/16-y", raiz=pasta)
+        self.evidencia("16", raiz=pasta)
+        self.estado(pasta, "16")
+        self.pergunta("python gerente.py abrir 16", "abrir da tarefa 16 (branch feat/16-y): sem bloqueios.")
+        self.assertTrue(self.marca.with_name("abrir-16.json").is_file())
+
+    def test_com_bloqueio_nega_e_apaga_a_anotacao_antiga(self):
+        self.escreve(self.projeto, ".git/gateflow/abrir-15.json", "{}")
+        self.nega(self.COMANDO, "abrir da tarefa 15 (branch feat/15-x) barrado", "falta a evidência",
+                  "Não contorne")
+        self.assertFalse(self.marca.exists())
+
+    def test_sem_conseguir_conferir_pergunta_com_aviso(self):
+        self.evidencia()
+        self.plano(branch="-x")  # o checks.py recusa o valor e sai com erro sem dizer bloqueio
+        self.pergunta(self.COMANDO, "não consegui conferir (RuntimeError)", 'vale como o seu "pode abrir"')
+        self.assertEqual(self.anotado()["ramo"], "-x")
+
+    def test_sem_achar_a_tarefa_pergunta_sem_anotar(self):
+        self.evidencia()
+        self.pergunta("python gerente.py abrir 99", "abrir da tarefa 99: não consegui conferir a tarefa",
+                      "à mão")
+        (self.projeto / "temp/plano-15.md").unlink()
+        self.pergunta(self.COMANDO, "não consegui conferir a tarefa")
+        self.assertEqual(list(self.marca.parent.glob("abrir-*.json")), [])
+
+    def test_a_liberacao_nao_cala_o_abrir(self):
+        self.evidencia()
+        os.environ["GATEFLOW_ENVIO"] = f"15:{BRANCH}:develop"
+        self.pergunta(self.COMANDO, "sem bloqueios")
+        self.pergunta(f"{self.COMANDO} && {ENVIO}", "abrir da tarefa 15")
+
+    def test_linha_barrada_nao_anota(self):
+        self.evidencia()
+        self.git("branch", "feat/16-y", cwd=self.projeto)
+        self.plano("16", branch="feat/16-y")
+        self.nega(f"{self.COMANDO} && git push origin feat/16-y", "falta a evidência")
+        self.assertFalse(self.marca.exists())
+
+    def test_confere_contra_a_base_da_fila(self):
+        self.evidencia()
+        self.escreve(self.projeto, ".git/gateflow/fila.json", json.dumps({"base": BRANCH}))
+        self.nega(self.COMANDO, f"você está na própria base ({BRANCH})")
+
+    def test_sem_fila_no_repositorio_nao_opina(self):
+        (self.projeto / ".git/gateflow/gerente.json").unlink()
+        self.cala(self.COMANDO)
+        self.assertFalse(self.marca.exists())
+
+    def test_o_que_nao_e_abrir_passa_calado(self):
+        casos = (
+            "python tools/gerente.py responde 15 'pode abrir'", "python tools/gerente.py sessao 15",
+            "python tools/gerente.py abrir", "python outro.py abrir 15", "echo gerente.py abrir 15",
+            'grep -n "gerente.py abrir 15" README.md', "git commit -m 'gerente.py abrir 15'",
+        )
+        for comando in casos:
+            with self.subTest(comando):
+                self.cala(comando)
+        self.assertFalse(self.marca.exists())
+
+    def test_desligado_nao_anota(self):
+        with mock.patch.dict(os.environ, {"GATEFLOW_PORTOES": "0"}):
+            self.cala(self.COMANDO)
+        self.assertFalse(self.marca.exists())
 
 
 class Contrato(Base):

@@ -4,6 +4,7 @@ import unittest
 from apoio import Caso
 
 LINK = "https://github.com/dono/repo/blob/" + "a" * 40 + "/docs/evidencias/7/RESUMO.md"
+SEM_PENDENCIA = "## Pendências\nNenhuma\n"
 
 
 def pr_aberta(autor="outra", estado="OPEN", branch="feat/x", corpo="Closes #7", numero=3):
@@ -161,8 +162,102 @@ class AntesDaPR(Caso):
                 self.assertIn("aviso: não consegui consultar o GitHub (gh pr list)", r.saida)
 
     def test_tudo_certo_libera(self):
-        saida = self.libera(f"Closes #7\n\n## Evidência\n[RESUMO.md]({LINK})\n")
+        saida = self.libera(f"Closes #7\n\n{SEM_PENDENCIA}\n## Evidência\n[RESUMO.md]({LINK})\n")
         self.assertEqual(saida.strip(), "sem bloqueios")
+
+    def corpo(self, depois_do_closes):
+        return f"Closes #7\n\n{depois_do_closes}\n## Evidência\n[RESUMO.md]({LINK})\n"
+
+    def test_commits_da_anterior_ainda_nao_mergeada_nao_bloqueiam_a_pr_dependente(self):
+        self.git("switch", "-q", "-c", "feat/anterior", "develop", cwd=self.projeto)
+        self.escreve(self.projeto, "docs/decisions/0003-anterior.md", "adr")
+        self.commita(self.projeto, "anterior")
+        self.git("push", "-q", "origin", "feat/anterior", cwd=self.projeto)
+        self.git("switch", "-q", "feat/tela", cwd=self.projeto)
+        self.git("merge", "-q", "--no-edit", "feat/anterior", cwd=self.projeto)
+        self.escreve(self.projeto, "tela.txt", "tela")
+        self.commita(self.projeto, "tela")
+        self.gh["pr list"] = [{"number": 5, "headRefName": "feat/anterior",
+                               "files": [{"path": "docs/decisions/0003-anterior.md"}]}]
+        saida = self.libera(self.corpo("Depende de #6 (PR #5): mergear a anterior primeiro.\n\n" + SEM_PENDENCIA))
+        self.assertEqual(saida.strip(), "sem bloqueios")
+
+    def test_corpo_sem_a_secao_pendencias_bloqueia(self):
+        casos = {
+            "sem a seção": "",
+            "título de outro nível": "### Pendências\nNenhuma\n",
+            "seção só num comentário": "<!--\n## Pendências\nNenhuma\n-->\n",
+            "seção só num bloco de código": "```\n## Pendências\nNenhuma\n```\n",
+            "seção só num bloco com til": "~~~\n## Pendências\nNenhuma\n~~~\n",
+        }
+        for nome, texto in casos.items():
+            with self.subTest(nome):
+                self.bloqueia("não tem a seção '## Pendências'", self.corpo(texto))
+
+    def test_pendencias_vazias_bloqueiam(self):
+        casos = {
+            "nada": "## Pendências\n",
+            "só o comentário do template": "## Pendências\n\n<!-- Sem item, escreva\nNenhuma. -->\n",
+            "texto solto": "## Pendências\nconferir depois\n",
+            "Nenhuma em outra seção": "## Pendências\n\n## O que ficou de fora\nNenhuma\n",
+            "Nenhuma com um item na mesma linha": "## Pendências\nNenhuma além de medir depois da #14\n",
+        }
+        for nome, texto in casos.items():
+            with self.subTest(nome):
+                self.bloqueia("não tem item nem a linha 'Nenhuma'", self.corpo(texto))
+
+    def test_pendencia_fora_do_formato_bloqueia(self):
+        casos = (
+            "- [ ] conferir o corpo",
+            "- [ ] lembrete · dev · conferir o corpo",
+            "- [ ] espera · equipe · medir",
+            "- [ ] espera · agente ·",
+            "- [ ] espera - agente - medir",
+            "- [] espera · agente · medir",
+            "* [ ] espera · agente · medir",
+            "  - [ ] espera · agente · medir",
+            "- rodar a migração",
+            "1. rodar a migração",
+        )
+        for caixa in casos:
+            with self.subTest(caixa):
+                texto = f"## Pendências\n- [ ] decisão · dev · escolher o nome\n{caixa}\n"
+                self.bloqueia("pendência fora do formato '- [ ] <tipo> · <agente|dev> · <o que fazer>'",
+                              self.corpo(texto))
+
+    def test_pendencias_no_formato_liberam(self):
+        caixas = "\n".join((
+            "- [ ] conferência · agente · conferir o corpo depois do merge",
+            "- [ ] espera · agente · medir o tempo · depois de #14",
+            "- [x] tarefa sugerida · dev · abrir a issue do relatório: aberta",
+            "- [X] Decisão · dev · escolher o nome",
+            "- [ ] ação do dev · dev · publicar a versão",
+            "  - detalhe do item de cima",
+            "- [ ] Decisão · Dev · escolher o provedor",
+        ))
+        casos = (f"## Pendências\n{caixas}\n", "## Pendências \r\nNenhuma.\r\n", "## Pendências\n- Nenhuma\n",
+                 "## Pendências\n**Nenhuma.**\n", "## Pendências\nnenhuma\n")
+        for texto in casos:
+            with self.subTest(texto):
+                self.libera(self.corpo(texto))
+
+    def test_comentario_e_bloco_de_codigo_nao_escondem_a_secao(self):
+        exemplo = "- [ ] exemplo solto"
+        casos = {
+            "comentário citado no meio da frase": "Tira o `<!--` do modelo.\n\n## Pendências\n<!-- x -->\nNenhuma\n",
+            "cerca fechada com recuo": "```\nx\n  ```\n\n## Pendências\nNenhuma\n\n```\ny\n```\n",
+            "exemplo em bloco com til": f"## Pendências\nNenhuma\n~~~\n{exemplo}\n~~~\n",
+            "exemplo em bloco recuado": f"## Pendências\nNenhuma\n    ```md\n    {exemplo}\n    ```\n",
+            "crases na mesma linha não abrem bloco": "```x``` é o comando\n## Pendências\nNenhuma\n```\ny\n```\n",
+        }
+        for nome, texto in casos.items():
+            with self.subTest(nome):
+                self.libera(self.corpo(texto))
+
+    def test_caixa_fora_da_secao_nao_conta(self):
+        fora = "- [ ] Só na liberação: a versão subiu\n"
+        self.libera(self.corpo(f"{fora}\n{SEM_PENDENCIA}\n## Outra\n{fora}"))
+        self.libera(f"Closes #7\n[RESUMO.md]({LINK})\n\n{SEM_PENDENCIA}\n🤖 Generated with X\n{fora}")
 
     def test_sem_base_bloqueia(self):
         self.git("remote", "remove", "origin", cwd=self.projeto)
@@ -222,7 +317,7 @@ class AntesDaPR(Caso):
     def test_outras_palavras_que_fecham_a_issue_valem(self):
         for texto in ("fixes #7", "Resolves #7", "CLOSES #7"):
             with self.subTest(texto):
-                self.libera(f"{texto}\n[RESUMO.md]({LINK})")
+                self.libera(f"{texto}\n[RESUMO.md]({LINK})\n{SEM_PENDENCIA}")
 
     def test_caminho_como_texto_nao_vale_como_evidencia(self):
         self.bloqueia("link absoluto para o RESUMO.md", "Closes #7\ndocs/evidencias/7/RESUMO.md")
@@ -248,7 +343,7 @@ class AntesDaPR(Caso):
 
     def test_tarefa_sem_numero_dispensa_o_closes(self):
         self.escreve(self.projeto, "temp/evidencia/evidencia-tela/RESUMO.md", "ok")
-        corpo = self.escreve(self.tmp, "corpo.md", f"[RESUMO.md]({LINK})")
+        corpo = self.escreve(self.tmp, "corpo.md", f"[RESUMO.md]({LINK})\n{SEM_PENDENCIA}")
         r = self.roda("checks.py", "pr", "--issue", "tela", "--body-file", corpo, cwd=self.projeto)
         self.assertEqual(r.codigo, 0, r.saida)
 
@@ -664,6 +759,33 @@ class Seguranca(Caso):
         r = self.checa()
         self.assertEqual(r.codigo, 1, r.saida)
         self.assertIn("BLOQUEIO: não achei a branch base", r.saida)
+
+
+class Decisao(Caso):
+    def decide(self, *linhas):
+        return self.roda("checks.py", "decisao", *linhas)
+
+    def test_imprime_uma_linha_por_decisao_com_os_dois_textos(self):
+        r = self.decide("1.1: aceito · falta o teste da borda · teste escrito",
+                        "1.2: descartado · nome pouco claro · é o nome do guia")
+        self.assertEqual(r.codigo, 0, r.saida)
+        self.assertEqual(r.saida.splitlines(), [
+            "DECISÃO 1.1: aceito · falta o teste da borda · teste escrito",
+            "DECISÃO 1.2: descartado · nome pouco claro · é o nome do guia"])
+
+    def test_linha_fora_do_formato_nao_imprime_decisao_nenhuma(self):
+        boa = "1.1: aceito · falta o teste · teste escrito"
+        for ruim in ("1.2: talvez · a · b", "1.2: aceito · só o achado", "1.2: aceito ·  · feito",
+                     "1.2: descartado · achado · ", "aceito · a · b", "1.2 aceito · a · b", "x.2: aceito · a · b"):
+            with self.subTest(ruim):
+                r = self.decide(boa, ruim)
+                self.assertEqual(r.codigo, 1, r.saida)
+                self.assertNotIn("DECISÃO", r.saida)
+                self.assertIn("BLOQUEIO:", r.saida)
+                self.assertIn(ruim, r.saida)
+
+    def test_sem_decisao_nenhuma_nao_passa(self):
+        self.assertNotEqual(self.decide().codigo, 0)
 
 
 if __name__ == "__main__":

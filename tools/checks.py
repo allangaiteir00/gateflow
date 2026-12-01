@@ -3,6 +3,7 @@
   python checks.py task <issue>
   python checks.py pr --issue <n> [--base develop | --base-opcional] [--head BRANCH] [--body-file ARQ]
   python checks.py seguranca [--base develop]   (diz se o diff pede /security-review)
+  python checks.py decisao '1.1: aceito · <o que foi achado> · <o que foi feito>' '1.2: descartado · <achado> · <motivo>'
 Código de saída 1 quando há bloqueio.
 """
 
@@ -17,6 +18,18 @@ sys.stdout.reconfigure(encoding="utf-8")
 NUMERADOS = re.compile(r"^(.*/(?:migrations|decisions|adr))/(\d{3,4})[_-][^/]+$")
 # o arquivo e o limite são os da seção 8 de skills/implementation-workflow/SKILL.md
 LICOES, LIMITE_DAS_LICOES = "docs/licoes.md", 4000
+# o formato é o do item Pendências de references/rules.md ("Fechamento")
+FORMATO_DA_PENDENCIA = "- [ ] <tipo> · <agente|dev> · <o que fazer>"
+TIPOS_DE_PENDENCIA = "conferência|espera|tarefa sugerida|decisão|ação do dev"
+PENDENCIA = re.compile(rf"- \[[ xX]\] (?i:(?:{TIPOS_DE_PENDENCIA}) · (?:agente|dev)) · \S")
+NENHUMA = re.compile(r"(?i)[ \t]*(?:[-*+] )?\**nenhuma\.?\**\.?[ \t]*$")
+# o conteúdo da seção, até o próximo título ou a assinatura; fila.py lê a mesma
+SECAO_DE_PENDENCIAS = re.compile(r"(?ms)^## Pendências[ \t]*$(.*?)(?=^##? |^🤖|\Z)")
+# comentário e bloco de código, só os que abrem a linha: `<!--` citado no meio da frase não abre nada
+FORA_DO_TEXTO = re.compile(r"(?ms)^[ \t]*(?:<!--.*?-->|(?P<cerca>`{3,}|~{3,})[^`\n]*$.*?^[ \t]*(?P=cerca))")
+# a decisão sobre um achado da revisão local: o evaluate conta a saída deste subcomando (skills/implementation-workflow, §6)
+DECISAO = re.compile(r"(\d+\.\d+): (aceito|descartado) · (\S.*?) · (\S.*)")
+FORMATO_DA_DECISAO = "<número>: aceito|descartado · <o que foi achado> · <o que foi feito ou o motivo>"
 # o gatilho do /security-review (seção 6 de skills/implementation-workflow/SKILL.md; ADR 0007)
 # texto nunca conta; teste não conta nas regras de código, mas workflow ou compose de teste segue valendo
 TEXTO = re.compile(r"(?i)\.md$|^docs/")
@@ -116,6 +129,28 @@ def confere_corpo(a):
     if not re.search(r"https://github\.com/[^/\s]+/[^/\s]+/blob/[0-9a-f]{40}/\S+/RESUMO\.md", corpo):
         bloqueios.append("o corpo da PR não tem a seção Evidência com link absoluto para o RESUMO.md "
                          "(gere com tools/evidencia_pr.py depois de versionar e enviar a evidência)")
+    confere_pendencias(corpo)
+
+
+def confere_pendencias(corpo):
+    # o que está em comentário ou bloco de código fala do formato: não é a seção nem pendência
+    limpo = FORA_DO_TEXTO.sub("", corpo)
+    secoes = SECAO_DE_PENDENCIAS.findall(limpo)
+    if not secoes:
+        bloqueios.append("o corpo da PR não tem a seção '## Pendências' (o que sobra para depois do merge; "
+                         "sem item, 'Nenhuma')")
+        return
+    linhas = [linha for secao in secoes for linha in secao.splitlines()]
+    sem_item = any(NENHUMA.match(linha) for linha in linhas)
+    # item de lista sem caixa também conta: seria uma pendência que ninguém lê depois
+    itens = [linha for linha in linhas if re.match(r"([-*+]|\d+\.)\s|\s*([-*+]|\d+\.)\s*\[[ xX]?\]", linha)
+             and not NENHUMA.match(linha)]
+    if not itens and not sem_item:
+        bloqueios.append("a seção Pendências do corpo da PR não tem item nem a linha 'Nenhuma': "
+                         "uma caixa por item, ou só 'Nenhuma'")
+    bloqueios.extend(f"pendência fora do formato '{FORMATO_DA_PENDENCIA}' (tipo: "
+                     f"{TIPOS_DE_PENDENCIA.replace('|', ', ')}): {linha.strip()}"
+                     for linha in itens if not PENDENCIA.match(linha))
 
 
 def existe(ref):
@@ -217,31 +252,54 @@ def pr(a):
                     bloqueios.append(f"número {m[2]} em {m[1]} também usado pela PR #{p['number']}")
 
 
-ap = argparse.ArgumentParser()
-sub = ap.add_subparsers(dest="cmd", required=True)
-sub.add_parser("task").add_argument("issue")
-p = sub.add_parser("pr")
-p.add_argument("--issue", required=True)
-p.add_argument("--base")
-p.add_argument("--base-opcional", action="store_true")  # o push não tem como informar a base (portao.py)
-p.add_argument("--head")
-p.add_argument("--body-file")
-sub.add_parser("seguranca").add_argument("--base")
-args = ap.parse_args()
-pede = False
-if args.cmd == "seguranca":
-    pede = seguranca(args)
-elif args.cmd == "task":
-    tarefa(args.issue)
-else:
-    pr(args)
-for x in dict.fromkeys(bloqueios):
-    print(f"BLOQUEIO: {x}")
-for x in dict.fromkeys(avisos):
-    print(f"aviso: {x}")
-if not bloqueios:
+def decisao(linhas):
+    """Imprime uma linha `DECISÃO` por entrada, ou nenhuma se alguma estiver fora do formato."""
+    ruins = [x for x in linhas if not DECISAO.fullmatch(x.strip())]
+    for x in ruins:
+        bloqueios.append(f"decisão fora do formato ({FORMATO_DA_DECISAO}): {x}")
+    if not ruins:
+        for x in linhas:
+            n, como, achado, resto = DECISAO.fullmatch(x.strip()).groups()
+            print(f"DECISÃO {n}: {como} · {achado} · {resto}")
+
+
+def principal():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("task").add_argument("issue")
+    p = sub.add_parser("pr")
+    p.add_argument("--issue", required=True)
+    p.add_argument("--base")
+    p.add_argument("--base-opcional", action="store_true")  # o push não tem como informar a base (portao.py)
+    p.add_argument("--head")
+    p.add_argument("--body-file")
+    sub.add_parser("seguranca").add_argument("--base")
+    sub.add_parser("decisao").add_argument("linhas", nargs="+")
+    args = ap.parse_args()
+    pede = False
+    if args.cmd == "decisao":
+        decisao(args.linhas)
+        for x in dict.fromkeys(bloqueios):
+            print(f"BLOQUEIO: {x}")
+        sys.exit(1 if bloqueios else 0)
     if args.cmd == "seguranca":
-        print("segurança: pede /security-review" if pede else "segurança: não pede")
+        pede = seguranca(args)
+    elif args.cmd == "task":
+        tarefa(args.issue)
     else:
-        print("sem bloqueios")
-sys.exit(1 if bloqueios else 0)
+        pr(args)
+    for x in dict.fromkeys(bloqueios):
+        print(f"BLOQUEIO: {x}")
+    for x in dict.fromkeys(avisos):
+        print(f"aviso: {x}")
+    if not bloqueios:
+        if args.cmd == "seguranca":
+            print("segurança: pede /security-review" if pede else "segurança: não pede")
+        else:
+            print("sem bloqueios")
+    sys.exit(1 if bloqueios else 0)
+
+
+# fila.py importa este arquivo para ler as pendências do mesmo jeito
+if __name__ == "__main__":
+    principal()

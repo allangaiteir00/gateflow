@@ -61,6 +61,12 @@ Os prints saem dos fluxos que o agente `ui-tester` já rodou: copie do diretóri
 `ux-check`, com prefixo numérico na ordem em que aparecem no texto. Se faltar um estado que a
 explicação precisa mostrar, rode o fluxo daquele estado — não improvise navegação nova.
 
+## Antes de escrever
+
+Rode as conferências que o `CLAUDE.md` ou um guia pede antes do merge e que `rules.md`, "Decisões",
+deixa rodar sem pergunta; o resultado vai em "O que sustenta isso". A que a regra manda perguntar vai
+em "O que falta você decidir".
+
 ## Estrutura do RESUMO.md
 
 ### Cabeçalho
@@ -69,9 +75,10 @@ Issue, branch, commits desta branch e o estado: **PR NÃO ABERTA**.
 
 ### O que falta você decidir
 
-Lista curta, primeiro item do documento depois do cabeçalho: só o que você **não** resolveu sozinho
-e precisa da palavra dele — um desvio a confirmar, um achado real que ficou de fora, uma escolha
-visual. **Achado em aberto aparece aqui**, nunca escondido no meio do texto.
+Lista curta, primeiro item do documento depois do cabeçalho: só o que `rules.md`, "Decisões", manda
+perguntar e o que o fluxo pede que ele aprove (no visual, cada achado e a tela que não foi
+conferida), cada item inteiro, como a pergunta vai na conversa. **Achado em aberto aparece aqui**,
+nunca escondido no meio do texto; sem nada, escreva `Nada a decidir`.
 
 Havendo lição (seção 8 do `implementation-workflow`), mostre aqui o texto exato de cada linha que iria
 para `docs/licoes.md`, com a que sairia se o arquivo estiver cheio, e cada proposta ao plugin: o dev
@@ -83,12 +90,14 @@ Prosa, em seções por frente (banco, regra de domínio, tela). O que existe ago
 antes, e o que mudou de comportamento no que já existia — inclusive fora do recorte da issue, quando
 a mudança obrigou. É aqui que os prints entram, junto do parágrafo que eles ilustram.
 
-### Desvios
+### Decisões e desvios
 
-Um item por desvio, cada um com o que a issue pedia, o que foi entregue e o motivo — quando o motivo
-é uma regra do projeto, cite a regra (guia > snippet, seção 4 do roteiro `implementation-workflow`).
-Entram aqui também o que a revisão encontrou e você decidiu **manter como está**, e o que ficou
-conscientemente fora de escopo.
+Em **Desvios**, um item por desvio, cada um com o que a issue pedia, o que foi entregue e o motivo —
+quando o motivo é uma regra do projeto, cite a regra (guia > snippet, seção 4 do roteiro
+`implementation-workflow`). Em **Decisões tomadas**, o que você escolheu sozinho, inclusive o que a
+revisão encontrou e você decidiu **manter como está**. À parte, em **Acompanhamento**, o que ficou
+conscientemente fora de escopo. Com revisão local, uma tabela com um achado por linha (número, o que foi
+achado, decisão, o que foi feito ou o motivo), tirada das linhas `DECISÃO` do plano (as que o `checks.py decisao` imprimiu).
 
 ### O que sustenta isso
 
@@ -103,7 +112,9 @@ O gate, com os números reais — nunca "os testes passaram":
 ### Para colar (apêndice)
 
 No fim, e só isso: o corpo da PR no formato do `.github/PULL_REQUEST_TEMPLATE.md` (com `Closes
-#NNN`, o que a PR faz e como testar), terminando na seção `## Evidência` vazia: ela é gerada
+#NNN`, o que a PR faz e como testar), com `## Decisões e desvios` logo abaixo do `Closes`,
+`## Acompanhamento` (`rules.md`, "Decisões") e `## Pendências` preenchidas (`rules.md`, "Fechamento"),
+mesmo que o template não as tenha, e no fim a seção `## Evidência` vazia: ela é gerada
 depois do "pode abrir", com a evidência já versionada, por `tools/evidencia_pr.py`
 (`implement-issue`). Não cite caminho de arquivo como evidência no corpo: não abre na PR.
 São conveniência para ele não reescrever; o documento não se organiza em volta deles.
@@ -118,5 +129,6 @@ da máquina nos prints e nos arquivos.
    não estime tempo de teste nem percentual de cobertura de memória.
 2. **Não abra a PR, não poste, não commite.** Nem "para adiantar". O `temp/` existe justamente para
    o material esperar pela decisão.
-3. **Termine dizendo o caminho do `RESUMO.md`**, e nada mais. Sem "quer que eu abra a PR?" — ele
-   responde quando decidir.
+3. **Termine com o caminho do `RESUMO.md`, o que falta decidir e os desvios:** cada pergunta inteira
+   (ou "nada a decidir") e uma linha por desvio; o caminho sozinho não basta. Sem "quer que eu abra a
+   PR?" — ele responde quando decidir.
