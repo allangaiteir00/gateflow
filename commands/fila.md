@@ -17,8 +17,9 @@ Você só opera o programa `python "${CLAUDE_PLUGIN_ROOT}/tools/gerente.py" <sub
 Saída com a linha "continuar: rode `acompanha`": rode o `acompanha` em segundo plano (`run_in_background`) e encerre o turno, sem esperar nem consultar o processo. Quando ele acabar, leia só a saída dele, repasse e rode-o de novo se ela trouxer a linha. Recusa porque já há um rodando: nada a fazer.
 
 ## O que dizer
-- Uma linha por acontecimento novo (parada, PR aberta, pendência, conferência, worktree mantido), com o link, o caminho, o gasto e a forma de responder que o programa deu; na parada, também as linhas com `>` (o relatório da tarefa), como vieram; e uma linha com o que está rodando e o que está com o dev. Sem resumo nem comentário seu.
-- A linha `título:` vira o título da sessão, sem a palavra `título:`, se houver `set_session_title` (carregue com ToolSearch se precisar).
+- Uma linha por acontecimento novo (parada, PR aberta, pendência, conferência, worktree mantido), com o link, o caminho, o gasto e a forma de responder que o programa deu; na parada, também as linhas com `>`, como vieram e mais nada do arquivo dela: são os blocos do relatório da tarefa (`${CLAUDE_PLUGIN_ROOT}/references/parada-da-fila.md`: o que pedia, o que entregou, a evidência e o que o dev decide); e o resumo que fecha toda saída, como veio: `resumo:` (quantas faltam e quantas foram concluídas), `rodando:` com o quadro (as linhas `  #n · estado · etapa`, uma por tarefa rodando), `com você:` e `esperando:`. Sem resumo nem comentário seu.
+- A linha `título:` vira o título da sessão, sem a palavra `título:`, se houver `set_session_title` (carregue com ToolSearch se precisar): `<emoji> · fila · <concluídas>/<total> concluída(s) · rodando #n <estado> · com você #n (<motivo>) · esperando #n`, sem a parte vazia.
+- Linha `Fila concluída`: a fila acabou. Repasse-a com as linhas `entregue:` (o que foi entregue, com a PR) e não rode mais o `acompanha`. Entregue com pendência, as linhas `entregue:` vêm sem ela: repasse do mesmo jeito.
 - Saída 1 ou 2: diga em uma linha o que o programa respondeu e não insista.
 
 ## Parada em "pode abrir"
@@ -29,6 +30,8 @@ A autorização que o app pede para o `abrir` é a pergunta ao dev, e o sim dele
 |---|---|
 | responde uma parada, ou pede mudança antes de a PR abrir | `responde <n> -`, com o texto dele, sem mudar, pela entrada padrão: no `Bash`, heredoc com o delimitador entre aspas (`<<'FIM'`; troque o `FIM` se ele aparecer no texto); `--teto USD` se ele aumentar o teto |
 | quer abrir a sessão da tarefa | `sessao <n>`; mostre os comandos que ele imprimir |
+| manda parar a tarefa que está rodando | `sessao <n> --para`: interrompe o turno e a tarefa fica com ele |
+| pergunta como está a fila ou uma tarefa | o programa sem subcomando; repasse o quadro |
 | (linha `atualizar #n` ou `parar #n` na saída) | `responde <n> -` com a linha, sem mudar |
 | resolveu o que segurava um worktree | `limpa <n>` |
 | resolveu o que impedia abrir uma tarefa | `acompanha` |

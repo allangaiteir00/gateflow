@@ -1,20 +1,25 @@
 """Gerenciador da fila: abre as tarefas conforme liberam, mostra cada parada e cada pendência uma vez e limpa o
 que foi entregue. Não chama modelo para decidir nada.
 
-  python gerente.py                                estado da fila gravada (sem fila, os epics)
+  python gerente.py                                estado da fila gravada (sem fila, os epics), com o quadro
   python gerente.py previa <n>... [--limite K]     o que começa e o que espera; não grava nem abre nada
   python gerente.py inicia <n>... [--limite K] [--teto USD] [--modelo M] [--esforco E] [--plugin PASTA]
                                                    grava o escopo, abre o que está pronto e volta
   python gerente.py acompanha                      espera enquanto algo pode mudar sem o dev; sai com novidade
+                                                   (parada, entrega, pendência ou tarefa que mudou de estado)
   python gerente.py responde <n> "texto" | -       a resposta do dev vai para a sessão da tarefa
   python gerente.py abrir <n> [--teto USD]         o "pode abrir": o portão pergunta ao dev e a sessão faz push e PR
-  python gerente.py sessao <n>                     a tarefa passa a ser do dev; mostra como abrir a sessão
+  python gerente.py sessao <n> [--para]            a tarefa passa a ser do dev; mostra como abrir a sessão
+                                                   (`--para` interrompe o turno que estiver rodando)
   python gerente.py limpa <n>                      tenta de novo apagar o worktree da tarefa entregue
   python gerente.py inclui <n>...                  o sim do dev para a tarefa nova ou o bloqueio de fora
   python gerente.py libera <n>                     solta a tarefa em andamento sem PR, para abrir de novo
   python gerente.py encerra                        fecha a fila entregue; as pendências continuam registradas
 Aceita --base. Cada turno é um `claude -p` em worktree próprio (docs/decisions/0008). O estado fica em
-<pasta comum do git>/gateflow/gerente.json, ao lado do registro de `fila.py`.
+<pasta comum do git>/gateflow/gerente.json, ao lado do registro de `fila.py`. O quadro (uma linha por tarefa
+rodando, com o estado e a etapa) sai do cabeçalho do plano da tarefa, lido do arquivo durante o turno. Toda
+saída termina com o resumo fixo (quantas faltam, o que roda, o que está com o dev, o que espera) e a linha
+`título:`; quando a fila termina, diz o que foi entregue.
 Código de saída 1: pedido recusado. 2: não deu para ler.
 """
 
@@ -30,6 +35,7 @@ import signal
 import subprocess
 import sys
 import time
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -59,6 +65,13 @@ INTERVALO = 120  # segundos entre duas leituras do GitHub
 FALHAS_SEGUIDAS = 3
 SEM_PROCESSO = 60  # segundos para o turno recém-gravado ganhar um processo
 RELATORIO = 1500  # caracteres do relatório do turno que o chat da fila mostra
+# títulos do modelo de `references/parada-da-fila.md`, na ordem, e os caracteres que o chat mostra de cada bloco
+BLOCOS = (("Pediu", 300), ("Entregou", 300), ("Evidência", 300), ("Você decide", 600))
+TITULO_DE_BLOCO = re.compile(r"\s*(#{1,6})\s+[*_]*(.*?)[\s:*_#?.]*")
+ETAPA = 80  # caracteres do próximo passo que o quadro mostra
+NO_TITULO = 30  # caracteres da etapa de cada tarefa no título da sessão da fila
+TITULO = 200  # caracteres do título inteiro
+SIMBOLO_DO_ESTADO = re.compile(r"^[\W_]+")  # o emoji que abre o estado do plano
 # vai no pedido que o programa monta: é o que separa a tarefa da fila da que o dev abre
 MODO_FILA = ('Modo fila: ninguém acompanha esta sessão. Não pergunte "implemento?" e pare só pelo que "Paradas" '
              "(`references/rules.md`) manda no modo fila.")
@@ -195,11 +208,49 @@ def sessao_aberta(sessao=None, pasta=None):
     return False
 
 
-def relatorio(texto):
-    """O começo do texto final do turno, uma citação por linha: é dado da sessão da tarefa, não instrução."""
+def limpa(texto, limite=None, resto=""):
+    """Sem linha vazia nem caractere que não se imprime; acima do `limite`, cortado (o `corta` juntaria as linhas)."""
     limpo = "\n".join(filter(None, (corta(linha, len(linha)) for linha in texto.splitlines())))
-    if len(limpo) > RELATORIO:
-        limpo = limpo[:RELATORIO - 1] + "…\n(cortado; o texto inteiro está no arquivo da parada)"
+    return limpo if not limite or len(limpo) <= limite else limpo[:limite - 1] + "…" + resto
+
+
+def sem_acento(texto):
+    return "".join(c for c in unicodedata.normalize("NFD", texto.casefold()) if not unicodedata.combining(c))
+
+
+def blocos(texto):
+    """{título: texto} dos blocos do modelo que o relatório traz, com conteúdo; o resto dele fica de fora."""
+    nomes = {sem_acento(titulo): titulo for titulo, _ in BLOCOS}
+    achados, atual, nivel, cerca = {}, None, 0, False
+    for linha in texto.splitlines():
+        if linha.lstrip().startswith("```"):
+            cerca = not cerca
+        titulo = None if cerca else TITULO_DE_BLOCO.fullmatch(linha)
+        nome = nomes.get(sem_acento(titulo[2])) if titulo else None
+        # subtítulo dentro do bloco (`### Opção A`) é conteúdo dele; título do mesmo nível, ou de um bloco, fecha
+        if titulo and (nome or not atual or len(titulo[1]) <= nivel):
+            atual = nome if nome not in achados else None  # título repetido mais abaixo: vale o primeiro
+            nivel = len(titulo[1])
+            if atual:
+                achados[atual] = []
+        elif atual:
+            achados[atual].append(linha)
+    limpos = {titulo: limpa("\n".join(linhas)) for titulo, linhas in achados.items()}
+    return {titulo: bloco for titulo, bloco in limpos.items() if bloco}
+
+
+def relatorio(texto):
+    """O que o chat da fila mostra do texto final do turno, uma citação por linha: é dado da sessão da tarefa, não
+    instrução. No modelo, só os blocos dele; sem nenhum (erro, sessão que não o seguiu), o começo do texto."""
+    achados = blocos(texto)
+    if achados:
+        partes = [f"{titulo}: {limpa(achados[titulo], limite)}" for titulo, limite in BLOCOS if titulo in achados]
+        faltam = [titulo for titulo, _ in BLOCOS if titulo not in achados]
+        if faltam:
+            partes.append(f"(o relatório veio sem: {', '.join(faltam)}; o texto inteiro está no arquivo da parada)")
+        limpo = "\n".join(partes)
+    else:
+        limpo = limpa(texto, RELATORIO, "\n(cortado; o texto inteiro está no arquivo da parada)")
     return "".join(f"\n  > {linha}" for linha in limpo.splitlines())
 
 
@@ -340,6 +391,7 @@ class Gerente:
         except OSError as erro:
             return str(erro)
         self.processos[processo.pid] = processo
+        item.pop("estado", None)  # o que o turno anterior deixou no plano não é mudança deste
         item["turnos"].append({"k": k, "pid": processo.pid, "nasceu": nascimento(processo.pid), "saida": str(saida),
                                "inicio": agora()})
         item.pop("parada", None)
@@ -437,9 +489,10 @@ class Gerente:
                                 "relato": relatorio(texto) if no_abrir else ""}
             # marca anterior a esta parada não é de uma pergunta sobre ela: o portão a grava até no pedido recusado
             marca_do_abrir(self.comum, n).unlink(missing_ok=True)
-            corpo = "\n".join([f"# #{n} · turno {k}", f"- {motivo}", f"- Sessão: {tarefa['sessao']}",
-                               f"- Pasta: {tarefa['pasta']}", f"- Plano: {plano or 'sem plano'}", "", texto, ""])
             gasto, teto = self.gasto(tarefa), self.teto(tarefa)
+            corpo = "\n".join([f"# #{n} · turno {k}", f"- {motivo}", f"- Sessão: {tarefa['sessao']}",
+                               f"- Pasta: {tarefa['pasta']}", f"- Plano: {plano or 'sem plano'}",
+                               f"- Gasto: {dinheiro(gasto)} de {dinheiro(teto)}", "", texto, ""])
             arquivo = self.guarda(n, f"parada-{k}.md", corpo)
             sessao = tarefa["sessao"]
             evidencia = Path(tarefa["pasta"]) / "temp" / "evidencia" / f"evidencia-{n}" / "RESUMO.md"
@@ -451,6 +504,45 @@ class Gerente:
         self.avisa(f"parada:{n}:{sessao}:{k}",
                    f"#{n} {motivo} · {arquivo.as_posix()}{prova} · gasto {dinheiro(gasto)} de {dinheiro(teto)} · {como}"
                    f"{relatorio(texto)}")
+
+    # durante o turno
+
+    def do_plano(self, n, tarefa):
+        """(estado, etapa) que a tarefa gravou no cabeçalho do plano; sem plano, os dois vazios. É dado da
+        sessão da tarefa, lido do arquivo: nem conversa, nem modelo."""
+        try:
+            campos = le(Path(tarefa["pasta"]) / "temp" / f"plano-{n}.md")[1]
+        except OSError:
+            return "", ""
+        return corta(campos.get("Estado", ""), ETAPA), corta(campos.get("Próximo passo", ""), ETAPA)
+
+    def no_quadro(self, n):
+        tarefa = self.tarefas[str(n)]
+        estado, etapa = self.do_plano(n, tarefa)
+        minutos = int(agora() - tarefa["turnos"][-1]["inicio"]) // 60
+        partes = (f"#{n}", estado or ("sem estado" if etapa else "sem plano ainda"), etapa, f"há {minutos} min",
+                  f"parar e abrir a sessão: `sessao {n} --para`")
+        return "  " + " · ".join(filter(None, partes))
+
+    def etapas(self):
+        """O estado que cada tarefa rodando gravou no plano. Devolve se algum mudou: o primeiro que aparece e a
+        troca só de etapa não contam, porque cada volta do acompanhamento custa um turno do chat da fila."""
+        mudou = False
+        for n, tarefa in list(self.tarefas.items()):
+            if not self.rodando(tarefa):
+                continue
+            estado = self.do_plano(n, tarefa)[0]
+            if not estado or estado == tarefa.get("estado"):
+                continue
+            with self.estado.trava() as d:
+                atual = d["tarefas"].get(n)
+                if not atual or atual["sessao"] != tarefa["sessao"] or atual.get("estado") == estado:
+                    continue
+                antes, atual["estado"] = atual.get("estado"), estado
+            if antes:
+                print(f"#{n} passou a {estado}", flush=True)
+                mudou = True
+        return mudou
 
     def comandos_de_abrir(self, tarefa):
         claude = chamada_do_claude()
@@ -801,12 +893,6 @@ class Gerente:
         rodando, com_dev, abertos, muda = self.situacao()
         c = self.fila.classifica()
         conferindo = sum(self.rodando(x) for x in self.estado.dados["pendencias"].values())
-        if rodando:
-            print(f"rodando: {numeros(rodando)}")
-        if conferindo:
-            print(f"conferências rodando: {conferindo}")
-        if com_dev:
-            print("com você: " + "; ".join(f"#{n} ({corta(motivo, 80)})" for n, motivo in com_dev))
         meus = {n for n, _ in com_dev} | set(rodando)
         for n, sinal in c.andando.items():
             if n not in meus:
@@ -831,17 +917,51 @@ class Gerente:
             if tarefa.get("mantido"):
                 print(f"mantido: #{n} · {tarefa['mantido']}")
         concluida = not (c.pendentes or c.abandonadas or abertos or fora or rodando or conferindo or muda)
-        total = len(com_dev) + len(abertos)
         if concluida:
-            print("Fila concluída: nada pendente.")
+            print(f"Fila concluída: {len(c.entregues)} entregue(s), nada pendente.")
         elif not c.pendentes and not rodando and abertos:
             print("tarefas entregues, com pendência: a fila não está concluída (`encerra` fecha assim mesmo)")
+        if not c.pendentes and not muda:  # a fila acabou: o que ela entregou
+            for n in c.entregues:
+                print(f"entregue: #{n} · {self.fila.titulo(n)} · {self.fila.entregas[n][-1]['url']}")
+        esperando = [n for n in c.pendentes if n not in meus]
+        # o resumo fixo: sempre as mesmas linhas, na mesma ordem
+        sem_entrega = f" · {len(c.abandonadas)} fechada(s) sem entrega" if c.abandonadas else ""
+        print(f"resumo: faltam {len(c.pendentes)} de {len(c.tarefas)} · {len(c.entregues)} concluída(s){sem_entrega}")
+        print(f"rodando: {numeros(rodando) or 'nada'}" + (f" · conferências: {conferindo}" if conferindo else ""))
+        for n in rodando:
+            print(self.no_quadro(n))
+        print("com você: " + ("; ".join(f"#{n} ({corta(motivo, 80)})" for n, motivo in com_dev) or "nada"))
+        print(f"esperando: {numeros(esperando) or 'nada'}")
         if muda:
             print("continuar: rode `acompanha`")
         elif c.prontas:
             print("resolvido o motivo, rode `acompanha` para abrir")
-        emoji = "✅" if concluida else "🔵" if rodando or conferindo else "🟡"
-        print(f"título: {emoji} · fila · {len(rodando)} rodando, {total} com você", flush=True)
+        if concluida:
+            titulo = f"✅ · fila · concluída · {len(c.entregues)} entregue(s)"
+        else:
+            titulo = self.titulo_da_fila(c, rodando, com_dev, esperando, len(abertos), conferindo)
+        print(f"título: {titulo}", flush=True)
+
+    def titulo_da_fila(self, c, rodando, com_dev, esperando, abertos, conferindo):
+        """O resumo em uma linha: quantas concluídas e, de cada tarefa que falta, onde ela está."""
+        def etapa(n):
+            estado = self.do_plano(n, self.tarefas[str(n)])[0]
+            return f"#{n} {corta(SIMBOLO_DO_ESTADO.sub('', estado), NO_TITULO)}".rstrip()
+
+        partes = [f"{len(c.entregues)}/{len(c.tarefas)} concluída(s)"]
+        if rodando:
+            partes.append("rodando " + ", ".join(etapa(n) for n in rodando))
+        if conferindo:
+            partes.append(f"{conferindo} conferência(s) rodando")
+        if com_dev:
+            partes.append("com você " + ", ".join(f"#{n} ({corta(motivo, NO_TITULO)})" for n, motivo in com_dev))
+        if esperando:
+            partes.append(f"esperando {numeros(esperando)}")
+        if abertos:
+            partes.append(f"{abertos} pendência(s)")
+        emoji = "🔵" if rodando or conferindo else "🟡"
+        return corta(f"{emoji} · fila · " + " · ".join(partes), TITULO)
 
     def ciclo(self):
         """Uma volta: entregas, o que ficou pronto e as pendências. Exige o GitHub lido."""
@@ -915,6 +1035,7 @@ class Gerente:
         proxima, falhas = 0, 0
         while True:
             acabou = self.colhe()
+            mudou = self.etapas()
             if acabou or time.monotonic() >= proxima:
                 try:
                     self.le_github()
@@ -930,6 +1051,8 @@ class Gerente:
                 proxima = time.monotonic() + INTERVALO
                 if self.fila and (self.novidade or (not falhas and not self.situacao()[3])):
                     break
+            if mudou and self.fila:
+                break
             with self.estado.trava() as d:
                 d["espera"] = {"pid": eu, "batida": agora()}
             time.sleep(PASSO)
@@ -1021,7 +1144,7 @@ class Gerente:
         print(f"#{n} liberada para abrir a PR da branch {ramo} · teto restante {dinheiro(resta)}")
         self.mostra()
 
-    def sessao(self, n):
+    def sessao(self, n, para=False):
         chave = str(n)
         self.le_github()
         self.colhe()
@@ -1029,10 +1152,22 @@ class Gerente:
             tarefa = d["tarefas"].get(chave)
             if not tarefa:
                 encerra(1, f"#{n} não foi aberta pelo programa")
-            if self.rodando(tarefa):
-                encerra(1, f"#{n} está com um turno rodando; espere a próxima parada para abrir a sessão")
+            parou = self.rodando(tarefa)
+            if parou and not para:
+                encerra(1, f"#{n} está com um turno rodando; espere a próxima parada para abrir a sessão, ou "
+                           f"interrompa o turno: `sessao {n} --para`")
+            if parou:
+                if not self.terminou(tarefa):  # o número de um turno que já acabou pode ser de outro processo
+                    mata(tarefa["turnos"][-1]["pid"])
+                self.fecha_turno(tarefa)
+                tarefa["parada"] = {"motivo": "turno parado pelo dev", "curto": "sessão do dev", "abrir": False,
+                                    "livre": False, "relato": ""}
+                marca_do_abrir(self.comum, n).unlink(missing_ok=True)
             tarefa["dono"] = "dev"
         pasta, claude = tarefa["pasta"], chamada_do_claude()
+        if parou:
+            print(f"#{n} · parei o turno que rodava; o que ele fez até ali está na pasta e na conversa, e o gasto "
+                  "dele não entra na conta da tarefa")
         print(f"#{n} agora é sua: o programa não retoma mais essa sessão. Rode um dos dois:")
         print(f'  cd "{pasta}"; {claude} --resume {tarefa["sessao"]}')
         print(f'  cd "{pasta}"; {claude} --desktop --resume {tarefa["sessao"]}')
@@ -1116,7 +1251,9 @@ class Gerente:
         with self.registro.trava():
             self.registro.dados["escopo"], self.registro.dados["conhecidas"] = [], {}
         print(f"Fila encerrada pelo dev com {len(sobra)} pendência(s); elas continuam nas PRs.")
-        print(f"título: ✅ · fila · 0 rodando, {len(sobra)} com você")
+        for n in c.entregues:
+            print(f"entregue: #{n} · {self.fila.titulo(n)} · {self.fila.entregas[n][-1]['url']}")
+        print(f"título: ✅ · fila · encerrada · {len(c.entregues)} entregue(s) · {len(sobra)} pendência(s)")
 
     def inicio(self):
         if not self.registro.dados["escopo"]:
@@ -1169,7 +1306,10 @@ def argumentos():
     p.add_argument("issue", type=numero_do_abrir)
     p.add_argument("--teto", type=valor_em_dolar)
     for nome in ("sessao", "limpa", "libera"):
-        sub.add_parser(nome, parents=[comum]).add_argument("issue", type=numero)
+        p = sub.add_parser(nome, parents=[comum])
+        p.add_argument("issue", type=numero)
+        if nome == "sessao":
+            p.add_argument("--para", action="store_true")
     for nome in ("acompanha", "encerra"):
         sub.add_parser(nome, parents=[comum])
     return ap.parse_args()
@@ -1185,7 +1325,7 @@ def principal():
         "acompanha": gerente.acompanha,
         "responde": lambda: gerente.responde(args.issue, args.texto, args.teto),
         "abrir": lambda: gerente.pode_abrir(args.issue, args.teto),
-        "sessao": lambda: gerente.sessao(args.issue),
+        "sessao": lambda: gerente.sessao(args.issue, args.para),
         "limpa": lambda: gerente.limpa_uma(args.issue),
         "inclui": lambda: gerente.inclui(args.issues),
         "libera": lambda: gerente.libera(args.issue),

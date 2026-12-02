@@ -272,6 +272,7 @@ class Privacidade(Registro):
     def test_os_numeros_do_catalogo_sao_os_que_a_medicao_solta(self):
         conversa = {"versoes": ["0.10.0"], "revisao": {"achados": 1, "sem_decisao": 1, "sem_contagem": 0},
                     "resultados": 1, "com_permissao": 1, "barrados": 1, "carregou": True, "de_tarefa": True,
+                    "sem_ferramenta": False,
                     "titulos": 0, "usos": 1, "erros": [3], "marcas": 8, "resumos": 8}
         for item in SINAIS["mede"]([conversa]):
             self.assertEqual(item["estado"], "disparado", item)
