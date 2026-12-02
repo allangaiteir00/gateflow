@@ -232,7 +232,8 @@ class Abertura(CasoGerente):
         self.espera_turnos()
         self.assertIn("rodando: #2, #3", saida)
         self.assertIn("esperando #4 · espera #2", saida)
-        self.assertIn("título: 🔵 · fila · 2 rodando, 0 com você", saida)
+        # o turno já pode ter gravado o plano: a etapa de cada uma é opcional aqui
+        self.assertRegex(saida, r"título: 🔵 · fila · 0/3 concluída\(s\) · rodando #2( \w+)?, #3( \w+)? · esperando #4\n")
         for n in (2, 3):
             (chamada,) = self.chamadas(f"fila-{n}")
             self.assertTrue(chamada["reservada"], "o processo abriu antes de a sessão ir para o registro")
@@ -404,7 +405,7 @@ class Paradas(CasoGerente):
         self.assertIn("gasto US$ 0,25 de US$ 15,00", linha)
         self.assertIn('responde 2 "<resposta>"', linha)
         self.assertIn("com você: #2 (implemento?)", saida)
-        self.assertIn("título: 🟡 · fila · 0 rodando, 1 com você", saida)
+        self.assertIn("título: 🟡 · fila · 0/1 concluída(s) · com você #2 (implemento?)", saida)
         self.assertIn("\n  > TEXTO-DA-TAREFA", saida)
         arquivo = self.raiz / "temp" / "fila" / "2" / "parada-1.md"
         self.assertIn(arquivo.as_posix(), linha)
@@ -601,6 +602,77 @@ class Quadro(CasoGerente):
         self.assertIn("fim", tarefa["turnos"][-1])
         self.assertIn("é sua", self.gerente("responde", "2", "sim", codigo=1))
         self.assertIn("com você: #2 (sessão do dev)", self.gerente())
+
+
+class Resumo(CasoGerente):
+    """Toda saída termina com o mesmo resumo, e o título da sessão diz onde está cada tarefa."""
+
+    FEITO = "## Pendências\n\nNenhuma"
+
+    def test_a_saida_termina_com_o_resumo_fixo_e_o_titulo_traz_a_etapa_de_cada_tarefa(self):
+        self.epic(1, 2, 3, 4, 5)
+        self.issue(4, "- **Bloqueada por:** #2.")
+        self.pr(55, f"Closes #5\n\n{self.FEITO}")
+        self.segura(2, ["🔵 Coding", "rodar os testes"])
+        self.gerente("inicia", "1")
+        self.espera_plano(2, "rodar os testes")
+        self.filhos[1].wait(timeout=60)  # o turno da #3 não é segurado: para em "implemento?"
+        saida = self.gerente()
+        self.assertRegex(saida, r"(?m)^resumo: faltam 3 de 4 · 1 concluída\(s\)\n"
+                                r"rodando: #2\n"
+                                r"  #2 · 🔵 Coding · rodar os testes · .*\n"
+                                r"com você: #3 \(implemento\?\)\n"
+                                r"esperando: #4\n"
+                                r"continuar: rode `acompanha`\n"
+                                r"título: 🔵 · fila · 1/4 concluída\(s\) · rodando #2 Coding · "
+                                r"com você #3 \(implemento\?\) · esperando #4\n\Z")
+        self.assertNotIn("entregue: #5", saida)  # a lista das entregas é do fim da fila
+
+    def test_categoria_vazia_sai_como_nada_no_resumo_e_some_do_titulo(self):
+        saida = self.abre(2)
+        self.assertRegex(saida, r"(?m)^resumo: faltam 1 de 1 · 0 concluída\(s\)\n"
+                                r"rodando: nada\n"
+                                r"com você: #2 \(implemento\?\)\n"
+                                r"esperando: nada\n"
+                                r"título: 🟡 · fila · 0/1 concluída\(s\) · com você #2 \(implemento\?\)\n\Z")
+
+    def test_titulo_nao_leva_etapa_longa_nem_texto_de_controle(self):
+        self.epic(1, 2)
+        self.segura(2, ["🔵 Coding\x1b[2J" + "x" * 300, "codar"])
+        self.gerente("inicia", "1")
+        self.espera_plano(2, "codar")
+        (titulo,) = re.findall(r"(?m)^título: .*$", self.gerente())
+        self.assertNotIn("\x1b", titulo)
+        self.assertNotIn("x" * 31, titulo)
+        self.assertIn("rodando #2 Coding", titulo)
+
+    def test_fila_que_termina_avisa_com_o_que_foi_entregue_e_nao_pede_para_continuar(self):
+        self.abre(2, 3)
+        self.entrega(2, self.FEITO)
+        saida = self.gerente("acompanha")
+        self.assertNotIn("Fila concluída", saida)
+        self.assertNotIn("entregue: #2", saida)
+        self.assertIn("resumo: faltam 1 de 2 · 1 concluída(s)", saida)
+        self.entrega(3, self.FEITO)
+        saida = self.gerente("acompanha")
+        self.assertRegex(saida, r"(?m)^Fila concluída: 2 entregue\(s\), nada pendente\.\n"
+                                rf"entregue: #2 · tarefa 2 · {re.escape(URL)}/pull/52\n"
+                                rf"entregue: #3 · tarefa 3 · {re.escape(URL)}/pull/53\n"
+                                r"resumo: faltam 0 de 2 · 2 concluída\(s\)\n"
+                                r"rodando: nada\ncom você: nada\nesperando: nada\n"
+                                r"título: ✅ · fila · concluída · 2 entregue\(s\)\n\Z")
+        self.assertNotIn("continuar: rode", saida)
+
+    def test_fila_entregue_com_pendencia_lista_as_entregas_sem_dizer_concluida(self):
+        self.abre(2)
+        self.entrega(2, "## Pendências\n\n- [ ] ação do dev · dev · apagar o ensaio")
+        saida = self.gerente("acompanha")
+        self.assertNotIn("Fila concluída", saida)
+        self.assertIn(f"entregue: #2 · tarefa 2 · {URL}/pull/52", saida)
+        self.assertIn("título: 🟡 · fila · 1/1 concluída(s) · 1 pendência(s)", saida)
+        saida = self.gerente("encerra")
+        self.assertIn(f"entregue: #2 · tarefa 2 · {URL}/pull/52", saida)
+        self.assertIn("título: ✅ · fila · encerrada · 1 entregue(s) · 1 pendência(s)", saida)
 
 
 class PodeAbrir(CasoGerente):
@@ -1118,8 +1190,8 @@ class Pendencias(CasoGerente):
         self.abre(2)
         self.entrega(2, "## Pendências\n\nNenhuma")
         saida = self.gerente("acompanha")
-        self.assertIn("Fila concluída: nada pendente.", saida)
-        self.assertIn("título: ✅ · fila · 0 rodando, 0 com você", saida)
+        self.assertIn("Fila concluída: 1 entregue(s), nada pendente.", saida)
+        self.assertIn("título: ✅ · fila · concluída · 1 entregue(s)", saida)
 
     def test_nao_encerra_com_tarefa_sem_entrega(self):
         self.abre(2)
