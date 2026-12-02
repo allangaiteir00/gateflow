@@ -34,8 +34,17 @@ falta validar.
 - Corrigir, abrir PR e issue com texto livre continuam pedindo o sim.
 
 ## Como foi medido
-Está na evidência da tarefa (`docs/evidencias/86/RESUMO.md`): o ensaio real com a configuração ligada e o custo da
-classificação.
+Ensaio real em 01/12/2026, com a configuração ligada e o plugin 0.10.0, sobre a conversa da própria tarefa cortada
+antes de as decisões da revisão serem gravadas:
+- dois sinais novos com regra viraram duas issues, uma `a validar` e uma `confirmado`; as duas etiquetas foram criadas
+  pelo script;
+- o mesmo recorte de novo: nenhuma escrita;
+- outro recorte com um dos sinais, com a issue dele fechada: um comentário, sem reabrir;
+- sem a configuração: nenhuma chamada ao `gh`.
+
+A classificação custou um pedido a mais ao modelo para os dois sinais: 729 tokens de saída, 684 de cache escrito e
+88 mil de cache lido, cerca de US$ 0,06 pela tabela de API (US$ 0,03 por sinal). O cache lido cresce com o tamanho da
+conversa; sinal conhecido ou sem regra não gasta modelo.
 
 ## Alternativas descartadas
 - **Perguntar a cada sinal:** é o que havia; o sinal morria na conversa.

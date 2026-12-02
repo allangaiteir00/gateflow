@@ -247,6 +247,7 @@ def le_escolhas(pares):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--recorte")
     ap.add_argument("--etiqueta", action="append", default=[])
