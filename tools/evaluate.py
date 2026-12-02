@@ -40,7 +40,9 @@ seguidas vezes, na conversa ou no mesmo subagente: o acerto dela zera a conta, r
 resultado sem a chamada gravada não entra. Troca de título é toda chamada de set_session_title, no formato ou não. Conversa de tarefa é a que carregou o comando
 start ou a skill implement-issue.
 --salva grava o texto em ~/.gateflow/evaluations.md e uma linha JSON em ~/.gateflow/evaluations.jsonl;
-reavaliar o mesmo recorte do mesmo projeto substitui a linha.
+reavaliar o mesmo recorte do mesmo projeto substitui a linha. Com sinal disparado e o registro ligado
+(~/.gateflow/registro.json, só de quem mantém o plugin), imprime a linha `Registro de sinais:` com o comando do
+registro.py para esse recorte; sem a configuração, a saída não muda.
 """
 
 import argparse
@@ -56,6 +58,7 @@ from datetime import datetime
 from pathlib import Path
 
 from context import primeiro_pedido
+from registro import repositorio
 from sinais import CATALOGO, mede
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -1097,6 +1100,7 @@ if a.salva:
     historico = destino.with_suffix(".jsonl")
     # onda e corte só entram na chave quando usados: as linhas antigas continuam sendo substituídas
     extras = [f"{nome}={valor}" for nome, valor in (("onda", GERENCIADOR), ("ate", corte)) if valor]
+    avaliado_em = datetime.now().astimezone().isoformat(timespec="seconds")
     grava_registro(historico, {
         "formato": 3,
         "chave": "|".join((a.branch or "", a.dia or "", sessoes, filtro, *extras)),
@@ -1110,7 +1114,7 @@ if a.salva:
         "branches": [a.branch] if a.branch else sorted(registrado["branches"]),
         "versoes_plugin": versoes,
         "modelos": modelos,
-        "avaliado_em": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "avaliado_em": avaliado_em,
         "total": medidas(total),
         "por_estado": {e: medidas(s) for e, s in estados.items()},
         "conversas": contadas,
@@ -1133,3 +1137,6 @@ if a.salva:
         "sinais": sinais,
     })
     print(f"\nsalvo em {destino} e {historico}")
+    if disparados and repositorio():
+        print(f'Registro de sinais: python "{Path(__file__).with_name("registro.py").as_posix()}" '
+              f"--recorte {avaliado_em}")
