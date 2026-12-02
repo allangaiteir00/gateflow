@@ -18,6 +18,19 @@ Falha do gh (sem rede, sem permissão, sem o programa) não é erro: a ocorrênc
 ~/.gateflow/registro-estado.json e é tentada na rodada seguinte, como a que espera classificação. O estado guarda
 também o número da issue de cada sinal, porque a busca do GitHub demora a enxergar issue recém-criada.
 A saída só é 1 com `--etiqueta` mal escrita.
+
+Provar que a correção fez o sinal parar (cada um faz só o que diz e sai com 1 se não conseguir):
+
+  python registro.py --correcao <sinal>=<X.Y.Z>...   na liberação que levou a correção
+  python registro.py --situacao                      só lê
+
+`--correcao` comenta na issue do sinal a versão do plugin que levou a correção. Daí em diante cada ocorrência é
+comparada com ela: todas as versões da ocorrência antes dela, é de antes; todas nela ou depois, é de depois, e entra
+na issue marcada como reincidência, sem reabrir; sem versão, ou com versões dos dois lados, não conta para nenhum.
+`--situacao` mostra, por issue de sinal, as ocorrências de cada lado com as versões, quantas avaliações desta máquina
+mediram o sinal depois da correção e, no fim, quantas issues `confirmado` procederam (têm correção registrada). Com
+menos de AVALIACOES avaliações depois da correção, diz "sem dados suficientes", e não que parou. Como o repositório é
+público, correção e ocorrência só valem em comentário de quem o mantém.
 """
 
 import argparse
@@ -40,7 +53,8 @@ ETIQUETAS = {
 }
 FECHO = {
     "confirmado": "Quem registrou conferiu a evidência na própria máquina e há regra escrita: pode virar tarefa de "
-                  "correção. Corrigir depende de quem mantém o plugin.",
+                  "correção. Corrigir depende de quem mantém o plugin. A correção leva teste ou caso de eval que "
+                  "falha sem ela.",
     "a validar": "Falta validar antes de virar tarefa de correção: siga o passo acima. Repetição aumenta a "
                  "prioridade, mas não confirma causa nem solução.",
 }
@@ -48,6 +62,12 @@ MARCA = re.compile(r"[0-9a-f]{12}")
 NO_TEXTO = re.compile(r"Ocorrência `([0-9a-f]{12})`")
 VERSAO = re.compile(r"\d+\.\d+\.\d+")
 REPOSITORIO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+# avaliações com o sinal medido, depois da correção, para dizer que ele não voltou; escolha, não medida
+AVALIACOES = 3
+MANTEM = {"OWNER", "MEMBER", "COLLABORATOR"}
+CORRECAO = re.compile(r"^Correção na versão `(\d+\.\d+\.\d+)`", re.M)
+OCORRENCIA = re.compile(r"^Ocorrência `([0-9a-f]{12})`[^\n]*? · plugin ([^·\n]*)", re.M)
+DO_SINAL = re.compile(r"\[sinal\] (\S+) ·")
 
 
 class SemGitHub(Exception):
@@ -181,15 +201,52 @@ def gh_json(*args):
         raise SemGitHub("resposta do gh ilegível") from e
 
 
-def registra(ocorrencia, repo, issues, estado, escolhas):
-    """Leva uma ocorrência ao GitHub e devolve a linha do relatório; None quando falta classificar."""
-    ident = ocorrencia["sinal"]
+def lista(repo, campos="number,title,state"):
+    issues = gh_json("issue", "list", "--repo", repo, "--state", "all", "--search", "sinal in:title",
+                     "--json", campos, "--limit", "200")
+    if not isinstance(issues, list):
+        raise SemGitHub("resposta do gh fora do formato")
+    return issues
+
+
+def issue_do(ident, issues, estado):
+    """A issue que recebe o que é desse sinal: a aberta mais antiga; sem aberta, a fechada mais antiga."""
     conhecidas = [i for i in issues if str(i.get("title", "")).startswith(f"[sinal] {ident} ·")]
     if not conhecidas and ident in estado["issues"]:
         # criada por esta máquina e ainda fora da busca
         conhecidas = [{"number": estado["issues"][ident], "state": "OPEN"}]
-    if conhecidas:
-        issue = min(conhecidas, key=lambda i: (i.get("state") != "OPEN", i["number"]))
+    return min(conhecidas, key=lambda i: (i.get("state") != "OPEN", i["number"])) if conhecidas else None
+
+
+def de_quem_mantem(dados):
+    """Os comentários de quem mantém o repositório: os de fora não valem como correção nem como ocorrência."""
+    comentarios = dados.get("comments") if isinstance(dados, dict) else None
+    if not isinstance(comentarios, list):
+        raise SemGitHub("resposta do gh fora do formato")
+    return [c["body"] for c in comentarios
+            if isinstance(c, dict) and c.get("authorAssociation") in MANTEM and isinstance(c.get("body"), str)]
+
+
+def corrigida_em(comentarios):
+    """A versão da última correção registrada, ou None."""
+    versoes = [v for texto in comentarios for v in CORRECAO.findall(texto)]
+    return versoes[-1] if versoes else None
+
+
+def lado(versoes, correcao):
+    """`antes` ou `depois` da versão da correção; None sem versão conhecida ou com versões dos dois lados."""
+    def numero(versao):
+        return tuple(int(parte) for parte in versao.split("."))
+    versoes = [v for v in versoes if isinstance(v, str) and VERSAO.fullmatch(v)] if isinstance(versoes, list) else []
+    depois = {numero(v) >= numero(correcao) for v in versoes}
+    return None if len(depois) != 1 else "depois" if depois.pop() else "antes"
+
+
+def registra(ocorrencia, repo, issues, estado, escolhas):
+    """Leva uma ocorrência ao GitHub e devolve a linha do relatório; None quando falta classificar."""
+    ident = ocorrencia["sinal"]
+    issue = issue_do(ident, issues, estado)
+    if issue:
         numero = str(issue["number"])
         try:
             dados = gh_json("issue", "view", numero, "--repo", repo, "--json", "body,comments")
@@ -206,10 +263,14 @@ def registra(ocorrencia, repo, issues, estado, escolhas):
         if ocorrencia["ocorrencia"] in marcas:
             return f"{ident}: ocorrência já registrada na issue #{numero}; nada a fazer"
         ordem = len(marcas) + 1
+        correcao = corrigida_em(de_quem_mantem(dados))
+        voltou = bool(correcao) and lado(ocorrencia.get("versoes"), correcao) == "depois"
         gh("issue", "comment", numero, "--repo", repo, "--body",
-           f"Ocorrência `{ocorrencia['ocorrencia']}` · nº {ordem} · {medida(ocorrencia)}")
+           f"Ocorrência `{ocorrencia['ocorrencia']}` · nº {ordem} · {medida(ocorrencia)}"
+           + (f" · reincidência: plugin na versão da correção ({correcao}) ou depois dela" if voltou else ""))
         fechada = "" if issue.get("state") == "OPEN" else " (fechada; não foi reaberta)"
-        return f"{ident}: ocorrência nº {ordem} na issue #{numero}{fechada}"
+        return f"{ident}: ocorrência nº {ordem} na issue #{numero}{fechada}" \
+            + (f" · REINCIDÊNCIA: o sinal voltou depois da correção da versão {correcao}" if voltou else "")
     if estado["novas"].get(ocorrencia["recorte"], 0) >= LIMITE:
         return f"{ident}: acima do limite de {LIMITE} issues novas por tarefa; não registrado"
     regra = CATALOGO[ident]["regra"]
@@ -246,14 +307,134 @@ def le_escolhas(pares):
     return escolhas
 
 
+def le_correcoes(pares):
+    correcoes = {}
+    for par in pares:
+        ident, _, versao = par.partition("=")
+        if ident not in CATALOGO or not VERSAO.fullmatch(versao):
+            sys.exit(f"--correcao {par}: use <sinal do catálogo>=<versão X.Y.Z que levou a correção>")
+        correcoes[ident] = versao
+    return correcoes
+
+
+def marca_correcoes(correcoes, repo, estado):
+    """Comenta em cada issue a versão que levou a correção; devolve quantas não deu para marcar."""
+    issues = lista(repo)
+    faltou = 0
+    for ident, versao in correcoes.items():
+        issue = issue_do(ident, issues, estado)
+        if not issue:
+            faltou += 1
+            print(f"{ident}: sem issue de sinal; nada a marcar")
+            continue
+        numero = str(issue["number"])
+        dados = gh_json("issue", "view", numero, "--repo", repo, "--json", "body,comments")
+        if corrigida_em(de_quem_mantem(dados)) == versao:
+            print(f"{ident}: a correção na versão {versao} já está na issue #{numero}; nada a fazer")
+            continue
+        gh("issue", "comment", numero, "--repo", repo, "--body",
+           f"Correção na versão `{versao}`. Ocorrência de versão anterior não diz que a correção falhou; dessa "
+           "versão em diante, é reincidência.")
+        print(f"{ident}: correção na versão {versao} marcada na issue #{numero}")
+    return faltou
+
+
+def avaliacoes_depois(ident, correcao):
+    """Quantas avaliações desta máquina mediram o sinal só com versões da correção em diante, e em quantas disparou."""
+    arquivo = pasta() / "evaluations.jsonl"
+    medidas = disparadas = 0
+    for linha in arquivo.read_text(encoding="utf-8").splitlines() if arquivo.is_file() else []:
+        try:
+            registro = json.loads(linha)
+        except ValueError:
+            continue
+        sinais = registro.get("sinais") if isinstance(registro, dict) else None
+        for item in sinais if isinstance(sinais, list) else []:
+            if isinstance(item, dict) and item.get("id") == ident \
+                    and item.get("estado") in ("disparado", "nao_disparado") \
+                    and lado(item.get("versoes_plugin"), correcao) == "depois":
+                medidas += 1
+                disparadas += item["estado"] == "disparado"
+    return medidas, disparadas
+
+
+def contadas(ocorrencias):
+    """`2 (0.9.0, 0.10.0)`: quantas ocorrências e as versões delas, em ordem de versão."""
+    versoes = sorted({v for lista_delas in ocorrencias for v in lista_delas},
+                     key=lambda v: tuple(int(parte) for parte in v.split(".")))
+    return f"{len(ocorrencias)}" + (f" ({', '.join(versoes)})" if versoes else "")
+
+
+def mostra_situacao(repo):
+    procederam = nao_procederam = sem_desfecho = 0
+    issues = [i for i in lista(repo, "number,title,state,labels") if isinstance(i, dict)]
+    for issue in sorted(issues, key=lambda i: i.get("number", 0)):
+        achado = DO_SINAL.match(str(issue.get("title", "")))
+        if not achado or achado[1] not in CATALOGO or type(issue.get("number")) is not int:
+            continue
+        ident = achado[1]
+        dados = gh_json("issue", "view", str(issue["number"]), "--repo", repo, "--json", "body,comments")
+        comentarios = de_quem_mantem(dados)
+        correcao = corrigida_em(comentarios)
+        ocorrencias = {}
+        for texto in (dados.get("body"), *comentarios):
+            for marca_dela, versoes in OCORRENCIA.findall(texto) if isinstance(texto, str) else []:
+                ocorrencias.setdefault(marca_dela, VERSAO.findall(versoes))
+        rotulos = issue.get("labels")
+        nomes = [r.get("name") for r in rotulos if isinstance(r, dict)] if isinstance(rotulos, list) else []
+        etiqueta = next((n for n in nomes if n in ETIQUETAS), "sem etiqueta")
+        aberta = issue.get("state") == "OPEN"
+        if etiqueta == "confirmado":
+            procederam += bool(correcao)
+            nao_procederam += not correcao and not aberta
+            sem_desfecho += not correcao and aberta
+        cabeca = f"{ident} · issue #{issue['number']} ({etiqueta}, {'aberta' if aberta else 'fechada'})"
+        if not correcao:
+            print(f"{cabeca} · sem correção registrada")
+            print(f"  ocorrências: {contadas(list(ocorrencias.values()))}")
+            continue
+        lados = {"antes": [], "depois": [], None: []}
+        for versoes in ocorrencias.values():
+            lados[lado(versoes, correcao)].append(versoes)
+        medidas, disparadas = avaliacoes_depois(ident, correcao)
+        if lados["depois"] or disparadas:
+            situacao = "voltou depois da correção"
+        elif medidas < AVALIACOES:
+            situacao = f"sem dados suficientes ({medidas} de {AVALIACOES} avaliações depois da correção)"
+        else:
+            situacao = f"não voltou em {medidas} avaliações depois da correção"
+        print(f"{cabeca} · correção na versão {correcao}")
+        print(f"  ocorrências: antes {contadas(lados['antes'])} · depois {contadas(lados['depois'])} · "
+              f"versão desconhecida {len(lados[None])}")
+        print(f"  avaliações desta máquina depois da correção: {medidas} com o sinal medido, {disparadas} com ele "
+              "disparado")
+        print(f"  situação: {situacao}")
+    print(f"Issues `confirmado`: {procederam + nao_procederam + sem_desfecho} · procederam (correção registrada): "
+          f"{procederam} · não procederam (fechadas sem correção): {nao_procederam} · sem desfecho (abertas sem "
+          f"correção): {sem_desfecho}")
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--recorte")
     ap.add_argument("--etiqueta", action="append", default=[])
+    ap.add_argument("--correcao", action="append", default=[])
+    ap.add_argument("--situacao", action="store_true")
     a = ap.parse_args()
     escolhas = le_escolhas(a.etiqueta)
+    correcoes = le_correcoes(a.correcao)
     repo = repositorio()
+    if correcoes or a.situacao:
+        if not repo:
+            sys.exit("registro de sinais: desligado (sem ~/.gateflow/registro.json com o repositório)")
+        try:
+            faltou = marca_correcoes(correcoes, repo, le_estado()) if correcoes else 0
+            if a.situacao:
+                mostra_situacao(repo)
+        except SemGitHub as e:
+            sys.exit(f"registro de sinais: sem acesso ao GitHub ({e})")
+        sys.exit(1 if faltou else 0)
     if not repo:
         print("registro de sinais: desligado (sem ~/.gateflow/registro.json com o repositório); nada foi enviado")
         return
@@ -269,10 +450,7 @@ def main():
         print("registro de sinais: nenhum sinal disparado a registrar")
         return
     try:
-        issues = gh_json("issue", "list", "--repo", repo, "--state", "all", "--search", "sinal in:title",
-                         "--json", "number,title,state", "--limit", "200")
-        if not isinstance(issues, list):
-            raise SemGitHub("resposta do gh fora do formato")
+        issues = lista(repo)
     except SemGitHub as e:
         estado["pendentes"] = ocorrencias
         grava_estado(estado)
