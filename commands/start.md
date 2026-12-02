@@ -57,7 +57,7 @@ O dev só usa `start`, `fila`, `assess-project`, `setup-project` e `evaluate`; a
 
 Siga `gateflow:implement-issue`, com esse arquivo como roteiro: onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é a local (`implementation-workflow` §6).
 
-**Bug** (a tarefa corrige comportamento que já deveria funcionar): antes de auditar e planejar, leia `${CLAUDE_PLUGIN_ROOT}/references/bug-fix.md` e siga-a dentro desse roteiro. Nas demais tarefas, não a leia.
+**Bug** (a tarefa corrige comportamento que já deveria funcionar, ou uma issue `[sinal]` com a etiqueta `confirmado`): antes de auditar e planejar, leia `${CLAUDE_PLUGIN_ROOT}/references/bug-fix.md` e siga-a dentro desse roteiro. Nas demais tarefas, não a leia.
 
 **Pare e pergunte "implemento?"** depois do plano (na fila, não: `rules.md`, "Paradas"). **Pare na evidência**; só abra a PR com "pode abrir". Antes de abrir, rode `checks.py pr`. Pendência que surgir depois, mesmo em ✅ Merged, vai para onde o `rules.md` manda ("Fechamento").
 
