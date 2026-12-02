@@ -17,7 +17,9 @@ que foi entregue. Não chama modelo para decidir nada.
   python gerente.py encerra                        fecha a fila entregue; as pendências continuam registradas
 Aceita --base. Cada turno é um `claude -p` em worktree próprio (docs/decisions/0008). O estado fica em
 <pasta comum do git>/gateflow/gerente.json, ao lado do registro de `fila.py`. O quadro (uma linha por tarefa
-rodando, com o estado e a etapa) sai do cabeçalho do plano da tarefa, lido do arquivo durante o turno.
+rodando, com o estado e a etapa) sai do cabeçalho do plano da tarefa, lido do arquivo durante o turno. Toda
+saída termina com o resumo fixo (quantas faltam, o que roda, o que está com o dev, o que espera) e a linha
+`título:`; quando a fila termina, diz o que foi entregue.
 Código de saída 1: pedido recusado. 2: não deu para ler.
 """
 
@@ -63,6 +65,9 @@ FALHAS_SEGUIDAS = 3
 SEM_PROCESSO = 60  # segundos para o turno recém-gravado ganhar um processo
 RELATORIO = 1500  # caracteres do relatório do turno que o chat da fila mostra
 ETAPA = 80  # caracteres do próximo passo que o quadro mostra
+NO_TITULO = 30  # caracteres da etapa de cada tarefa no título da sessão da fila
+TITULO = 200  # caracteres do título inteiro
+SIMBOLO_DO_ESTADO = re.compile(r"^[\W_]+")  # o emoji que abre o estado do plano
 # vai no pedido que o programa monta: é o que separa a tarefa da fila da que o dev abre
 MODO_FILA = ('Modo fila: ninguém acompanha esta sessão. Não pergunte "implemento?" e pare só pelo que "Paradas" '
              "(`references/rules.md`) manda no modo fila.")
@@ -845,14 +850,6 @@ class Gerente:
         rodando, com_dev, abertos, muda = self.situacao()
         c = self.fila.classifica()
         conferindo = sum(self.rodando(x) for x in self.estado.dados["pendencias"].values())
-        if rodando:
-            print(f"rodando: {numeros(rodando)}")
-            for n in rodando:
-                print(self.no_quadro(n))
-        if conferindo:
-            print(f"conferências rodando: {conferindo}")
-        if com_dev:
-            print("com você: " + "; ".join(f"#{n} ({corta(motivo, 80)})" for n, motivo in com_dev))
         meus = {n for n, _ in com_dev} | set(rodando)
         for n, sinal in c.andando.items():
             if n not in meus:
@@ -877,17 +874,51 @@ class Gerente:
             if tarefa.get("mantido"):
                 print(f"mantido: #{n} · {tarefa['mantido']}")
         concluida = not (c.pendentes or c.abandonadas or abertos or fora or rodando or conferindo or muda)
-        total = len(com_dev) + len(abertos)
         if concluida:
-            print("Fila concluída: nada pendente.")
+            print(f"Fila concluída: {len(c.entregues)} entregue(s), nada pendente.")
         elif not c.pendentes and not rodando and abertos:
             print("tarefas entregues, com pendência: a fila não está concluída (`encerra` fecha assim mesmo)")
+        if not c.pendentes and not muda:  # a fila acabou: o que ela entregou
+            for n in c.entregues:
+                print(f"entregue: #{n} · {self.fila.titulo(n)} · {self.fila.entregas[n][-1]['url']}")
+        esperando = [n for n in c.pendentes if n not in meus]
+        # o resumo fixo: sempre as mesmas linhas, na mesma ordem
+        sem_entrega = f" · {len(c.abandonadas)} fechada(s) sem entrega" if c.abandonadas else ""
+        print(f"resumo: faltam {len(c.pendentes)} de {len(c.tarefas)} · {len(c.entregues)} concluída(s){sem_entrega}")
+        print(f"rodando: {numeros(rodando) or 'nada'}" + (f" · conferências: {conferindo}" if conferindo else ""))
+        for n in rodando:
+            print(self.no_quadro(n))
+        print("com você: " + ("; ".join(f"#{n} ({corta(motivo, 80)})" for n, motivo in com_dev) or "nada"))
+        print(f"esperando: {numeros(esperando) or 'nada'}")
         if muda:
             print("continuar: rode `acompanha`")
         elif c.prontas:
             print("resolvido o motivo, rode `acompanha` para abrir")
-        emoji = "✅" if concluida else "🔵" if rodando or conferindo else "🟡"
-        print(f"título: {emoji} · fila · {len(rodando)} rodando, {total} com você", flush=True)
+        if concluida:
+            titulo = f"✅ · fila · concluída · {len(c.entregues)} entregue(s)"
+        else:
+            titulo = self.titulo_da_fila(c, rodando, com_dev, esperando, len(abertos), conferindo)
+        print(f"título: {titulo}", flush=True)
+
+    def titulo_da_fila(self, c, rodando, com_dev, esperando, abertos, conferindo):
+        """O resumo em uma linha: quantas concluídas e, de cada tarefa que falta, onde ela está."""
+        def etapa(n):
+            estado = self.do_plano(n, self.tarefas[str(n)])[0]
+            return f"#{n} {corta(SIMBOLO_DO_ESTADO.sub('', estado), NO_TITULO)}".rstrip()
+
+        partes = [f"{len(c.entregues)}/{len(c.tarefas)} concluída(s)"]
+        if rodando:
+            partes.append("rodando " + ", ".join(etapa(n) for n in rodando))
+        if conferindo:
+            partes.append(f"{conferindo} conferência(s) rodando")
+        if com_dev:
+            partes.append("com você " + ", ".join(f"#{n} ({corta(motivo, NO_TITULO)})" for n, motivo in com_dev))
+        if esperando:
+            partes.append(f"esperando {numeros(esperando)}")
+        if abertos:
+            partes.append(f"{abertos} pendência(s)")
+        emoji = "🔵" if rodando or conferindo else "🟡"
+        return corta(f"{emoji} · fila · " + " · ".join(partes), TITULO)
 
     def ciclo(self):
         """Uma volta: entregas, o que ficou pronto e as pendências. Exige o GitHub lido."""
@@ -1177,7 +1208,9 @@ class Gerente:
         with self.registro.trava():
             self.registro.dados["escopo"], self.registro.dados["conhecidas"] = [], {}
         print(f"Fila encerrada pelo dev com {len(sobra)} pendência(s); elas continuam nas PRs.")
-        print(f"título: ✅ · fila · 0 rodando, {len(sobra)} com você")
+        for n in c.entregues:
+            print(f"entregue: #{n} · {self.fila.titulo(n)} · {self.fila.entregas[n][-1]['url']}")
+        print(f"título: ✅ · fila · encerrada · {len(c.entregues)} entregue(s) · {len(sobra)} pendência(s)")
 
     def inicio(self):
         if not self.registro.dados["escopo"]:

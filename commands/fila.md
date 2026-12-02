@@ -17,8 +17,9 @@ Você só opera o programa `python "${CLAUDE_PLUGIN_ROOT}/tools/gerente.py" <sub
 Saída com a linha "continuar: rode `acompanha`": rode o `acompanha` em segundo plano (`run_in_background`) e encerre o turno, sem esperar nem consultar o processo. Quando ele acabar, leia só a saída dele, repasse e rode-o de novo se ela trouxer a linha. Recusa porque já há um rodando: nada a fazer.
 
 ## O que dizer
-- Uma linha por acontecimento novo (parada, PR aberta, pendência, conferência, worktree mantido), com o link, o caminho, o gasto e a forma de responder que o programa deu; na parada, também as linhas com `>` (o relatório da tarefa), como vieram; uma linha com o que está rodando e o que está com o dev; e o quadro (as linhas `  #n · estado · etapa`, uma por tarefa rodando), como veio. Sem resumo nem comentário seu.
-- A linha `título:` vira o título da sessão, sem a palavra `título:`, se houver `set_session_title` (carregue com ToolSearch se precisar).
+- Uma linha por acontecimento novo (parada, PR aberta, pendência, conferência, worktree mantido), com o link, o caminho, o gasto e a forma de responder que o programa deu; na parada, também as linhas com `>` (o relatório da tarefa), como vieram; e o resumo que fecha toda saída, como veio: `resumo:` (quantas faltam e quantas foram concluídas), `rodando:` com o quadro (as linhas `  #n · estado · etapa`, uma por tarefa rodando), `com você:` e `esperando:`. Sem resumo nem comentário seu.
+- A linha `título:` vira o título da sessão, sem a palavra `título:`, se houver `set_session_title` (carregue com ToolSearch se precisar): `<emoji> · fila · <concluídas>/<total> concluída(s) · rodando #n <estado> · com você #n (<motivo>) · esperando #n`, sem a parte vazia.
+- Linha `Fila concluída`: a fila acabou. Repasse-a com as linhas `entregue:` (o que foi entregue, com a PR) e não rode mais o `acompanha`. Entregue com pendência, as linhas `entregue:` vêm sem ela: repasse do mesmo jeito.
 - Saída 1 ou 2: diga em uma linha o que o programa respondeu e não insista.
 
 ## Parada em "pode abrir"
