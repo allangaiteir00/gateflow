@@ -439,6 +439,8 @@ class Correcao(Prova):
                 r = self.roda("registro.py", "--correcao", par)
                 self.assertEqual(r.codigo, 1, r.saida)
                 self.assertEqual(len(self.escritas()), antes)
+        r = self.roda("registro.py", "--correcao", f"{self.SINAL}=0.11.0", "--correcao", f"{self.SINAL}=0.12.0")
+        self.assertEqual((r.codigo, len(self.escritas())), (1, antes), r.saida)
         self.gh["issue list"] = None
         r = self.roda("registro.py", "--correcao", f"{self.SINAL}=0.11.0")
         self.assertEqual((r.codigo, len(self.escritas())), (1, antes), r.saida)
@@ -467,6 +469,7 @@ class Reincidencia(Prova):
         comentario = self.issues[7]["comments"][-1]
         self.assertIn("reincidência", comentario)
         self.assertIn("0.11.0", comentario)
+        self.assertEqual(comentario.count("plugin"), 1, "a situação lê as versões depois do único `plugin`")
         self.assertIn("REINCIDÊNCIA", saida)
         self.assertEqual(self.issues[7]["state"], "CLOSED")
         enviado = "\n".join(" ".join(p) for p in self.chamadas_gh)

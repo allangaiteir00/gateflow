@@ -267,7 +267,7 @@ def registra(ocorrencia, repo, issues, estado, escolhas):
         voltou = bool(correcao) and lado(ocorrencia.get("versoes"), correcao) == "depois"
         gh("issue", "comment", numero, "--repo", repo, "--body",
            f"Ocorrência `{ocorrencia['ocorrencia']}` · nº {ordem} · {medida(ocorrencia)}"
-           + (f" · reincidência: plugin na versão da correção ({correcao}) ou depois dela" if voltou else ""))
+           + (f" · reincidência: versão da correção ({correcao}) ou posterior" if voltou else ""))
         fechada = "" if issue.get("state") == "OPEN" else " (fechada; não foi reaberta)"
         return f"{ident}: ocorrência nº {ordem} na issue #{numero}{fechada}" \
             + (f" · REINCIDÊNCIA: o sinal voltou depois da correção da versão {correcao}" if voltou else "")
@@ -311,8 +311,9 @@ def le_correcoes(pares):
     correcoes = {}
     for par in pares:
         ident, _, versao = par.partition("=")
-        if ident not in CATALOGO or not VERSAO.fullmatch(versao):
-            sys.exit(f"--correcao {par}: use <sinal do catálogo>=<versão X.Y.Z que levou a correção>")
+        if ident not in CATALOGO or not VERSAO.fullmatch(versao) or correcoes.get(ident, versao) != versao:
+            sys.exit(f"--correcao {par}: use <sinal do catálogo>=<versão X.Y.Z que levou a correção>, uma versão por "
+                     "sinal")
         correcoes[ident] = versao
     return correcoes
 
