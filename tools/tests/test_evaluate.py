@@ -926,6 +926,13 @@ class RendimentoDaRevisao(Avaliacao):
         saida = "54a18c8 fix: ajuste\r\n" + self.LINHA + "\r\niniciou"
         self.assertEqual(self.contagem(self.decidido_por(comando, saida)), (1, 0, 1, 0, 0))
 
+    def test_linha_que_outro_comando_imprimiu_nao_conta(self):
+        de_outro = "DECISÃO 1.1: descartado · nome · é o do guia"
+        comando = 'git commit -q -m "docs: python tools/checks.py decisao" && grep DECISÃO temp/plano-1.md'
+        self.assertEqual(self.contagem(self.decidido_por(comando, de_outro)), (1, 0, 0, 0, 1))
+        junto = self.DECIDE + " ; grep DECISÃO temp/plano-1.md"
+        self.assertEqual(self.contagem(self.decidido_por(junto, self.LINHA + "\n" + de_outro)), (1, 0, 1, 0, 0))
+
     def test_decisao_gravada_pelo_powershell_conta(self):
         self.assertEqual(self.contagem(self.decidido_por(self.DECIDE, self.LINHA, ferramenta="PowerShell")),
                          (1, 0, 1, 0, 0))
