@@ -434,6 +434,47 @@ class Paradas(CasoGerente):
         self.assertNotIn("y" * 1500, saida)
         self.assertIn("\n  > (cortado; o texto inteiro está no arquivo da parada)", saida)
 
+    def test_parada_no_modelo_repassa_so_os_quatro_blocos(self):
+        self.roteiro("fila-2", texto=(
+            "Terminei a etapa.\n\n## Pediu\nBotão de exportar na lista.\n\n## Entregou\n- o botão\n- o teste dele\n"
+            "## Evidência\n12 testes passaram.\n## Você decide\nAbrir a PR ou pedir mudança.\n"
+            "## Detalhes\n| consumo | US$ 3,10 |\nCONFLITO-RESOLVIDO\n"))
+        saida = self.abre(2)
+        self.assertIn("\n  > Pediu: Botão de exportar na lista."
+                      "\n  > Entregou: - o botão\n  > - o teste dele"
+                      "\n  > Evidência: 12 testes passaram."
+                      "\n  > Você decide: Abrir a PR ou pedir mudança.\n", saida)
+        for fora in ("Terminei a etapa", "consumo", "CONFLITO-RESOLVIDO", "Detalhes"):
+            self.assertNotIn(fora, saida)
+        arquivo = (self.raiz / "temp" / "fila" / "2" / "parada-1.md").read_text(encoding="utf-8")
+        for guardado in ("Terminei a etapa", "| consumo | US$ 3,10 |", "CONFLITO-RESOLVIDO", "- Gasto: US$ 0,25 de"):
+            self.assertIn(guardado, arquivo)
+
+    def test_bloco_longo_e_cortado_e_o_que_falta_e_dito(self):
+        self.roteiro("fila-2", texto=f"## pediu:\n{'p' * 500}\n### Você decide\n{'d' * 700}\n")
+        saida = self.abre(2)
+        self.assertIn("\n  > Pediu: " + "p" * 299 + "…\n", saida)
+        self.assertIn("\n  > Você decide: " + "d" * 599 + "…\n", saida)
+        self.assertIn("\n  > (o relatório veio sem: Entregou, Evidência; o texto inteiro está no arquivo da parada)", saida)
+
+    def test_titulo_quase_igual_vale_e_subtitulo_fica_no_bloco(self):
+        self.roteiro("fila-2", texto=(
+            "## Pediu\nX\n## Entregou\nY\n## Evidencia.\nZ\n## **Você decide?**\n### Opção A\nperde tempo\n"
+            "```\n# comentário\n```\n## Detalhes\nFORA\n"))
+        saida = self.abre(2)
+        self.assertIn("\n  > Evidência: Z\n  > Você decide: ### Opção A\n  > perde tempo\n  > ```\n  > # comentário"
+                      "\n  > ```\nresumo:", saida)
+        self.assertNotIn("veio sem", saida)
+
+    def test_o_modelo_da_referencia_traz_os_blocos_que_o_programa_recorta(self):
+        blocos = runpy.run_path(str(TOOLS / "gerente.py"))["BLOCOS"]
+        raiz = TOOLS.parent
+        modelo = (raiz / "references" / "parada-da-fila.md").read_text(encoding="utf-8")
+        titulos = re.findall(r"(?m)^## (.+)$", modelo.split("```markdown")[1].split("```")[0])
+        self.assertEqual(titulos[:len(blocos)], [titulo for titulo, _ in blocos])
+        for quem in ("references/rules.md", "commands/fila.md"):
+            self.assertIn("references/parada-da-fila.md", (raiz / quem).read_text(encoding="utf-8"), quem)
+
     def test_claude_fora_do_path_sai_com_o_caminho_do_executavel(self):
         self.claude_no_path = None
         self.abre(2)

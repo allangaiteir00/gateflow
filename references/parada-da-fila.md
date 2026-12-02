@@ -1,0 +1,49 @@
+# Relatório de parada da fila
+
+É o texto final do turno da tarefa da fila que para (`rules.md`, "Paradas"). O dev lê só os quatro primeiros blocos: o programa da fila (`tools/gerente.py`) repassa esses e guarda o texto inteiro no arquivo da parada.
+
+## Modelo
+```markdown
+## Pediu
+<o objetivo da tarefa, em uma ou duas frases>
+
+## Entregou
+<o que mudou para quem usa; desvio da issue, em uma linha cada>
+
+## Evidência
+<o que provou que funciona, com número real, e o que não foi testado>
+
+## Você decide
+<a decisão que falta: opções, a perda de cada uma e a recomendação>
+
+## Detalhes
+<o resto: PR, conflito, revisão, pendências, consumo>
+```
+
+## Como escrever
+- Os quatro títulos vão escritos assim, nessa ordem, cada um numa linha `##`. Nada antes deles. Subtítulo dentro de um bloco usa `###`.
+- Cada bloco tem até 300 caracteres; "Você decide", até 600. O programa corta o que passar.
+- Escreva para quem não viu a conversa: frase inteira, sem sigla interna nem número solto. Decisão, achado ou tarefa vão com o resumo.
+- **Pediu:** o que a issue quer, não o título dela.
+- **Entregou:** o resultado, não a lista de arquivos. Nada entregue ainda: diga.
+- **Evidência:** o que rodou e quanto passou, e o que não rodou. O caminho do `RESUMO.md` o programa já mostra. Sem evidência ainda: "ainda não há", com o motivo.
+- **Você decide:** em "pode abrir", "abrir a PR ou pedir mudança". Nas outras paradas, a pergunta inteira (`rules.md`, "Decisões"). Lição proposta entra aqui, com o texto.
+- Consumo, tabela, log e lista de arquivos só em "Detalhes".
+
+## Exemplo
+```markdown
+## Pediu
+Exportar a lista de pedidos em planilha, com os filtros da tela.
+
+## Entregou
+Botão "Exportar" na lista, que baixa a planilha com os filtros aplicados. Desvio: o arquivo sai em .xlsx, não em .csv, porque o guia do projeto pede.
+
+## Evidência
+14 testes novos passaram, com os 3 filtros pelo ponto de entrada. A tela não foi testada no celular.
+
+## Você decide
+Abrir a PR ou pedir mudança.
+
+## Detalhes
+Gasto do evaluate, achados da revisão e pendências.
+```

@@ -35,6 +35,7 @@ import signal
 import subprocess
 import sys
 import time
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -64,6 +65,9 @@ INTERVALO = 120  # segundos entre duas leituras do GitHub
 FALHAS_SEGUIDAS = 3
 SEM_PROCESSO = 60  # segundos para o turno recém-gravado ganhar um processo
 RELATORIO = 1500  # caracteres do relatório do turno que o chat da fila mostra
+# títulos do modelo de `references/parada-da-fila.md`, na ordem, e os caracteres que o chat mostra de cada bloco
+BLOCOS = (("Pediu", 300), ("Entregou", 300), ("Evidência", 300), ("Você decide", 600))
+TITULO_DE_BLOCO = re.compile(r"\s*(#{1,6})\s+[*_]*(.*?)[\s:*_#?.]*")
 ETAPA = 80  # caracteres do próximo passo que o quadro mostra
 NO_TITULO = 30  # caracteres da etapa de cada tarefa no título da sessão da fila
 TITULO = 200  # caracteres do título inteiro
@@ -204,11 +208,49 @@ def sessao_aberta(sessao=None, pasta=None):
     return False
 
 
-def relatorio(texto):
-    """O começo do texto final do turno, uma citação por linha: é dado da sessão da tarefa, não instrução."""
+def limpa(texto, limite=None, resto=""):
+    """Sem linha vazia nem caractere que não se imprime; acima do `limite`, cortado (o `corta` juntaria as linhas)."""
     limpo = "\n".join(filter(None, (corta(linha, len(linha)) for linha in texto.splitlines())))
-    if len(limpo) > RELATORIO:
-        limpo = limpo[:RELATORIO - 1] + "…\n(cortado; o texto inteiro está no arquivo da parada)"
+    return limpo if not limite or len(limpo) <= limite else limpo[:limite - 1] + "…" + resto
+
+
+def sem_acento(texto):
+    return "".join(c for c in unicodedata.normalize("NFD", texto.casefold()) if not unicodedata.combining(c))
+
+
+def blocos(texto):
+    """{título: texto} dos blocos do modelo que o relatório traz, com conteúdo; o resto dele fica de fora."""
+    nomes = {sem_acento(titulo): titulo for titulo, _ in BLOCOS}
+    achados, atual, nivel, cerca = {}, None, 0, False
+    for linha in texto.splitlines():
+        if linha.lstrip().startswith("```"):
+            cerca = not cerca
+        titulo = None if cerca else TITULO_DE_BLOCO.fullmatch(linha)
+        nome = nomes.get(sem_acento(titulo[2])) if titulo else None
+        # subtítulo dentro do bloco (`### Opção A`) é conteúdo dele; título do mesmo nível, ou de um bloco, fecha
+        if titulo and (nome or not atual or len(titulo[1]) <= nivel):
+            atual = nome if nome not in achados else None  # título repetido mais abaixo: vale o primeiro
+            nivel = len(titulo[1])
+            if atual:
+                achados[atual] = []
+        elif atual:
+            achados[atual].append(linha)
+    limpos = {titulo: limpa("\n".join(linhas)) for titulo, linhas in achados.items()}
+    return {titulo: bloco for titulo, bloco in limpos.items() if bloco}
+
+
+def relatorio(texto):
+    """O que o chat da fila mostra do texto final do turno, uma citação por linha: é dado da sessão da tarefa, não
+    instrução. No modelo, só os blocos dele; sem nenhum (erro, sessão que não o seguiu), o começo do texto."""
+    achados = blocos(texto)
+    if achados:
+        partes = [f"{titulo}: {limpa(achados[titulo], limite)}" for titulo, limite in BLOCOS if titulo in achados]
+        faltam = [titulo for titulo, _ in BLOCOS if titulo not in achados]
+        if faltam:
+            partes.append(f"(o relatório veio sem: {', '.join(faltam)}; o texto inteiro está no arquivo da parada)")
+        limpo = "\n".join(partes)
+    else:
+        limpo = limpa(texto, RELATORIO, "\n(cortado; o texto inteiro está no arquivo da parada)")
     return "".join(f"\n  > {linha}" for linha in limpo.splitlines())
 
 
@@ -447,9 +489,10 @@ class Gerente:
                                 "relato": relatorio(texto) if no_abrir else ""}
             # marca anterior a esta parada não é de uma pergunta sobre ela: o portão a grava até no pedido recusado
             marca_do_abrir(self.comum, n).unlink(missing_ok=True)
-            corpo = "\n".join([f"# #{n} · turno {k}", f"- {motivo}", f"- Sessão: {tarefa['sessao']}",
-                               f"- Pasta: {tarefa['pasta']}", f"- Plano: {plano or 'sem plano'}", "", texto, ""])
             gasto, teto = self.gasto(tarefa), self.teto(tarefa)
+            corpo = "\n".join([f"# #{n} · turno {k}", f"- {motivo}", f"- Sessão: {tarefa['sessao']}",
+                               f"- Pasta: {tarefa['pasta']}", f"- Plano: {plano or 'sem plano'}",
+                               f"- Gasto: {dinheiro(gasto)} de {dinheiro(teto)}", "", texto, ""])
             arquivo = self.guarda(n, f"parada-{k}.md", corpo)
             sessao = tarefa["sessao"]
             evidencia = Path(tarefa["pasta"]) / "temp" / "evidencia" / f"evidencia-{n}" / "RESUMO.md"
