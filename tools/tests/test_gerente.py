@@ -1,4 +1,5 @@
 """O gerenciador com um `claude` falso (um processo de verdade) e o git de verdade."""
+import contextlib
 import json
 import os
 import re
@@ -6,6 +7,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import unittest
 from unittest import mock
@@ -17,7 +19,8 @@ POPEN_REAL = subprocess.Popen
 WHICH_REAL = shutil.which
 FALSO = "claude-falso"
 
-# lê o roteiro da pasta em que roda, anota o chamado, grava o plano e devolve o evento `result`
+# lê o roteiro da pasta em que roda, anota o chamado, grava o plano e devolve o evento `result`; com `etapas`,
+# grava o plano de cada uma e só segue quando o teste cria o arquivo `<pasta>.segue-<i>`
 CLAUDE_FALSO = r'''
 import json, os, sys, time
 from pathlib import Path
@@ -36,11 +39,19 @@ roteiro = dados / f"{pasta.name}.json"
 r = json.loads(roteiro.read_text(encoding="utf-8")) if roteiro.exists() else {}
 time.sleep(r.get("dorme", 0))
 n =pasta.name.removeprefix("fila-")
-if n.isdigit() and r.get("plano", True):
+def grava(estado, parada, passo=""):
     (pasta / "temp").mkdir(exist_ok=True)
     (pasta / "temp" / f"plano-{n}.md").write_text(
-        f"# Plano da issue #{n}\n- Branch: feat/{n}-algo\n- Estado: {r.get('estado', '⚪ Planning')}\n"
-        f"- Parada pendente: {r.get('parada', 'implemento?')}\n", encoding="utf-8")
+        f"# Plano da issue #{n}\n- Branch: feat/{n}-algo\n- Estado: {estado}\n"
+        f"- Parada pendente: {parada}\n- Próximo passo: {passo}\n", encoding="utf-8")
+for i, (estado, passo) in enumerate(r.get("etapas", []), 1):
+    if estado:
+        grava(estado, "nenhuma", passo)
+    limite = time.time() + 50
+    while not (dados / f"{pasta.name}.segue-{i}").exists() and time.time() < limite:
+        time.sleep(0.05)
+if n.isdigit() and r.get("plano", True):
+    grava(r.get("estado", "⚪ Planning"), r.get("parada", "implemento?"))
 print(json.dumps({"type": "system", "subtype": "init", "session_id": sessao}))
 if r.get("sem_resultado"):
     print("caiu no meio")
@@ -69,6 +80,7 @@ class CasoGerente(CasoFila):
             os.environ.pop(herdada, None)
         self.filhos = []
         self.ao_dormir = []
+        self.segurados = False
         self.adiante = 0
         self.claude_no_path = "claude"
         monotonico, relogio = time.monotonic, time.time
@@ -107,6 +119,8 @@ class CasoGerente(CasoFila):
             self.ao_dormir.pop(0)()
 
     def espera_turnos(self):
+        if self.segurados:  # o turno espera o teste: quem o solta é `segue`
+            return
         for processo in self.filhos:
             processo.wait(timeout=60)
 
@@ -117,6 +131,35 @@ class CasoGerente(CasoFila):
 
     def roteiro(self, nome, **dados):
         (self.falso / f"{nome}.json").write_text(json.dumps(dados), encoding="utf-8")
+
+    def segura(self, n, *etapas, **dados):
+        """O turno da tarefa grava o plano de cada etapa (estado, próximo passo) e espera o `segue`."""
+        self.roteiro(f"fila-{n}", etapas=etapas, **dados)
+        if not self.segurados:
+            self.segurados = True
+            self.addCleanup(self.solta_turnos)
+
+    def segue(self, n, etapa, ate=None):
+        """Solta a etapa e, com `ate`, espera o plano da seguinte trazer o trecho."""
+        (self.falso / f"fila-{n}.segue-{etapa}").write_text("", encoding="utf-8")
+        if ate:
+            self.espera_plano(n, ate)
+
+    def espera_plano(self, n, trecho):
+        plano, espera = self.pasta(n) / "temp" / f"plano-{n}.md", threading.Event()
+        for _ in range(600):
+            with contextlib.suppress(OSError):
+                if trecho in plano.read_text(encoding="utf-8"):
+                    return
+            espera.wait(0.05)
+        self.fail(f"o plano de #{n} não chegou a: {trecho}")
+
+    def solta_turnos(self):
+        for i in range(1, 10):
+            for arquivo in self.falso.glob("fila-*.json"):
+                (self.falso / f"{arquivo.stem}.segue-{i}").write_text("", encoding="utf-8")
+        self.segurados = False
+        self.espera_turnos()
 
     def chamadas(self, nome="*"):
         arquivos = sorted(self.falso.glob(f"chamada-{nome}-*.json"))
@@ -450,8 +493,73 @@ class Paradas(CasoGerente):
         self.epic(1, 2)
         self.gerente("inicia", "1")
         self.assertIn("turno rodando", self.gerente("responde", "2", "sim", codigo=1))
-        self.assertIn("turno rodando", self.gerente("sessao", "2", codigo=1))
         self.assertEqual(self.estado()["tarefas"]["2"]["dono"], "programa")
+
+
+class Quadro(CasoGerente):
+    """Durante o turno, o estado e a etapa saem do plano da tarefa."""
+
+    LINHA = r"(?m)^  #{n} · {resto} · há \d+ min · parar e abrir a sessão: `sessao {n} --para`$"
+
+    def inicia(self, *tarefas):
+        self.epic(1, *tarefas)
+        return self.gerente("inicia", "1")
+
+    def test_cada_tarefa_rodando_sai_com_o_estado_e_a_etapa_do_plano(self):
+        self.segura(2, ["🔵 Coding", "rodar os testes"])
+        self.segura(3, [None, None], plano=False)
+        self.inicia(2, 3)
+        self.espera_plano(2, "rodar os testes")
+        saida = self.gerente()
+        self.assertIn("rodando: #2, #3", saida)
+        self.assertRegex(saida, self.LINHA.format(n=2, resto="🔵 Coding · rodar os testes"))
+        self.assertRegex(saida, self.LINHA.format(n=3, resto="sem plano ainda"))
+
+    def test_plano_sem_etapa_ou_com_texto_de_controle_nao_quebra_a_linha(self):
+        self.segura(2, ["🔵 Coding", ""])
+        self.segura(3, ["🔵 Coding\x1b[2J", "x" * 300])
+        self.inicia(2, 3)
+        self.espera_plano(2, "Coding")
+        self.espera_plano(3, "xxx")
+        saida = self.gerente()
+        self.assertRegex(saida, self.LINHA.format(n=2, resto="🔵 Coding"))
+        self.assertNotIn("\x1b", saida)
+        self.assertNotIn("x" * 81, saida)
+
+    def test_acompanhamento_volta_quando_o_estado_muda_no_meio_do_turno(self):
+        self.segura(2, ["⚪ Planning", "auditar a issue"], ["⚪ Planning", "escrever o plano"],
+                    ["🔵 Coding", "testes que falham"])
+        self.inicia(2)
+        self.espera_plano(2, "auditar a issue")
+        # a troca só de etapa não acorda o chat: o acompanhamento dorme de novo e vê a de estado
+        self.ao_dormir = [lambda: self.segue(2, 1, "escrever o plano"), lambda: self.segue(2, 2, "testes que falham")]
+        saida = self.gerente("acompanha")
+        self.assertEqual(self.ao_dormir, [])
+        self.assertIn("#2 passou a 🔵 Coding", saida)
+        self.assertNotIn("passou a ⚪ Planning", saida)
+        self.assertRegex(saida, self.LINHA.format(n=2, resto="🔵 Coding · testes que falham"))
+        self.assertIn("continuar: rode `acompanha`", saida)
+        self.assertNotIn("fim", self.estado()["tarefas"]["2"]["turnos"][-1])
+        self.assertEqual(len(self.chamadas()), 1)
+
+    def test_sessao_para_o_turno_que_roda_e_entrega_a_tarefa_ao_dev(self):
+        self.segura(2, ["🔵 Coding", "codar"])
+        self.inicia(2)
+        self.espera_plano(2, "codar")
+        # sem o `--para`, o pedido de abrir a sessão não derruba o que está rodando
+        self.assertIn("sessao 2 --para", self.gerente("sessao", "2", codigo=1))
+        self.assertEqual(self.estado()["tarefas"]["2"]["dono"], "programa")
+        saida = self.gerente("sessao", "2", "--para")
+        self.assertIn("#2 · parei o turno que rodava", saida)
+        self.assertIn("o gasto dele não entra na conta", saida)
+        self.assertIn(f"claude --resume {self.chamadas()[0]['sessao']}", saida)
+        self.assertNotIn("rodando: #2", saida)
+        self.filhos[0].wait(timeout=30)
+        tarefa = self.estado()["tarefas"]["2"]
+        self.assertEqual(tarefa["dono"], "dev")
+        self.assertIn("fim", tarefa["turnos"][-1])
+        self.assertIn("é sua", self.gerente("responde", "2", "sim", codigo=1))
+        self.assertIn("com você: #2 (sessão do dev)", self.gerente())
 
 
 class PodeAbrir(CasoGerente):

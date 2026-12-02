@@ -32,7 +32,7 @@ Com issue, rode `python "${CLAUDE_PLUGIN_ROOT}/tools/checks.py" task <issue>` an
 
 Exemplo: `🔵 Coding · #12 · layout da página inicial`. Antes de a tarefa existir, o título vai sem o `#<issue>`.
 
-Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança de fase**.
+Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança de fase**. Sem a ferramenta (`claude -p`, a tarefa da fila), o estado vai só no cabeçalho do plano (`implementation-workflow`, seção 0).
 
 | Estado no título | Quando |
 |---|---|

@@ -105,7 +105,7 @@ Quem coordena é um programa (`tools/gerente.py`), sem modelo: o chat só gasta 
 
 O chat que opera a fila não precisa de modelo caro. Recomendado: **Sonnet com esforço baixo**. Num ensaio de uma rodada por modelo, a preço de API, o Haiku mostrou os epics, fez a prévia, abriu as tarefas e repassou as paradas por menos de US$ 0,01 por conversa (errou uma opção na prévia e corrigiu sozinho; não chegou a repassar resposta a uma tarefa); o Sonnet com esforço baixo, que também repassou respostas, gastou de US$ 0,08 a 0,15 por conversa.
 
-Na fila não há "implemento?". A tarefa segue até a evidência e só para antes se houver o que escolher, se a regra de decisões mandar perguntar ou se a issue estiver errada na base ([rules.md](references/rules.md), "Paradas"); desvio de caminho único aparece na PR. Cada parada chega com um relatório curto da tarefa.
+Na fila não há "implemento?". A tarefa segue até a evidência e só para antes se houver o que escolher, se a regra de decisões mandar perguntar ou se a issue estiver errada na base ([rules.md](references/rules.md), "Paradas"); desvio de caminho único aparece na PR. Cada parada chega com um relatório curto da tarefa. Enquanto a tarefa roda, o chat da fila mostra uma linha por tarefa, com o estado e a etapa que ela gravou no plano e o atalho `sessao <n> --para`, que interrompe o turno e deixa a sessão com você; ele volta sozinho quando o estado muda, e a qualquer hora basta perguntar como está.
 
 | Quando | O que você faz |
 |---|---|

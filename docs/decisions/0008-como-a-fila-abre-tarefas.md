@@ -83,7 +83,8 @@ Cada turno rodou com [sessao.py](../evidencias/48/sessao.py), que tira do ambien
   modelo lendo a issue.
 - O `-p` rodou, com o plugin ativo, na pasta em que o `--bg` pediu confiança: a fila só roda em repositório em que o dev
   confia.
-- O título da sessão não existe no `-p`, e o `evaluate` mostra "sem estado" nessas sessões. Por branch, numa conversa
+- O título da sessão não existe no `-p`, e o `evaluate` mostra "sem estado" nessas sessões (desde a #107, o
+  estado e a etapa saem do plano no quadro da fila, e o sinal `titulo-sem-estado` não mede essas conversas). Por branch, numa conversa
   que chegou à branch da tarefa e não passou por outra entrega, ele conta também o planejamento feito na branch
   provisória da worktree.
 - O gasto de uma sessão é o `total_cost_usd` do último resultado; somar os turnos conta em dobro. O de um turno é a
