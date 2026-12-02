@@ -23,12 +23,15 @@ class Base(Caso):
         self.projeto = self.repo(origem=True)
         self.avaliacoes = []
         self.estoura = False
+        self.lenta = None
 
     def _run(self, cmd, *args, **kwargs):
         if any(str(x).endswith("evaluate.py") for x in cmd):
             self.avaliacoes.append(next(x.split("=", 1)[1] for x in cmd if x.startswith("--branch=")))
             if self.estoura:
                 raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout"))
+        if self.lenta and "ls-files" in cmd and str(self.lenta) in cmd:
+            raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout"))
         return super()._run(cmd, *args, **kwargs)
 
     def poe(self, texto=None, nome="plano-14.md", raiz=None, pasta="temp"):
@@ -209,6 +212,14 @@ class Falha(Base):
         self.assertEqual(self.registros(), [])
         self.assertEqual(self.tentativas(), [1])
         self.assertFalse((self.casa / ".gateflow/avaliacao-no-inicio.lock").exists())
+
+    def test_git_lento_num_worktree_nao_derruba_os_outros(self):
+        self.lenta = self.tmp / "lento"
+        self.git("worktree", "add", "-q", "-b", "outra", str(self.lenta), cwd=self.projeto)
+        self.poe(plano(numero="15", branch="feat/15-y"), nome="plano-15.md", raiz=self.lenta)
+        self.poe()
+        self.inicia()
+        self.assertEqual(self.avaliacoes, [BRANCH])
 
     def test_registro_de_tentativas_ilegivel(self):
         self.poe()

@@ -24,7 +24,8 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))  # o -I tira a pasta do script do caminho de importação
 
-from retomada import VALIDADE, branch_do, concluido, git, le, raizes, vivo  # noqa: E402
+import retomada  # noqa: E402
+from retomada import VALIDADE, branch_do, concluido, le, raizes, vivo  # noqa: E402
 
 # tarefas por início de sessão, vezes que uma é tentada e segundos de cada avaliação
 MAXIMO = 2
@@ -36,6 +37,14 @@ BASES = ("develop", "main", "master")
 COM_PR = "🟣🟡🟠🟢"
 # o nome vai para a linha de comando do evaluate.py e para a chave do registro, que separa por `|` e `,`
 BRANCH = re.compile(r"[\w.][\w./+@-]*")
+
+
+def git(pasta, *args):
+    """O git que passa do prazo vale como sem resposta: a tarefa daquela pasta fica para o próximo início."""
+    try:
+        return retomada.git(pasta, *args)
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
 def projeto(principal):
@@ -122,7 +131,10 @@ def trava(arquivo):
             # recém-criada e ainda sem o número: é de quem acabou de pegar
             if idade < 10 or (dono and vivo(dono) and idade < TRAVA_VELHA):
                 return False
-            arquivo.unlink(missing_ok=True)
+            try:
+                arquivo.unlink(missing_ok=True)
+            except OSError:
+                return False
     return False
 
 
