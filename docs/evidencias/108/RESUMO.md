@@ -2,7 +2,7 @@
 
 - Issue: #108, "Fila: relatório de parada em formato fixo (pediu, entregou, evidência, decisão)"
 - Branch: `feat/108-relatorio-de-parada`, saída da `origin/develop`
-- Commits: `c7ecffd` (implementação), `279956a` (correções da revisão local) e o merge da `develop` com o quadro da fila (#107)
+- Commits: `c7ecffd` (implementação), `279956a` (correções da revisão local) os merges da `develop` com o quadro da fila (#107) e com o resumo fixo da fila (#112, `2c411e1`) e `ee27d3d` (constante do recorte renomeada para `TITULO_DE_BLOCO` depois do segundo merge)
 - Estado: PR aberta depois do "pode abrir"
 
 ## O que falta você decidir
@@ -59,12 +59,12 @@ Revisão local (`/code-review medium`, em subagente Sonnet), 5 achados:
 | 1.5 | o modelo estaria repetido em quatro textos | descartado | a issue pede o modelo em `references/`; `rules.md`, `fila.md` e README só apontam para ele em uma frase, e o teste confere os títulos |
 
 ### Acompanhamento
-- Nada ficou fora. O quadro da fila (issue #107) entrou na `develop` antes desta PR abrir: ela veio por merge, com três conflitos de texto resolvidos (`README.md`, `commands/fila.md` e as constantes do `gerente.py`), mantendo os dois lados.
+- Nada ficou fora. O quadro da fila (issue #107) entrou na `develop` antes desta PR abrir: ela veio por merge, com três conflitos de texto resolvidos (`README.md`, `commands/fila.md` e as constantes do `gerente.py`), mantendo os dois lados. Depois de a PR abrir, a `develop` avançou de novo com o resumo fixo da fila (#112): veio por merge (`2c411e1`), com conflitos em `README.md` e `commands/fila.md` resolvidos mantendo os dois lados. O merge fundiu sem conflito duas constantes `TITULO` no `gerente.py` e quebrou 65 testes: a do recorte dos blocos passou a se chamar `TITULO_DE_BLOCO`, e o teste do subtítulo passou a esperar o `resumo:` que agora fecha a saída (`ee27d3d`).
 
 ## O que sustenta isso
 
 - **Escopo, tirado do diff:** `tools/gerente.py` e `tools/tests/test_gerente.py`; o resto é texto.
-- **Testes:** `python -m unittest discover -s tools/tests -p test_gerente.py`: 78 testes, 260,3 s, OK (1 pulado, que já era pulado), depois do merge da `develop`; antes dele, 74 testes. Quatro são novos e rodam o programa pela linha de comando, com um `claude` falso: só os quatro blocos chegam e o resto fica no arquivo; bloco longo cortado e bloco faltando avisado; título quase igual e subtítulo; o modelo de `references/` com os títulos da constante. Os três primeiros escritos foram vistos falhar antes do código.
+- **Testes:** `python -m unittest discover -s tools/tests -p test_gerente.py`: 83 testes, 263,0 s, OK (1 pulado, que já era pulado), depois dos dois merges da `develop`; antes deles, 74 testes. Quatro são novos e rodam o programa pela linha de comando, com um `claude` falso: só os quatro blocos chegam e o resto fica no arquivo; bloco longo cortado e bloco faltando avisado; título quase igual e subtítulo; o modelo de `references/` com os títulos da constante. Os três primeiros escritos foram vistos falhar antes do código.
 - **Lint:** `python -m ruff check .`: sem erro. A versão local é a 0.15.4; o CI usa a 0.17.6.
 - **Conferência do plugin:** `python tools/verifica.py`: `ok: gateflow 0.11.0, 12 componentes`.
 - **Revisão local:** rodou, tabela acima.
@@ -103,13 +103,13 @@ Closes #108
 
 ## Como foi testado
 
-- `python -m unittest discover -s tools/tests -p test_gerente.py`: 78 testes, OK (1 pulado). Quatro novos, pela linha de comando do programa.
+- `python -m unittest discover -s tools/tests -p test_gerente.py`: 83 testes, OK (1 pulado), depois dos merges da `develop`. Quatro novos, pela linha de comando do programa.
 - `python -m ruff check .` e `python tools/verifica.py`: sem erro.
 - Não rodou: a suíte inteira (fica com o CI), uma fila de verdade com sessão real escrevendo o relatório e os evals pagos.
 
 ## Acompanhamento
 
-Nada ficou fora. O quadro da fila (#107) entrou na `develop` antes e veio por merge, com três conflitos de texto resolvidos mantendo os dois lados.
+Nada ficou fora. O quadro da fila (#107) entrou na `develop` antes e veio por merge, com três conflitos de texto resolvidos mantendo os dois lados. Depois de a PR abrir, a `develop` avançou de novo com o resumo fixo da fila (#112): veio por merge (`2c411e1`), com conflitos em `README.md` e `commands/fila.md` resolvidos mantendo os dois lados. O merge fundiu sem conflito duas constantes `TITULO` no `gerente.py` e quebrou 65 testes: a do recorte dos blocos passou a se chamar `TITULO_DE_BLOCO`, e o teste do subtítulo passou a esperar o `resumo:` que agora fecha a saída (`ee27d3d`).
 
 ## Pendências
 
