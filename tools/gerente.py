@@ -9,8 +9,8 @@ que foi entregue. Não chama modelo para decidir nada.
                                                    (parada, entrega, pendência ou tarefa que mudou de estado)
   python gerente.py responde <n> "texto" | -       a resposta do dev vai para a sessão da tarefa
   python gerente.py abrir <n> [--teto USD]         o "pode abrir": o portão pergunta ao dev e a sessão faz push e PR
-  python gerente.py sessao <n>                     a tarefa passa a ser do dev (o turno que roda é parado); mostra
-                                                   como abrir a sessão
+  python gerente.py sessao <n> [--para]            a tarefa passa a ser do dev; mostra como abrir a sessão
+                                                   (`--para` interrompe o turno que estiver rodando)
   python gerente.py limpa <n>                      tenta de novo apagar o worktree da tarefa entregue
   python gerente.py inclui <n>...                  o sim do dev para a tarefa nova ou o bloqueio de fora
   python gerente.py libera <n>                     solta a tarefa em andamento sem PR, para abrir de novo
@@ -344,6 +344,7 @@ class Gerente:
         except OSError as erro:
             return str(erro)
         self.processos[processo.pid] = processo
+        item.pop("estado", None)  # o que o turno anterior deixou no plano não é mudança deste
         item["turnos"].append({"k": k, "pid": processo.pid, "nasceu": nascimento(processo.pid), "saida": str(saida),
                                "inicio": agora()})
         item.pop("parada", None)
@@ -472,7 +473,7 @@ class Gerente:
         estado, etapa = self.do_plano(n, tarefa)
         minutos = int(agora() - tarefa["turnos"][-1]["inicio"]) // 60
         partes = (f"#{n}", estado or ("sem estado" if etapa else "sem plano ainda"), etapa, f"há {minutos} min",
-                  f"parar e abrir a sessão: `sessao {n}`")
+                  f"parar e abrir a sessão: `sessao {n} --para`")
         return "  " + " · ".join(filter(None, partes))
 
     def etapas(self):
@@ -1069,7 +1070,7 @@ class Gerente:
         print(f"#{n} liberada para abrir a PR da branch {ramo} · teto restante {dinheiro(resta)}")
         self.mostra()
 
-    def sessao(self, n):
+    def sessao(self, n, para=False):
         chave = str(n)
         self.le_github()
         self.colhe()
@@ -1078,6 +1079,9 @@ class Gerente:
             if not tarefa:
                 encerra(1, f"#{n} não foi aberta pelo programa")
             parou = self.rodando(tarefa)
+            if parou and not para:
+                encerra(1, f"#{n} está com um turno rodando; espere a próxima parada para abrir a sessão, ou "
+                           f"interrompa o turno: `sessao {n} --para`")
             if parou:
                 if not self.terminou(tarefa):  # o número de um turno que já acabou pode ser de outro processo
                     mata(tarefa["turnos"][-1]["pid"])
@@ -1088,7 +1092,8 @@ class Gerente:
             tarefa["dono"] = "dev"
         pasta, claude = tarefa["pasta"], chamada_do_claude()
         if parou:
-            print(f"#{n} · parei o turno que rodava; o que ele fez até ali está na pasta e na conversa")
+            print(f"#{n} · parei o turno que rodava; o que ele fez até ali está na pasta e na conversa, e o gasto "
+                  "dele não entra na conta da tarefa")
         print(f"#{n} agora é sua: o programa não retoma mais essa sessão. Rode um dos dois:")
         print(f'  cd "{pasta}"; {claude} --resume {tarefa["sessao"]}')
         print(f'  cd "{pasta}"; {claude} --desktop --resume {tarefa["sessao"]}')
@@ -1225,7 +1230,10 @@ def argumentos():
     p.add_argument("issue", type=numero_do_abrir)
     p.add_argument("--teto", type=valor_em_dolar)
     for nome in ("sessao", "limpa", "libera"):
-        sub.add_parser(nome, parents=[comum]).add_argument("issue", type=numero)
+        p = sub.add_parser(nome, parents=[comum])
+        p.add_argument("issue", type=numero)
+        if nome == "sessao":
+            p.add_argument("--para", action="store_true")
     for nome in ("acompanha", "encerra"):
         sub.add_parser(nome, parents=[comum])
     return ap.parse_args()
@@ -1241,7 +1249,7 @@ def principal():
         "acompanha": gerente.acompanha,
         "responde": lambda: gerente.responde(args.issue, args.texto, args.teto),
         "abrir": lambda: gerente.pode_abrir(args.issue, args.teto),
-        "sessao": lambda: gerente.sessao(args.issue),
+        "sessao": lambda: gerente.sessao(args.issue, args.para),
         "limpa": lambda: gerente.limpa_uma(args.issue),
         "inclui": lambda: gerente.inclui(args.issues),
         "libera": lambda: gerente.libera(args.issue),

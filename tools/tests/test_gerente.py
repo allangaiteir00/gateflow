@@ -499,7 +499,7 @@ class Paradas(CasoGerente):
 class Quadro(CasoGerente):
     """Durante o turno, o estado e a etapa saem do plano da tarefa."""
 
-    LINHA = r"(?m)^  #{n} · {resto} · há \d+ min · parar e abrir a sessão: `sessao {n}`$"
+    LINHA = r"(?m)^  #{n} · {resto} · há \d+ min · parar e abrir a sessão: `sessao {n} --para`$"
 
     def inicia(self, *tarefas):
         self.epic(1, *tarefas)
@@ -546,8 +546,12 @@ class Quadro(CasoGerente):
         self.segura(2, ["🔵 Coding", "codar"])
         self.inicia(2)
         self.espera_plano(2, "codar")
-        saida = self.gerente("sessao", "2")
+        # sem o `--para`, o pedido de abrir a sessão não derruba o que está rodando
+        self.assertIn("sessao 2 --para", self.gerente("sessao", "2", codigo=1))
+        self.assertEqual(self.estado()["tarefas"]["2"]["dono"], "programa")
+        saida = self.gerente("sessao", "2", "--para")
         self.assertIn("#2 · parei o turno que rodava", saida)
+        self.assertIn("o gasto dele não entra na conta", saida)
         self.assertIn(f"claude --resume {self.chamadas()[0]['sessao']}", saida)
         self.assertNotIn("rodando: #2", saida)
         self.filhos[0].wait(timeout=30)
