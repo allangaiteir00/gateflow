@@ -42,8 +42,8 @@ classificação.
 - **O modelo escrever a issue:** texto livre pode levar nome de projeto, branch ou trecho de conversa a um
   repositório público.
 - **Ligado por padrão, ou por variável no projeto:** quem instala o plugin enviaria dados sem saber.
-- **Guardar em arquivo local quais sinais já têm issue:** não vale entre máquinas e se perde; a busca no GitHub é a
-  fonte.
+- **Só um arquivo local dizendo quais sinais já têm issue:** não vale entre máquinas e se perde; a busca no GitHub é
+  a fonte, e o arquivo de estado só cobre o atraso dela para a issue recém-criada.
 - **Reabrir a issue fechada:** fechar é decisão de quem mantém; o comentário já avisa.
 
 ## O que não cobre
@@ -52,7 +52,7 @@ classificação.
   uma operação só.
 - Issue renomeada deixa de ser achada, e o sinal abre outra. Perdido o arquivo de estado, o sal muda e uma
   ocorrência antiga pode entrar de novo como comentário.
-- Sinal novo com regra que o modelo não classificar não fica pendente: entra quando o recorte for avaliado de novo.
+- Sinal novo com regra que o modelo não classificar fica pendente e volta a pedir classificação a cada rodada.
 - Mais de 200 issues com "sinal" no título não foram previstas.
 
 ## Consequências

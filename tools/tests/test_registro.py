@@ -35,7 +35,9 @@ class Registro(Caso):
         return [{"number": n, "title": i["title"], "state": i["state"]} for n, i in self.issues.items()]
 
     def _ve(self, pedido):
-        issue = self.issues[int(pedido[2])]
+        issue = self.issues.get(int(pedido[2]))
+        if issue is None:
+            return None
         return {"body": issue["body"], "comments": [{"body": c} for c in issue["comments"]]}
 
     def _cria(self, pedido):
@@ -123,6 +125,7 @@ class Classificacao(Registro):
         for escolha, etiqueta in (("confirmado", "confirmado"), ("a-validar", "a validar")):
             with self.subTest(escolha):
                 self.issues.clear()
+                (self.casa / ".gateflow/registro-estado.json").unlink(missing_ok=True)
                 self.avaliacao(sinal("decisao-sem-registro"), chave=escolha)
                 self.registra("--etiqueta", f"decisao-sem-registro={escolha}")
                 (issue,) = self.issues.values()
@@ -192,6 +195,22 @@ class SemDuplicar(Registro):
         self.assertIn("issue #7", saida)
         self.assertIn("fechada", saida)
         self.assertEqual(self.issues[7]["state"], "CLOSED")
+
+    def test_issue_recem_criada_que_a_busca_ainda_nao_ve_recebe_o_comentario(self):
+        self.avaliacao(sinal("erro-repetido"), chave="feat/a||")
+        self.registra()
+        self.gh["issue list"] = lambda pedido: []
+        self.avaliacao(sinal("erro-repetido"), chave="feat/b||")
+        self.assertIn("ocorrência nº 2 na issue #7", self.registra())
+        self.assertEqual((len(self.issues), len(self.issues[7]["comments"])), (1, 1))
+
+    def test_issue_lembrada_que_sumiu_do_github_nao_trava_o_sinal(self):
+        self.avaliacao(sinal("erro-repetido"), chave="feat/a||")
+        self.registra()
+        self.issues.clear()
+        self.avaliacao(sinal("erro-repetido"), chave="feat/b||")
+        self.assertIn("pendente", self.registra())
+        self.assertIn("issue nova #7", self.registra())
 
     def test_sinal_conhecido_nao_pede_classificacao(self):
         self.avaliacao(sinal("decisao-sem-registro"), chave="feat/a||")
@@ -313,6 +332,30 @@ class Falha(Registro):
         self.registra()
         self.registra()
         self.assertEqual(len(self.estado()["pendentes"]), 1)
+
+    def test_resposta_do_gh_fora_do_formato_fica_pendente(self):
+        self.registra()
+        self.avaliacao(sinal("erro-repetido"), chave="outra")
+        for resposta in ([], {"body": "x", "comments": "y"}, "texto solto"):
+            with self.subTest(resposta):
+                self.gh["issue view"] = lambda pedido, resposta=resposta: resposta
+                self.assertIn("pendente", self.registra())
+                self.assertEqual(len(self.estado()["pendentes"]), 1)
+        self.gh["issue list"] = lambda pedido: {"mensagem": "x"}
+        self.assertIn("pendente", self.registra())
+
+    def test_pendente_sem_classificacao_espera_e_nao_some(self):
+        self.avaliacao(sinal("decisao-sem-registro"), chave="outra")
+        self.gh["issue list"] = None
+        self.registra()
+        self.gh["issue list"] = self._lista
+        self.avaliacao(sinal("comando-barrado"), chave="terceira")
+        saida = self.registra("--recorte", "2026-12-01T10:00:00-03:00", "--etiqueta", "comando-barrado=a-validar")
+        self.assertIn("classificar: decisao-sem-registro", saida)
+        self.assertEqual([p["sinal"] for p in self.estado()["pendentes"]], ["decisao-sem-registro"])
+        self.registra("--etiqueta", "decisao-sem-registro=confirmado")
+        self.assertEqual(self.estado()["pendentes"], [])
+        self.assertEqual(sorted(i["label"] for i in self.issues.values()), ["a validar", "confirmado"])
 
     def test_sem_o_gh_instalado_fica_pendente(self):
         def sem_gh(pedido):

@@ -15,7 +15,9 @@ A issue e o comentário são montados aqui, só com o identificador, os textos d
 conhecido, versões do plugin no formato X.Y.Z e a marca da ocorrência. A marca é um resumo, com um sal que só existe
 nesta máquina, da chave do recorte e do sinal: não traz nem deixa descobrir projeto, branch ou conversa.
 Falha do gh (sem rede, sem permissão, sem o programa) não é erro: a ocorrência fica em `pendentes` de
-~/.gateflow/registro-estado.json e é tentada na rodada seguinte. A saída só é 1 com `--etiqueta` mal escrita.
+~/.gateflow/registro-estado.json e é tentada na rodada seguinte, como a que espera classificação. O estado guarda
+também o número da issue de cada sinal, porque a busca do GitHub demora a enxergar issue recém-criada.
+A saída só é 1 com `--etiqueta` mal escrita.
 """
 
 import argparse
@@ -76,8 +78,11 @@ def le_estado():
     sal = dados.get("sal")
     novas = dados.get("novas")
     pendentes = dados.get("pendentes")
+    issues = dados.get("issues")
     return {"sal": sal if isinstance(sal, str) and sal else secrets.token_hex(16),
             "novas": {k: v for k, v in novas.items() if type(v) is int} if isinstance(novas, dict) else {},
+            "issues": {k: v for k, v in issues.items() if k in CATALOGO and type(v) is int}
+            if isinstance(issues, dict) else {},
             "pendentes": [p for p in pendentes if valida(p)] if isinstance(pendentes, list) else []}
 
 
@@ -180,12 +185,24 @@ def registra(ocorrencia, repo, issues, estado, escolhas):
     """Leva uma ocorrência ao GitHub e devolve a linha do relatório; None quando falta classificar."""
     ident = ocorrencia["sinal"]
     conhecidas = [i for i in issues if str(i.get("title", "")).startswith(f"[sinal] {ident} ·")]
+    if not conhecidas and ident in estado["issues"]:
+        # criada por esta máquina e ainda fora da busca
+        conhecidas = [{"number": estado["issues"][ident], "state": "OPEN"}]
     if conhecidas:
         issue = min(conhecidas, key=lambda i: (i.get("state") != "OPEN", i["number"]))
         numero = str(issue["number"])
-        dados = gh_json("issue", "view", numero, "--repo", repo, "--json", "body,comments")
-        textos = [dados.get("body") or "", *(c.get("body") or "" for c in dados.get("comments") or [])]
-        marcas = {m for texto in textos for m in NO_TEXTO.findall(texto)}
+        try:
+            dados = gh_json("issue", "view", numero, "--repo", repo, "--json", "body,comments")
+        except SemGitHub:
+            if "title" not in issue:
+                # só o estado local conhecia: se foi apagada, a próxima rodada abre outra
+                del estado["issues"][ident]
+            raise
+        comentarios = dados.get("comments") if isinstance(dados, dict) else None
+        if not isinstance(comentarios, list):
+            raise SemGitHub("resposta do gh fora do formato")
+        textos = [dados.get("body"), *(c.get("body") if isinstance(c, dict) else None for c in comentarios)]
+        marcas = {m for texto in textos if isinstance(texto, str) for m in NO_TEXTO.findall(texto)}
         if ocorrencia["ocorrencia"] in marcas:
             return f"{ident}: ocorrência já registrada na issue #{numero}; nada a fazer"
         ordem = len(marcas) + 1
@@ -214,7 +231,7 @@ def registra(ocorrencia, repo, issues, estado, escolhas):
     estado["novas"][ocorrencia["recorte"]] = estado["novas"].get(ocorrencia["recorte"], 0) + 1
     numero = re.search(r"/issues/(\d+)\s*$", endereco)
     if numero:
-        issues.append({"number": int(numero.group(1)), "title": titulo(ident), "state": "OPEN"})
+        estado["issues"][ident] = int(numero.group(1))
     return f"{ident}: issue nova #{numero.group(1) if numero else '?'} ({escolha}){aviso} {endereco}"
 
 
@@ -250,32 +267,39 @@ def main():
     if not ocorrencias:
         print("registro de sinais: nenhum sinal disparado a registrar")
         return
-    estado["pendentes"] = []
     try:
         issues = gh_json("issue", "list", "--repo", repo, "--state", "all", "--search", "sinal in:title",
                          "--json", "number,title,state", "--limit", "200")
-        issues = [i for i in issues if isinstance(i, dict) and type(i.get("number")) is int]
-    except (SemGitHub, TypeError) as e:
+        if not isinstance(issues, list):
+            raise SemGitHub("resposta do gh fora do formato")
+    except SemGitHub as e:
         estado["pendentes"] = ocorrencias
         grava_estado(estado)
         print(f"registro de sinais: sem acesso ao GitHub ({e}); {len(ocorrencias)} ocorrência(s) ficam pendentes "
               "e entram na próxima rodada. A tarefa segue.")
         return
     a_classificar = []
-    for ocorrencia in ocorrencias:
-        try:
-            linha = registra(ocorrencia, repo, issues, estado, escolhas)
-        except SemGitHub as e:
-            estado["pendentes"].append(ocorrencia)
-            linha = f"{ocorrencia['sinal']}: pendente ({e}); entra na próxima rodada"
-        if linha is None:
-            a_classificar.append(ocorrencia["sinal"])
-            item = CATALOGO[ocorrencia["sinal"]]
-            linha = f"classificar: {ocorrencia['sinal']} · regra: {item['regra']} · como validar: {item['validar']}"
-        print(linha)
-    grava_estado(estado)
+    # o que não chegar ao fim continua pendente, mesmo se a rodada for interrompida
+    estado["pendentes"] = list(ocorrencias)
+    try:
+        for ocorrencia in ocorrencias:
+            try:
+                linha = registra(ocorrencia, repo, issues, estado, escolhas)
+            except SemGitHub as e:
+                linha = f"{ocorrencia['sinal']}: pendente ({e}); entra na próxima rodada"
+            else:
+                if linha is None:
+                    a_classificar.append(ocorrencia["sinal"])
+                    item = CATALOGO[ocorrencia["sinal"]]
+                    linha = (f"classificar: {ocorrencia['sinal']} · regra: {item['regra']} · "
+                             f"como validar: {item['validar']}")
+                else:
+                    estado["pendentes"].remove(ocorrencia)
+            print(linha)
+    finally:
+        grava_estado(estado)
     if a_classificar:
-        opcoes = " ".join(f"--etiqueta {i}=<confirmado|a-validar>" for i in a_classificar)
+        opcoes = " ".join(f"--etiqueta {i}=<confirmado|a-validar>" for i in dict.fromkeys(a_classificar))
         print("Classifique sem perguntar e rode de novo, com o mesmo recorte e " + opcoes + ". `confirmado` só com "
               "evidência verificável de que a regra acima foi contrariada; suspeita, causa desconhecida, ideia de "
               "melhoria ou dúvida é `a-validar`. A análise fica na conversa: nada dela vai para a issue.")
