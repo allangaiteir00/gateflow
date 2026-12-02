@@ -674,6 +674,8 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
     cargas = [(hora(e["timestamp"]), v) for e in principal if (v := versao_carregada(e))]
     primeira = cargas[0][1] if cargas else "desconhecida"
     de_tarefa = any(versao_carregada(e) and DE_TAREFA.search(texto_de(e)) for e in principal)
+    # `claude -p` (a tarefa da fila) não tem a ferramenta de título; retomada no app, a conversa passa a ter
+    sem_ferramenta = {e["entrypoint"] for e in principal if e.get("entrypoint")} == {"sdk-cli"}
 
     s, agentes, trabalho = collections.Counter(), collections.Counter(), []
     desta = collections.defaultdict(set)
@@ -836,7 +838,8 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             "sinais": {"revisao": rendimento(chamadas_revisao) if chamadas_revisao else None,
                        "usos": lido["usos"], "resultados": lido["resultados"], "com_permissao": lido["com_permissao"],
                        "barrados": s["barrados"], "erros": sorted(erros.values()), "carregou": bool(cargas),
-                       "de_tarefa": de_tarefa, "titulos": trocas, "marcas": len(compactacoes),
+                       "de_tarefa": de_tarefa, "sem_ferramenta": sem_ferramenta, "titulos": trocas,
+                       "marcas": len(compactacoes),
                        "resumos": lido["resumos"], "versoes": sorted(desta["versoes"])}})
 
 aviso = (f"A branch também aparece fora do projeto, sem contar: {', '.join(topos(alheias))} (--projeto <pasta>)."
