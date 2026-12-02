@@ -7,8 +7,9 @@ velho, a transcrição pode já ter sido apagada. Terminada é a que tem o Estad
 limpar o worktree entregue (temp/fila/<n>/temp/ da pasta principal) ou a de PR aberta (🟣 🟡 🟠 🟢) cuja branch já
 está na base que o repositório conhece, sem `git fetch`. Já avaliada é a que tem linha de branch no
 ~/.gateflow/evaluations.jsonl com a branch e a pasta principal do projeto na chave.
-Roda `evaluate.py --salva` por tarefa, uma por vez, com prazo. A linha gravada leva os `sinais`, e nada sai da
-máquina. Sem linha gravada a tarefa não fica avaliada: a tentativa é contada em ~/.gateflow/avaliacao-no-inicio.json
+Roda `evaluate.py --salva` por tarefa, uma por vez, com prazo. A linha gravada leva os `sinais`. Com o registro
+ligado (~/.gateflow/registro.json, só de quem mantém o plugin), roda o registro.py desse recorte, com as proteções
+dele e sem classificar: o sinal novo com regra fica pendente lá. Sem o arquivo, nada sai da máquina. Sem linha gravada a tarefa não fica avaliada: a tentativa é contada em ~/.gateflow/avaliacao-no-inicio.json
 e, no limite, ela deixa de ser tentada. Uma trava deixa um só destes rodando, porque o `--salva` regrava o arquivo
 inteiro. Não imprime nada, e o código de saída é sempre 0.
 """
@@ -54,8 +55,8 @@ def projeto(principal):
 
 
 def avaliadas(registro):
-    """{(branch, projeto)} das linhas de branch; a ilegível não conta."""
-    feitas = set()
+    """{(branch, projeto): avaliado_em} das linhas de branch; a ilegível não conta."""
+    feitas = {}
     try:
         linhas = registro.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
@@ -65,7 +66,7 @@ def avaliadas(registro):
             r = json.loads(linha)
             if r["tipo"] == "branch":
                 partes = r["chave"].split("|")
-                feitas |= {(partes[0], p) for p in partes[3].split(",")}
+                feitas.update({(partes[0], p): r.get("avaliado_em") for p in partes[3].split(",")})
         except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             pass
     return feitas
@@ -180,6 +181,11 @@ def principal():
                 subprocess.run([sys.executable, "-E", "-s", str(AQUI / "evaluate.py"), f"--branch={branch}",
                                 f"--projeto={onde.as_posix()}", "--salva"], cwd=AQUI, timeout=PRAZO,
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                quando = avaliadas(casa / "evaluations.jsonl").get((branch, nome))
+                if isinstance(quando, str) and (casa / "registro.json").is_file():
+                    subprocess.run([sys.executable, "-E", "-s", str(AQUI / "registro.py"), "--recorte", quando],
+                                   cwd=AQUI, timeout=PRAZO, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL)
             except (OSError, subprocess.SubprocessError):
                 pass
     finally:

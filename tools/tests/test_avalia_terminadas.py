@@ -24,12 +24,16 @@ class Base(Caso):
         self.avaliacoes = []
         self.estoura = False
         self.lenta = None
+        self.registros_de_sinal = []
 
     def _run(self, cmd, *args, **kwargs):
         if any(str(x).endswith("evaluate.py") for x in cmd):
             self.avaliacoes.append(next(x.split("=", 1)[1] for x in cmd if x.startswith("--branch=")))
             if self.estoura:
                 raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout"))
+        if any(str(x).endswith("registro.py") for x in cmd):
+            self.registros_de_sinal.append(cmd[cmd.index("--recorte") + 1])
+            return subprocess.CompletedProcess(cmd, 0, "", "")
         if self.lenta and "ls-files" in cmd and str(self.lenta) in cmd:
             raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout"))
         return super()._run(cmd, *args, **kwargs)
@@ -82,6 +86,23 @@ class Terminada(Base):
         self.assertEqual(registro["total"]["entrada"], 10)
         self.assertTrue(registro["sinais"])
         self.assertFalse((self.casa / ".gateflow/avaliacao-no-inicio.lock").exists())
+
+    def test_com_o_registro_ligado_o_recorte_gravado_vai_ao_registro(self):
+        self.poe()
+        self.conversa()
+        self.escreve(self.casa, ".gateflow/registro.json", '{"repositorio": "dono/nome"}')
+        self.inicia()
+        registro, = self.registros()
+        self.assertEqual(self.registros_de_sinal, [registro["avaliado_em"]])
+
+    def test_sem_o_registro_ligado_ou_sem_linha_gravada_nada_vai_ao_registro(self):
+        self.poe()
+        self.conversa()
+        self.inicia()
+        self.poe(plano(numero="15", branch="feat/15-sem-conversa"), nome="plano-15.md")
+        self.escreve(self.casa, ".gateflow/registro.json", '{"repositorio": "dono/nome"}')
+        self.inicia()
+        self.assertEqual(self.registros_de_sinal, [])
 
     def test_plano_que_a_fila_guardou_ao_limpar(self):
         """A fila só guarda o plano da tarefa entregue: o estado gravado nele não importa."""

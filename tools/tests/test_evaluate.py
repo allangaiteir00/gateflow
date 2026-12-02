@@ -1371,6 +1371,18 @@ class Sinais(Avaliacao):
         falas = [fala("d1", 10, "\n".join(decisoes))] if decisoes else []
         return self.sinais(*falas, subagente=[chama_skill("a1", 1), devolve("a2", 5, relatorio_entregue)])
 
+    def test_linha_do_registro_so_com_sinal_e_configuracao(self):
+        self.conversa("aaaa1111", pedido("m0", 0, saida=1), chamou("m1", 1, "t1"), barrado("r1", 2, "t1"))
+        comando = ("--branch", BRANCH, "--projeto", "loja", "--salva")
+        self.assertNotIn("Registro de sinais:", self.roda(*comando).stdout)
+        configuracao = self.casa / ".gateflow/registro.json"
+        configuracao.write_text(json.dumps({"repositorio": "dono/plugin"}), encoding="utf-8")
+        saida = self.roda(*comando).stdout
+        self.assertIn(f"registro.py\" --recorte {self.registros()[-1]['avaliado_em']}", saida)
+        self.assertNotIn("Registro de sinais:", self.roda(*comando[:-1]).stdout)
+        self.conversa("aaaa1111", pedido("m0", 0, saida=1))
+        self.assertNotIn("Registro de sinais:", self.roda(*comando).stdout)
+
     def test_achado_sem_decisao_dispara(self):
         sinal = self.revisada(relatorio_da_skill("impeditivo", "sugestão"), "DECISÃO 1.1: aceito")["decisao-sem-registro"]
         self.assertEqual(sinal["estado"], "disparado")

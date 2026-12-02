@@ -1,7 +1,7 @@
 """Catálogo dos sinais de problema que o evaluate.py aponta, e a medição deles. Sem modelo: só conta.
 
 Cada sinal tem identificador estável, tipo, condição, o arquivo do plugin envolvido, a regra contrariada
-(None quando não há) e o passo para validar. Sinal é indício para olhar, não prova de erro.
+(None quando não há), os nomes dos números que ele solta e o passo para validar. Sinal é indício para olhar, não prova de erro.
 `mede` recebe, por conversa, o que o evaluate.py juntou da transcrição e devolve um item por sinal, na ordem
 do catálogo, com o estado (disparado, nao_disparado, nao_medido), os números e as versões do plugin.
 Sem dado não é zero: transcrição sem o campo ou no formato que o script não conhece dá nao_medido, com o
@@ -14,12 +14,16 @@ REPETICOES = 3
 # compactações numa conversa; nas 91 conversas medidas em 01/12/2026, 9 tinham 8 ou mais
 COMPACTACOES = 8
 
+# os números que `mede` acrescenta a todo sinal; fora destes e dos do sinal, o registro.py não envia
+NUMEROS_GERAIS = ("conversas", "nao_medidas")
+
 CATALOGO = {
     "decisao-sem-registro": {
         "tipo": "regra descumprida",
         "condicao": "achado da revisão local sem linha DECISÃO na conversa principal",
         "arquivo": "skills/implementation-workflow/SKILL.md",
         "regra": "§6: cada achado recebe uma linha DECISÃO, gravada com `checks.py decisao`",
+        "numeros": ("achados", "sem_decisao", "sem_contagem"),
         "validar": "abra o relatório da revisão e procure `DECISÃO <número>` de cada achado na conversa e em "
                    "`## Decisões` do plano; se a decisão foi tomada e não gravada, o defeito é do registro",
     },
@@ -28,6 +32,7 @@ CATALOGO = {
         "condicao": "resultado de ferramenta recusado por hook",
         "arquivo": "tools/portao.py",
         "regra": "push e PR de tarefa passam pelo `checks.py pr`; `tools/tests/test_portao.py`",
+        "numeros": ("barrados",),
         "validar": "veja na transcrição o comando recusado e o motivo: bloqueio do `checks.py pr` é o portão "
                    "funcionando; recusa de outro hook, ou de comando que devia passar, é o que investigar",
     },
@@ -36,6 +41,7 @@ CATALOGO = {
         "condicao": "conversa que carregou o `start` ou o `implement-issue` e não trocou o título nenhuma vez",
         "arquivo": "commands/start.md",
         "regra": "§3: o título muda a cada fase, com `set_session_title`",
+        "numeros": ("conversas_de_tarefa", "sem_titulo"),
         "validar": "procure `set_session_title` na transcrição: sem chamada, veja se a ferramenta existia na "
                    "sessão (ToolSearch) ou se a conversa só continuou uma tarefa de outra",
     },
@@ -44,6 +50,7 @@ CATALOGO = {
         "condicao": f"a mesma chamada de ferramenta voltou com erro {REPETICOES} vezes seguidas ou mais",
         "arquivo": "skills/implementation-workflow/SKILL.md",
         "regra": None,
+        "numeros": ("chamadas_repetidas", "maior_repeticao"),
         "validar": "ache na transcrição a chamada repetida e o erro: teste refeito depois de cada correção é ciclo "
                    "normal; se um passo do fluxo manda rodar o que falha nesse ambiente, é o passo que falta ajustar",
     },
@@ -52,6 +59,7 @@ CATALOGO = {
         "condicao": f"{COMPACTACOES} ou mais compactações numa conversa",
         "arquivo": "skills/implementation-workflow/SKILL.md",
         "regra": "§0: orçamento de contexto e de sessão",
+        "numeros": ("compactacoes", "maior_numa_conversa"),
         "validar": "veja em Contexto e em Maiores saídas de ferramenta o que encheu a conversa: leitura "
                    "repetida, saída longa de comando ou tarefa grande demais para uma sessão",
     },
