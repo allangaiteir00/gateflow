@@ -30,6 +30,7 @@ import signal
 import subprocess
 import sys
 import time
+import unicodedata
 import uuid
 from pathlib import Path
 
@@ -61,7 +62,7 @@ SEM_PROCESSO = 60  # segundos para o turno recém-gravado ganhar um processo
 RELATORIO = 1500  # caracteres do relatório do turno que o chat da fila mostra
 # títulos do modelo de `references/parada-da-fila.md`, na ordem, e os caracteres que o chat mostra de cada bloco
 BLOCOS = (("Pediu", 300), ("Entregou", 300), ("Evidência", 300), ("Você decide", 600))
-TITULO = re.compile(r"\s*#{1,6}\s+[*_]*(.*?)[\s:*_#]*")
+TITULO = re.compile(r"\s*(#{1,6})\s+[*_]*(.*?)[\s:*_#?.]*")
 # vai no pedido que o programa monta: é o que separa a tarefa da fila da que o dev abre
 MODO_FILA = ('Modo fila: ninguém acompanha esta sessão. Não pergunte "implemento?" e pare só pelo que "Paradas" '
              "(`references/rules.md`) manda no modo fila.")
@@ -204,21 +205,27 @@ def limpa(texto, limite=None, resto=""):
     return limpo if not limite or len(limpo) <= limite else limpo[:limite - 1] + "…" + resto
 
 
+def sem_acento(texto):
+    return "".join(c for c in unicodedata.normalize("NFD", texto.casefold()) if not unicodedata.combining(c))
+
+
 def blocos(texto):
     """{título: texto} dos blocos do modelo que o relatório traz, com conteúdo; o resto dele fica de fora."""
-    nomes = {titulo.casefold(): titulo for titulo, _ in BLOCOS}
-    achados, atual = {}, None
+    nomes = {sem_acento(titulo): titulo for titulo, _ in BLOCOS}
+    achados, atual, nivel, cerca = {}, None, 0, False
     for linha in texto.splitlines():
-        titulo = TITULO.fullmatch(linha)
-        if not titulo:
+        if linha.lstrip().startswith("```"):
+            cerca = not cerca
+        titulo = None if cerca else TITULO.fullmatch(linha)
+        nome = nomes.get(sem_acento(titulo[2])) if titulo else None
+        # subtítulo dentro do bloco (`### Opção A`) é conteúdo dele; título do mesmo nível, ou de um bloco, fecha
+        if titulo and (nome or not atual or len(titulo[1]) <= nivel):
+            atual = nome if nome not in achados else None  # título repetido mais abaixo: vale o primeiro
+            nivel = len(titulo[1])
             if atual:
-                achados[atual].append(linha)
-            continue
-        atual = nomes.get(titulo[1].casefold())
-        if atual in achados:  # título repetido mais abaixo: vale o primeiro
-            atual = None
+                achados[atual] = []
         elif atual:
-            achados[atual] = []
+            achados[atual].append(linha)
     limpos = {titulo: limpa("\n".join(linhas)) for titulo, linhas in achados.items()}
     return {titulo: bloco for titulo, bloco in limpos.items() if bloco}
 

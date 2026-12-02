@@ -413,6 +413,15 @@ class Paradas(CasoGerente):
         self.assertIn("\n  > Você decide: " + "d" * 599 + "…\n", saida)
         self.assertIn("\n  > (o relatório veio sem: Entregou, Evidência; o texto inteiro está no arquivo da parada)", saida)
 
+    def test_titulo_quase_igual_vale_e_subtitulo_fica_no_bloco(self):
+        self.roteiro("fila-2", texto=(
+            "## Pediu\nX\n## Entregou\nY\n## Evidencia.\nZ\n## **Você decide?**\n### Opção A\nperde tempo\n"
+            "```\n# comentário\n```\n## Detalhes\nFORA\n"))
+        saida = self.abre(2)
+        self.assertIn("\n  > Evidência: Z\n  > Você decide: ### Opção A\n  > perde tempo\n  > ```\n  > # comentário"
+                      "\n  > ```\ncom você", saida)
+        self.assertNotIn("veio sem", saida)
+
     def test_o_modelo_da_referencia_traz_os_blocos_que_o_programa_recorta(self):
         blocos = runpy.run_path(str(TOOLS / "gerente.py"))["BLOCOS"]
         raiz = TOOLS.parent

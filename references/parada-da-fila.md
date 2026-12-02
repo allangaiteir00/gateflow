@@ -11,7 +11,7 @@
 <o que mudou para quem usa; desvio da issue, em uma linha cada>
 
 ## Evidência
-<o que provou que funciona, com número real, e o caminho da evidência>
+<o que provou que funciona, com número real, e o que não foi testado>
 
 ## Você decide
 <a decisão que falta: opções, a perda de cada uma e a recomendação>
@@ -21,12 +21,12 @@
 ```
 
 ## Como escrever
-- Os quatro títulos vão escritos assim, nessa ordem, cada um numa linha `##`. Nada antes deles.
+- Os quatro títulos vão escritos assim, nessa ordem, cada um numa linha `##`. Nada antes deles. Subtítulo dentro de um bloco usa `###`.
 - Cada bloco tem até 300 caracteres; "Você decide", até 600. O programa corta o que passar.
 - Escreva para quem não viu a conversa: frase inteira, sem sigla interna nem número solto. Decisão, achado ou tarefa vão com o resumo.
 - **Pediu:** o que a issue quer, não o título dela.
 - **Entregou:** o resultado, não a lista de arquivos. Nada entregue ainda: diga.
-- **Evidência:** o que rodou e quanto passou, o que não rodou e o caminho do `RESUMO.md`. Sem evidência ainda: "ainda não há", com o motivo.
+- **Evidência:** o que rodou e quanto passou, e o que não rodou. O caminho do `RESUMO.md` o programa já mostra. Sem evidência ainda: "ainda não há", com o motivo.
 - **Você decide:** em "pode abrir", "abrir a PR ou pedir mudança". Nas outras paradas, a pergunta inteira (`rules.md`, "Decisões"). Lição proposta entra aqui, com o texto.
 - Consumo, tabela, log e lista de arquivos só em "Detalhes".
 
@@ -39,7 +39,7 @@ Exportar a lista de pedidos em planilha, com os filtros da tela.
 Botão "Exportar" na lista, que baixa a planilha com os filtros aplicados. Desvio: o arquivo sai em .xlsx, não em .csv, porque o guia do projeto pede.
 
 ## Evidência
-14 testes novos passaram, com os 3 filtros pelo ponto de entrada. A tela não foi testada no celular. temp/evidencia/evidencia-12/RESUMO.md
+14 testes novos passaram, com os 3 filtros pelo ponto de entrada. A tela não foi testada no celular.
 
 ## Você decide
 Abrir a PR ou pedir mudança.
