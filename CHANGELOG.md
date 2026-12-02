@@ -2,6 +2,14 @@
 
 Uma seção `## X.Y.Z · AAAA-MM-DD` por versão liberada, a mais nova em cima. Ela é escrita na branch da versão ([guia de PR](docs/conventions/pr_guide.md)) e vira a nota do release. As versões até a 0.8.0 não têm tag.
 
+## 0.11.0 · 2026-12-02
+
+O gateflow aprende com as próprias tarefas
+- `evaluate` aponta por script, sem gastar modelo, cinco sinais de que algo no fluxo deu errado: decisão da revisão sem registro, comando barrado, título sem estado, erro repetido e compactações demais. Dado ausente sai "não medido". O `--salva` grava os sinais, e o `formato` do registro vai de 2 para 3.
+- O sinal vira issue do plugin, `confirmado` ou `a validar`, sem pergunta e sem dado do projeto avaliado. Só age onde há `~/.gateflow/registro.json`, o que vale para quem mantém o plugin; quem instala não abre issue.
+- No início da sessão, a tarefa terminada sem avaliação é avaliada em segundo plano, sem modelo.
+- `tools/registro.py --situacao` mostra o sinal antes e depois da correção, e o fluxo passa a cobrar a prova de que a correção fez o sinal parar.
+
 ## 0.10.0 · 2026-12-01
 
 Fila de tarefas

@@ -121,6 +121,18 @@ esconderia a falta da regra; o resultado da 0.8.0 é anterior a ele.
 Os trechos retirados estão em `PARADAS`, no `roda.py`. Se o texto do fluxo mudar, o comando para e
 diz qual trecho atualizar.
 
+## Provar a correção de um sinal
+Correção de issue `[sinal]` que muda comportamento do modelo leva um caso que **falha sem ela**. Rode o
+caso na árvore com a correção (passa) e na base sem ela (falha), e ponha os dois resultados na evidência:
+
+```
+python evals/roda.py --max-cost-usd 1.5 --caso <caso>
+python evals/roda.py --max-cost-usd 1.5 --caso <caso> --ref origin/develop
+```
+
+O que é de script prova-se com teste em `tools/tests/`, sem gastar. Sem o ambiente (`--checar`), a prova
+do eval não rodou: diga isso na PR.
+
 ## Linha de base
 `evals/baseline/<versão>.json` guarda o resultado de uma versão liberada. Para gravar:
 

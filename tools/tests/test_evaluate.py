@@ -5,6 +5,7 @@
 
 import json
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -30,11 +31,11 @@ def pedido(ident, minuto, cwd=LOJA, branch=BRANCH, modelo=OPUS, entrada=0, saida
                 "cache_read_input_tokens": lido, "cache_creation": {"ephemeral_1h_input_tokens": uma_hora}}}}
 
 
-def carga(ident, minuto, versao, cwd=LOJA, branch=BRANCH, comando=False, **extra):
+def carga(ident, minuto, versao, cwd=LOJA, branch=BRANCH, comando=False, skill="evaluate", **extra):
     """O texto que o plugin carrega na conversa, por skill ou pelo comando start."""
     pasta = f"C:\\Users\\pessoa\\.claude\\plugins\\cache\\mercado\\gateflow\\{versao}"
     texto = (f"Argumento: `1`\n\nPasta do plugin: `{pasta}`." if comando
-             else f"Base directory for this skill: {pasta}\\skills\\evaluate\n\ntexto")
+             else f"Base directory for this skill: {pasta}\\skills\\{skill}\n\ntexto")
     return {"type": "user", "uuid": ident, "timestamp": hora(minuto), "cwd": cwd, "gitBranch": branch,
             "isMeta": True, "message": {"content": [{"type": "text", "text": texto}]}, **extra}
 
@@ -1310,6 +1311,224 @@ class ErrosDaOnda(Onda):
         exclusoes.parent.mkdir()
         exclusoes.write_text(json.dumps({"sessoes": [GERENTE]}), encoding="utf-8")
         self.assertIn("está nas exclusões", self.recusa("--onda", GERENTE))
+
+
+def permitido(evento):
+    """O resultado com a decisão de permissão que o Claude Code grava no evento."""
+    evento["permissionDecision"] = {"decision": "accept", "source": "config"}
+    return evento
+
+
+def chamou(ident, minuto, chamada, comando="pytest"):
+    """A resposta que chama o Bash com um comando."""
+    evento = usos(pedido(ident, minuto, saida=1), (chamada, "Bash"))
+    evento["message"]["content"][0]["input"] = {"command": comando}
+    return evento
+
+
+def falhou(ident, minuto, chamada):
+    evento = permitido(resultado(ident, minuto, chamada, "Exit code 1"))
+    evento["message"]["content"][0]["is_error"] = True
+    return evento
+
+
+def tentou(n, comando="pytest", deu_erro=True):
+    """A chamada de número `n` e o resultado dela."""
+    devolvido = falhou(f"r{n}", n, f"t{n}") if deu_erro else permitido(resultado(f"r{n}", n, f"t{n}", "ok"))
+    return chamou(f"m{n}", n, f"t{n}", comando), devolvido
+
+
+def compactacoes(quantas, com_resumo=True):
+    """Cada compactação grava a marca e, em seguida, o resumo."""
+    eventos = []
+    for n in range(1, quantas + 1):
+        eventos.append(compactou(f"k{n}", n, 150_000, 20_000))
+        if com_resumo:
+            eventos.append(mensagem(f"u{n}", n, "resumo", origem=None, isCompactSummary=True))
+    return eventos
+
+
+def trocou_o_titulo(ident, minuto):
+    evento = usos(pedido(ident, minuto, saida=1), (f"t-{ident}", "mcp__app__set_session_title"))
+    evento["message"]["content"][0]["input"] = {"title": "🔵 Coding · #1 · busca"}
+    return evento
+
+
+class Sinais(Avaliacao):
+    """Cada sinal do catálogo: o caso que dispara, o que não dispara e o dado ausente."""
+
+    CATALOGO = runpy.run_path(str(EVALUATE.with_name("sinais.py")))["CATALOGO"]
+
+    def sinais(self, *eventos, subagente=()):
+        self.conversa("aaaa1111", pedido("m0", 0, saida=1), *eventos, subagente=subagente)
+        return {s["id"]: s for s in self.avalia_loja()["sinais"]}
+
+    def estado(self, ident, *eventos, subagente=()):
+        return self.sinais(*eventos, subagente=subagente)[ident]["estado"]
+
+    def revisada(self, relatorio_entregue, *decisoes):
+        """Revisão local pela skill, com as decisões que a conversa principal gravou depois."""
+        falas = [fala("d1", 10, "\n".join(decisoes))] if decisoes else []
+        return self.sinais(*falas, subagente=[chama_skill("a1", 1), devolve("a2", 5, relatorio_entregue)])
+
+    def test_linha_do_registro_so_com_sinal_e_configuracao(self):
+        self.conversa("aaaa1111", pedido("m0", 0, saida=1), chamou("m1", 1, "t1"), barrado("r1", 2, "t1"))
+        comando = ("--branch", BRANCH, "--projeto", "loja", "--salva")
+        self.assertNotIn("Registro de sinais:", self.roda(*comando).stdout)
+        configuracao = self.casa / ".gateflow/registro.json"
+        configuracao.write_text(json.dumps({"repositorio": "dono/plugin"}), encoding="utf-8")
+        saida = self.roda(*comando).stdout
+        self.assertIn(f"registro.py\" --recorte {self.registros()[-1]['avaliado_em']}", saida)
+        self.assertNotIn("Registro de sinais:", self.roda(*comando[:-1]).stdout)
+        self.conversa("aaaa1111", pedido("m0", 0, saida=1))
+        self.assertNotIn("Registro de sinais:", self.roda(*comando).stdout)
+
+    def test_achado_sem_decisao_dispara(self):
+        sinal = self.revisada(relatorio_da_skill("impeditivo", "sugestão"), "DECISÃO 1.1: aceito")["decisao-sem-registro"]
+        self.assertEqual(sinal["estado"], "disparado")
+        self.assertEqual((sinal["numeros"]["achados"], sinal["numeros"]["sem_decisao"]), (2, 1))
+
+    def test_todas_as_decisoes_escritas_nao_dispara(self):
+        sinais = self.revisada(relatorio_da_skill("impeditivo", "sugestão"), "DECISÃO 1.1: aceito",
+                               "DECISÃO 1.2: descartado (não reproduz)")
+        self.assertEqual(sinais["decisao-sem-registro"]["estado"], "nao_disparado")
+
+    def test_revisao_sem_achado_ou_sem_revisao_nao_dispara(self):
+        self.assertEqual(self.revisada(relatorio_da_skill())["decisao-sem-registro"]["estado"], "nao_disparado")
+        self.assertEqual(self.estado("decisao-sem-registro"), "nao_disparado")
+
+    def test_relatorio_sem_fecho_e_nao_medido(self):
+        sinal = self.revisada("ACHADO 1.1 · impeditivo · app.py:1\nResumo.")["decisao-sem-registro"]
+        self.assertEqual(sinal["estado"], "nao_medido")
+        self.assertIn("fecho", sinal["motivo"])
+
+    def test_comando_barrado_dispara(self):
+        sinal = self.sinais(chamou("m1", 1, "t1"), barrado("r1", 2, "t1"))["comando-barrado"]
+        self.assertEqual((sinal["estado"], sinal["numeros"]["barrados"]), ("disparado", 1))
+
+    def test_resultado_permitido_ou_sem_ferramenta_nao_dispara(self):
+        self.assertEqual(self.estado("comando-barrado", *tentou(1, deu_erro=False)), "nao_disparado")
+        self.assertEqual(self.estado("comando-barrado"), "nao_disparado")
+
+    def test_resultado_sem_o_campo_de_permissao_e_nao_medido(self):
+        self.assertEqual(self.estado("comando-barrado", chamou("m1", 1, "t1"), resultado("r1", 2, "t1", "ok")),
+                         "nao_medido")
+
+    def test_tarefa_sem_troca_de_titulo_dispara(self):
+        for como in ({"comando": True}, {"skill": "implement-issue"}):
+            with self.subTest(como):
+                sinal = self.sinais(carga("c1", 1, "0.9.0", **como), pedido("m1", 2, saida=1))["titulo-sem-estado"]
+                self.assertEqual((sinal["estado"], sinal["numeros"]["sem_titulo"]), ("disparado", 1))
+                self.assertEqual(sinal["versoes_plugin"], ["0.9.0"])
+
+    def test_tarefa_com_titulo_ou_conversa_de_outra_skill_nao_dispara(self):
+        self.assertEqual(self.estado("titulo-sem-estado", carga("c1", 1, "0.9.0", comando=True),
+                                     trocou_o_titulo("m1", 2)), "nao_disparado")
+        self.assertEqual(self.estado("titulo-sem-estado", carga("c1", 1, "0.9.0"), pedido("m1", 2, saida=1)),
+                         "nao_disparado")
+
+    def test_conversa_sem_carga_do_plugin_e_nao_medido(self):
+        self.assertEqual(self.estado("titulo-sem-estado", pedido("m1", 2, saida=1)), "nao_medido")
+
+    def test_mesma_chamada_com_erro_tres_vezes_dispara(self):
+        sinal = self.sinais(*[e for n in (1, 2, 3) for e in tentou(n)])["erro-repetido"]
+        self.assertEqual(sinal["estado"], "disparado")
+        self.assertEqual((sinal["numeros"]["chamadas_repetidas"], sinal["numeros"]["maior_repeticao"]), (1, 3))
+
+    def test_erro_repetido_conta_no_subagente(self):
+        self.assertEqual(self.estado("erro-repetido", subagente=[e for n in (1, 2, 3) for e in tentou(n)]),
+                         "disparado")
+
+    def test_duas_vezes_chamadas_diferentes_ou_recusa_nao_disparam(self):
+        casos = {"duas vezes": [*tentou(1), *tentou(2), *tentou(3, deu_erro=False)],
+                 "comandos diferentes": [*tentou(1, "a"), *tentou(2, "b"), *tentou(3, "c")],
+                 "recusa de hook": [e for n in (1, 2, 3) for e in (chamou(f"m{n}", n, f"t{n}"),
+                                                                   barrado(f"r{n}", n, f"t{n}"))]}
+        for nome, eventos in casos.items():
+            with self.subTest(nome):
+                self.assertEqual(self.estado("erro-repetido", *eventos), "nao_disparado")
+
+    def test_erro_sem_a_chamada_na_transcricao_nao_soma(self):
+        """Resultado cuja chamada não foi gravada não tem entrada para comparar: três deles não são repetição."""
+        self.assertEqual(self.estado("erro-repetido", chamou("m9", 0, "t9"),
+                                     *[falhou(f"r{n}", n, f"sumida{n}") for n in (1, 2, 3)]), "nao_disparado")
+
+    def test_acerto_no_meio_zera_a_repeticao(self):
+        eventos = [*tentou(1), *tentou(2), *tentou(3, deu_erro=False), *tentou(4), *tentou(5)]
+        sinal = self.sinais(*eventos)["erro-repetido"]
+        self.assertEqual((sinal["estado"], sinal["numeros"]["maior_repeticao"]), ("nao_disparado", 2))
+
+    def test_titulo_trocado_fora_do_formato_nao_e_etapa_pulada(self):
+        troca = trocou_o_titulo("m1", 2)
+        troca["message"]["content"][0]["input"] = {"title": "Coding · #1"}
+        self.assertEqual(self.estado("titulo-sem-estado", carga("c1", 1, "0.9.0", comando=True), troca),
+                         "nao_disparado")
+
+    def test_chamadas_sem_resultado_gravado_e_nao_medido(self):
+        self.assertEqual(self.estado("erro-repetido", chamou("m1", 1, "t1"), chamou("m2", 2, "t2")), "nao_medido")
+
+    def test_oito_compactacoes_disparam(self):
+        sinal = self.sinais(*compactacoes(8))["compactacoes-demais"]
+        self.assertEqual((sinal["estado"], sinal["numeros"]["maior_numa_conversa"]), ("disparado", 8))
+
+    def test_sete_compactacoes_nao_disparam(self):
+        self.assertEqual(self.estado("compactacoes-demais", *compactacoes(7)), "nao_disparado")
+
+    def test_marca_de_compactacao_sem_resumo_e_nao_medido(self):
+        self.assertEqual(self.estado("compactacoes-demais", *compactacoes(8, com_resumo=False)), "nao_medido")
+
+    def test_registro_traz_todo_o_catalogo_e_a_versao_de_onde_disparou(self):
+        self.conversa("bbbb2222", carga("c2", 1, "0.10.0", comando=True), trocou_o_titulo("n1", 2))
+        sinais = self.sinais(carga("c1", 1, "0.9.0", comando=True), pedido("m1", 2, saida=1))
+        self.assertEqual(list(sinais), list(self.CATALOGO))
+        self.assertEqual(self.registros()[-1]["formato"], 3)
+        titulo = sinais["titulo-sem-estado"]
+        self.assertEqual((titulo["versoes_plugin"], titulo["numeros"]["conversas"]), (["0.9.0"], 1))
+        self.assertEqual(titulo["numeros"]["conversas_de_tarefa"], 2)
+        self.assertEqual(sinais["compactacoes-demais"]["versoes_plugin"], ["0.10.0", "0.9.0"])
+
+    def test_catalogo_aponta_arquivo_que_existe(self):
+        raiz = EVALUATE.parents[1]
+        for ident, sinal in self.CATALOGO.items():
+            with self.subTest(ident):
+                self.assertTrue(all(sinal[campo] for campo in ("tipo", "condicao", "arquivo", "validar")))
+                self.assertIn("regra", sinal)
+                self.assertTrue((raiz / sinal["arquivo"]).is_file(), sinal["arquivo"])
+
+    def test_relatorio_lista_o_sinal_com_o_que_validar(self):
+        self.conversa("aaaa1111", carga("c1", 1, "0.9.0", comando=True), chamou("m1", 2, "t1"),
+                      resultado("r1", 3, "t1", "ok"))
+        r = self.roda("--branch", BRANCH, "--projeto", "loja")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("### Sinais de problema", r.stdout)
+        linha = next(x for x in r.stdout.splitlines() if x.startswith("| titulo-sem-estado |"))
+        for trecho in ("etapa pulada", "sem_titulo 1", "0.9.0", "commands/start.md", "set_session_title"):
+            self.assertIn(trecho, linha)
+        self.assertIn("Sinais não medidos", r.stdout)
+        self.assertIn("comando-barrado (", r.stdout)
+        self.assertNotIn("Sinais de problema: nenhum", r.stdout)
+
+    def test_recorte_sem_sinal_diz_nenhum_e_nao_abre_a_secao(self):
+        self.conversa("aaaa1111", carga("c1", 1, "0.9.0", comando=True), trocou_o_titulo("m1", 2),
+                      permitido(resultado("r1", 3, "t-m1", "ok")))
+        r = self.roda("--branch", BRANCH, "--projeto", "loja")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Sinais de problema: nenhum.", r.stdout)
+        self.assertNotIn("### Sinais de problema", r.stdout)
+        self.assertNotIn("Sinais não medidos", r.stdout)
+
+    def test_linha_salva_no_formato_anterior_e_substituida(self):
+        self.sinais()
+        historico = self.casa / ".gateflow/evaluations.jsonl"
+        antiga = {k: v for k, v in self.registros()[-1].items() if k != "sinais"} | {"formato": 2}
+        historico.write_text(json.dumps(antiga, ensure_ascii=False) + "\n", encoding="utf-8")
+        registro = self.avalia_loja()
+        self.assertEqual(len(self.registros()), 1)
+        self.assertEqual((registro["formato"], len(registro["sinais"])), (3, len(self.CATALOGO)))
+
+    def test_skill_manda_nao_analisar_recorte_sem_sinal(self):
+        skill = (EVALUATE.parents[1] / "skills/evaluate/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Sinais de problema: nenhum", skill)
 
 
 if __name__ == "__main__":

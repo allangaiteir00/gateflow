@@ -37,6 +37,7 @@ O plano diz o objetivo da tarefa e o que conta como perda nela. Cabendo em duas 
 - **Teto:** cerca de US$ 1 e 10 minutos por conferência; o projeto pode fixar outro no `CLAUDE.md` ou num guia. Custo dentro dele não conta como perda.
 - **A pergunta vai inteira na conversa:** o que é, as opções, a recomendação e a perda de cada uma. Apontar um arquivo não é perguntar. Decisão, achado ou tarefa citados pelo número vão sempre com o resumo (o que é e o que ficou decidido), na conversa também.
 - O que uma parada já autorizou não se pergunta de novo, e a aprovação que o fluxo já pede (visual, lição, issue nova) continua. Push, corpo e comentário que o fluxo prevê numa PR já aberta não contam como público. O merge é sempre do dev.
+- **Única exceção ao "público pergunta sempre":** sinal de problema do `evaluate` vira issue do plugin sem pergunta, só na máquina de quem o mantém (`~/.gateflow/registro.json`; sem o arquivo, nada é enviado). Quem monta é `tools/registro.py`, sem texto livre nem dado do projeto, com limite por tarefa. Issue com texto livre, correção e PR seguem pedindo o sim.
 - Na PR, `## Decisões e desvios` (**Desvios**, depois **Decisões tomadas**) vem logo abaixo do `Closes`, e `## Acompanhamento` lista o que ficou fora do objetivo. Sem PR (modo Local), vão na evidência.
 
 ## Paradas

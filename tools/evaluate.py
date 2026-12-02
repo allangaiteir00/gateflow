@@ -34,8 +34,15 @@ abertura de sessão; a fatia é ela sobre ela mais as tarefas. A origem do turno
 turnOrigin), não o começo do texto: a fala do dev chega com avisos grudados antes. A mensagem que entra pela fila, no
 meio de um turno, não abre outro. Abriu tarefa o turno com chamada de abrir sessão sem erro, proposta inclusive.
 Regravação é o pedido com mais de 100k de cache escrito.
+Sinais de problema: o catálogo e a conta estão no sinais.py; aqui só se junta, por conversa, o que eles leem. Sem
+dado, o sinal sai "não medido", nunca zero. Erro repetido é a mesma ferramenta com a mesma entrada devolvendo erro
+seguidas vezes, na conversa ou no mesmo subagente: o acerto dela zera a conta, recusa de permissão não é erro e
+resultado sem a chamada gravada não entra. Troca de título é toda chamada de set_session_title, no formato ou não. Conversa de tarefa é a que carregou o comando
+start ou a skill implement-issue.
 --salva grava o texto em ~/.gateflow/evaluations.md e uma linha JSON em ~/.gateflow/evaluations.jsonl;
-reavaliar o mesmo recorte do mesmo projeto substitui a linha.
+reavaliar o mesmo recorte do mesmo projeto substitui a linha. Com sinal disparado e o registro ligado
+(~/.gateflow/registro.json, só de quem mantém o plugin), imprime a linha `Registro de sinais:` com o comando do
+registro.py para esse recorte; sem a configuração, a saída não muda.
 """
 
 import argparse
@@ -51,6 +58,8 @@ from datetime import datetime
 from pathlib import Path
 
 from context import primeiro_pedido
+from registro import repositorio
+from sinais import CATALOGO, mede
 
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
@@ -75,6 +84,9 @@ BASES = {"main", "master", "develop"} | SEM_BRANCH
 # texto que o próprio plugin carrega na conversa: o caminho da instalação traz a versão
 CARREGADO = re.compile(r"(?:^Base directory for this skill: |Pasta do plugin: `)[^`\n]*?"
                        r"plugins[\\/]cache[\\/][^\\/`\n]+[\\/]gateflow[\\/](\d+\.\d+\.\d+)")
+# o que o comando start e a skill implement-issue carregam: a conversa conduz uma tarefa
+DE_TAREFA = re.compile(r"Pasta do plugin: `|^Base directory for this skill: [^\n]*[\\/]skills[\\/]implement-issue\s*$",
+                       re.M)
 WORKTREE = re.compile(r"/\.claude/worktrees/([^/]+)")
 # texto que chega como mensagem do usuário sem ter sido digitado pelo dev
 AUTOMATICO = re.compile(r"<(task-notification|side-sessions-event|ci-monitor-event|local-command-|artifact-)")
@@ -650,22 +662,28 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
         return True
 
     # linha do tempo dos estados, pelas trocas de título da própria conversa
-    marcos, titulo = [], sessao[:8]
+    marcos, titulo, trocas = [], sessao[:8], 0
     for e in principal:
         titulo = e.get("customTitle") or e.get("aiTitle") or titulo
         for x in blocos(e):
             if x.get("type") == "tool_use" and str(x.get("name")).endswith("set_session_title"):
+                trocas += 1
                 r = re.match(rf"\s*([{EMOJIS}] [^·]+?)\s*·", str((x.get("input") or {}).get("title")))
                 if r:
                     marcos.append((hora(e["timestamp"]), r[1]))
     cargas = [(hora(e["timestamp"]), v) for e in principal if (v := versao_carregada(e))]
     primeira = cargas[0][1] if cargas else "desconhecida"
+    de_tarefa = any(versao_carregada(e) and DE_TAREFA.search(texto_de(e)) for e in principal)
 
     s, agentes, trabalho = collections.Counter(), collections.Counter(), []
     desta = collections.defaultdict(set)
     custos, tipos = collections.defaultdict(collections.Counter), collections.Counter()
     ferramentas, execucoes = collections.defaultdict(collections.Counter), collections.defaultdict(set)
     chamadas = {x.get("id"): str(x.get("name")) for _, _, e in eventos for x in blocos(e) if x.get("type") == "tool_use"}
+    entradas = {x.get("id"): json.dumps(x.get("input"), sort_keys=True, default=str)
+                for _, _, e in eventos for x in blocos(e) if x.get("type") == "tool_use"}
+    # o que os sinais leem: chamadas, resultados, os que trazem a decisão de permissão, erros por chamada igual
+    lido, erros, seguidos = collections.Counter(), collections.Counter(), collections.Counter()
     devolvidos, compactacoes, horarios, contados = set(), {}, [], set()
     do_revisor, custo_execucao, falas = collections.defaultdict(list), collections.Counter(), []
     decididas = {x.get("id") for agente, _, e in eventos if agente == "principal" for x in blocos(e)
@@ -698,8 +716,11 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             c = ev.get("compactMetadata") or {}
             compactacoes[ev.get("uuid") or t] = (t, {"automatica": c.get("trigger") == "auto",
                                                      "antes": c.get("preTokens"), "depois": c.get("postTokens")})
+        if agente == "principal" and ev.get("isCompactSummary"):
+            lido["resumos"] += 1
         m = ev.get("message") or {}
         for x in blocos(ev):
+            lido["usos"] += x.get("type") == "tool_use"
             if acompanha and x.get("type") == "tool_use" and x.get("name") in ("Agent", "Task"):
                 agentes[str((x.get("input") or {}).get("subagent_type") or "geral")] += 1
             elif x.get("type") == "tool_result":
@@ -715,6 +736,14 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
                 d = ev.get("permissionDecision")
                 if isinstance(d, dict) and (d.get("decision"), d.get("source")) == ("reject", "hook"):
                     s["barrados"] += 1
+                lido.update(resultados=1, com_permissao=isinstance(d, dict))
+                # sem a chamada gravada não há entrada para comparar; o acerto da mesma chamada zera a sequência
+                igual = (execucao, chamadas[ident], entradas[ident]) if ident in entradas else None
+                if igual and not x.get("is_error"):
+                    seguidos[igual] = 0
+                elif igual and not (isinstance(d, dict) and d.get("decision") == "reject"):
+                    seguidos[igual] += 1
+                    erros[igual] = max(erros[igual], seguidos[igual])
                 partes = partes_de(x.get("content"))
                 ferramentas[chamadas.get(ident, "desconhecida")].update(
                     resultados=1, imagens=sum(y.get("type") == "image" for y in partes),
@@ -803,7 +832,12 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
             "id": sessao, "titulo": titulo[:60], "s": s, "agentes": agentes, "respostas": respostas,
             "inicio": min(horarios), "fim": max(horarios),
             "inicial": min(pedidos, key=lambda x: x["quando"])["tokens"] if pedidos else None,
-            "compactacoes": [c for _, c in sorted(compactacoes.values(), key=lambda x: x[0])]})
+            "compactacoes": [c for _, c in sorted(compactacoes.values(), key=lambda x: x[0])],
+            "sinais": {"revisao": rendimento(chamadas_revisao) if chamadas_revisao else None,
+                       "usos": lido["usos"], "resultados": lido["resultados"], "com_permissao": lido["com_permissao"],
+                       "barrados": s["barrados"], "erros": sorted(erros.values()), "carregou": bool(cargas),
+                       "de_tarefa": de_tarefa, "titulos": trocas, "marcas": len(compactacoes),
+                       "resumos": lido["resumos"], "versoes": sorted(desta["versoes"])}})
 
 aviso = (f"A branch também aparece fora do projeto, sem contar: {', '.join(topos(alheias))} (--projeto <pasta>)."
          if alheias else "")
@@ -988,6 +1022,20 @@ saida += tabela("Tempo (min)", ("conversa", "corrido", "ativo", "esperando o dev
 saida += tabela("Tempo por estado do título (min)", ("estado", "ativo", "esperando o dev"), [
     (e, minutos(s["ativo"]), minutos(s["espera"]))
     for e, s in sorted(estados.items(), key=lambda x: -(x[1]["ativo"] + x[1]["espera"]))])
+sinais = mede([c["sinais"] for c in por_conversa])
+disparados = [x for x in sinais if x["estado"] == "disparado"]
+if disparados:
+    saida += tabela("Sinais de problema",
+                    ("sinal", "tipo", "números", "versão do plugin", "arquivo", "regra", "como validar"),
+                    [(x["id"], CATALOGO[x["id"]]["tipo"], ", ".join(f"{k} {v}" for k, v in x["numeros"].items()),
+                      ", ".join(x["versoes_plugin"]) or "-", CATALOGO[x["id"]]["arquivo"],
+                      CATALOGO[x["id"]]["regra"] or "-", CATALOGO[x["id"]]["validar"]) for x in disparados])
+    saida += ["", "Sinal é indício para olhar, não prova de erro."]
+else:
+    saida += ["", "Sinais de problema: nenhum."]
+sem_medida = [f"{x['id']} ({x['motivo']})" for x in sinais if x["estado"] == "nao_medido"]
+if sem_medida:
+    saida.append(f"Sinais não medidos (dado ausente ou formato desconhecido; não é zero): {'; '.join(sem_medida)}.")
 agentes = sum((c["agentes"] for c in por_conversa), collections.Counter())
 maior_contexto = max(c["s"]["contexto"] for c in por_conversa)
 contadas = sorted(c["id"] for c in por_conversa)
@@ -1052,8 +1100,9 @@ if a.salva:
     historico = destino.with_suffix(".jsonl")
     # onda e corte só entram na chave quando usados: as linhas antigas continuam sendo substituídas
     extras = [f"{nome}={valor}" for nome, valor in (("onda", GERENCIADOR), ("ate", corte)) if valor]
+    avaliado_em = datetime.now().astimezone().isoformat(timespec="seconds")
     grava_registro(historico, {
-        "formato": 2,
+        "formato": 3,
         "chave": "|".join((a.branch or "", a.dia or "", sessoes, filtro, *extras)),
         "tipo": "branch" if a.branch else "dia" if a.dia else "onda" if a.onda else "sessao",
         "alvo": alvo,
@@ -1065,7 +1114,7 @@ if a.salva:
         "branches": [a.branch] if a.branch else sorted(registrado["branches"]),
         "versoes_plugin": versoes,
         "modelos": modelos,
-        "avaliado_em": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "avaliado_em": avaliado_em,
         "total": medidas(total),
         "por_estado": {e: medidas(s) for e, s in estados.items()},
         "conversas": contadas,
@@ -1085,5 +1134,9 @@ if a.salva:
         "revisao": revisao,
         "agentes": dict(agentes),
         "barrados": total["barrados"],
+        "sinais": sinais,
     })
     print(f"\nsalvo em {destino} e {historico}")
+    if disparados and repositorio():
+        print(f'Registro de sinais: python "{Path(__file__).with_name("registro.py").as_posix()}" '
+              f"--recorte {avaliado_em}")
