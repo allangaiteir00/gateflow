@@ -291,7 +291,7 @@ do código nem dos guias; não haver lição é resposta válida. Lição do **p
 dado pessoal. O arquivo vai até 4 000 caracteres: cheio, junte ou troque uma antiga. Onde lição e
 guia divergem, vale o guia. Lição de **processo** (valeria em qualquer projeto) não entra no arquivo:
 é proposta ao plugin, com arquivo, seção e texto, sem nome de projeto, aplicada na pasta fonte ou
-aberta como issue do plugin só com o sim. **Nada é gravado sem o dev ver o texto**: ele vai na
+aberta como issue do plugin só com o sim (o sinal do `evaluate` é exceção: seção 10). **Nada é gravado sem o dev ver o texto**: ele vai na
 evidência, e o arquivo só muda depois da aprovação.
 
 ## 9. Depois da PR aberta: responder à revisão sem se desviar do escopo
@@ -323,7 +323,9 @@ cedo demais arrisca errar a forma do helper.
 **"Documentar" é comentar na PR — não é abrir issue nova por conta própria.** Abrir issue é ação
 **pública** (visível pro time, consome número, gera notificação). Só abra issue de acompanhamento com
 pedido explícito do dev ou depois de perguntar — "corrija os pontos da revisão" é ambíguo entre
-aplicar a correção e registrar a dívida.
+aplicar a correção e registrar a dívida. Única exceção: o sinal de problema do `evaluate`, que
+`tools/registro.py` registra sem texto livre e só na máquina de quem mantém o plugin (`rules.md`,
+"Decisões").
 
 ## Resumo — checklist
 
