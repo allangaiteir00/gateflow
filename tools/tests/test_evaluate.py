@@ -1427,6 +1427,15 @@ class Sinais(Avaliacao):
         self.assertEqual(self.estado("titulo-sem-estado", carga("c1", 1, "0.9.0"), pedido("m1", 2, saida=1)),
                          "nao_disparado")
 
+    def test_conversa_sem_a_ferramenta_de_titulo_nao_dispara(self):
+        # `claude -p` (a tarefa da fila) não tem `set_session_title`: o estado vai no plano
+        na_fila = {"entrypoint": "sdk-cli"}
+        self.assertEqual(self.estado("titulo-sem-estado", carga("c1", 1, "0.9.0", comando=True, **na_fila),
+                                     mensagem("u1", 2, **na_fila)), "nao_disparado")
+        # retomada no app, a conversa passa a ter a ferramenta
+        self.assertEqual(self.estado("titulo-sem-estado", carga("c1", 1, "0.9.0", comando=True, **na_fila),
+                                     mensagem("u1", 2, entrypoint="claude-desktop")), "disparado")
+
     def test_conversa_sem_carga_do_plugin_e_nao_medido(self):
         self.assertEqual(self.estado("titulo-sem-estado", pedido("m1", 2, saida=1)), "nao_medido")
 

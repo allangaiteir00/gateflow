@@ -38,12 +38,14 @@ CATALOGO = {
     },
     "titulo-sem-estado": {
         "tipo": "etapa pulada",
-        "condicao": "conversa que carregou o `start` ou o `implement-issue` e não trocou o título nenhuma vez",
+        "condicao": "conversa que carregou o `start` ou o `implement-issue`, tinha a ferramenta de título e não "
+                    "trocou o título nenhuma vez",
         "arquivo": "commands/start.md",
         "regra": "§3: o título muda a cada fase, com `set_session_title`",
         "numeros": ("conversas_de_tarefa", "sem_titulo"),
         "validar": "procure `set_session_title` na transcrição: sem chamada, veja se a ferramenta existia na "
-                   "sessão (ToolSearch) ou se a conversa só continuou uma tarefa de outra",
+                   "sessão (ToolSearch) ou se a conversa só continuou uma tarefa de outra; a de `claude -p` (a "
+                   "tarefa da fila) não tem a ferramenta e não é medida",
     },
     "erro-repetido": {
         "tipo": "erro repetido",
@@ -87,7 +89,7 @@ def _barrado(c):
 def _titulo(c):
     if not c["carregou"]:
         return "conversa sem o texto que o plugin carrega: não dá para saber se é de tarefa"
-    if not c["de_tarefa"]:
+    if not c["de_tarefa"] or c["sem_ferramenta"]:  # no `claude -p` o estado vai no plano, que a fila lê
         return None
     return c["titulos"] == 0, {"conversas_de_tarefa": 1, "sem_titulo": int(c["titulos"] == 0)}
 
