@@ -3,6 +3,8 @@
   python retomada.py        (a entrada do hook, em JSON, vem pela stdin)
 Procura o plano em todos os worktrees do repositório. Sem tarefa em andamento não imprime nada, e o
 código de saída é sempre 0: roda em qualquer repositório de quem instala e não pode atrapalhar.
+Depois do aviso, havendo plano no repositório, solta o avalia_terminadas.py, que avalia a tarefa terminada
+sem avaliação, e termina sem esperar por ele.
 """
 
 import json
@@ -78,17 +80,21 @@ def concluido(estado):
     return estado.startswith("✅") or bool(re.match(r"\W*(merged|done)\b", estado, re.I))
 
 
-def em_andamento(pasta):
-    """Planos ainda abertos e fora do git, em qualquer worktree, do mais novo ao mais antigo."""
+def raizes(pasta):
+    """A árvore atual e os worktrees do repositório; vazio fora de um."""
     topo = git(pasta, "rev-parse", "--show-toplevel").strip()
     if not topo:
         return []
     lista = git(pasta, "worktree", "list", "--porcelain").splitlines()
     outros = [linha.removeprefix("worktree ") for linha in lista if linha.startswith("worktree ")]
     # em submódulo, o git lista a pasta do git no lugar da árvore atual: o topo entra à parte
-    raizes = {Path(r).resolve(): Path(r) for r in (topo, *outros)}
+    return list({Path(r).resolve(): Path(r) for r in (topo, *outros)}.values())
+
+
+def em_andamento(pasta, arvores=None):
+    """Planos ainda abertos e fora do git, em qualquer worktree, do mais novo ao mais antigo."""
     planos = []
-    for raiz in raizes.values():
+    for raiz in raizes(pasta) if arvores is None else arvores:
         abertos = {}
         for arquivo in raiz.glob("temp/plano-*.md"):
             try:
@@ -110,8 +116,8 @@ def branch_do(plano):
     return (plano["campos"].get("Branch", "").split() or [""])[0]
 
 
-def resumo(pasta):
-    planos = em_andamento(pasta)
+def resumo(pasta, arvores=None):
+    planos = em_andamento(pasta, arvores)
     if not planos:
         return ""
     atual = git(pasta, "branch", "--show-current").strip()
@@ -137,16 +143,38 @@ def resumo(pasta):
     return "\n".join(linhas)
 
 
+def avalia_terminadas(pasta, arvores):
+    """Solta o avalia_terminadas.py e não espera: a avaliação da tarefa terminada não segura o início da sessão.
+    Só com plano no repositório; o aviso já foi impresso, e erro aqui não o alcança."""
+    try:
+        programa = Path(__file__).resolve().with_name("avalia_terminadas.py")
+        if not programa.is_file() or not any(
+                True for raiz in arvores for padrao in ("temp/plano-*.md", "temp/fila/*/temp/plano-*.md")
+                for _ in raiz.glob(padrao)):
+            return
+        # no Windows, sem janela e não "destacado": o git e o evaluate.py herdam o console escondido
+        solto = ({"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
+                 if os.name == "nt" else {"start_new_session": True})
+        # fora da pasta do projeto, para não a segurar; nada herdado, para o hook terminar sem esperar por ele
+        subprocess.Popen([sys.executable, "-I", str(programa), str(pasta)], cwd=programa.parent, close_fds=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **solto)
+    except Exception:
+        pass
+
+
 def principal():
     try:
         entrada = json.loads(sys.stdin.buffer.read().decode("utf-8-sig", "replace"))
         pasta = entrada["cwd"]
     except (ValueError, TypeError, KeyError):
         pasta = os.getcwd()
-    texto = resumo(pasta)
+    arvores = raizes(pasta)
+    texto = resumo(pasta, arvores)
     if texto:
         # ensure_ascii (o padrão): a saída não depende da página de código do Windows
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": texto}}))
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": texto}}),
+              flush=True)
+    avalia_terminadas(pasta, arvores)
 
 
 if __name__ == "__main__":

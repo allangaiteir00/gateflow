@@ -6,11 +6,16 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 import unittest
 from unittest import mock
 
 from apoio import REPOSITORIO, TOOLS, Caso, shells
+from test_evaluate import pedido
+
+POPEN_REAL = subprocess.Popen
+PROGRAMA = TOOLS / "avalia_terminadas.py"
 
 BRANCH = "feat/14-x"
 HOOKS = json.loads((REPOSITORIO / "hooks/hooks.json").read_text(encoding="utf-8"))
@@ -26,6 +31,20 @@ class Base(Caso):
     def setUp(self):
         super().setUp()
         self.projeto = self.repo()
+        # o programa que o hook solta não roda aqui: fica só o chamado
+        self.soltos = []
+        self.ao_soltar = None
+        troca = mock.patch("subprocess.Popen", self._popen)
+        troca.start()
+        self.addCleanup(troca.stop)
+
+    def _popen(self, cmd, *args, **kwargs):
+        if not any(str(x).endswith(PROGRAMA.name) for x in cmd):
+            return POPEN_REAL(cmd, *args, **kwargs)
+        self.soltos.append((cmd, kwargs))
+        if self.ao_soltar:
+            raise self.ao_soltar
+        return mock.Mock()
 
     def poe(self, texto=None, raiz=None, nome="plano-14.md"):
         return self.escreve(raiz or self.projeto, f"temp/{nome}", plano() if texto is None else texto)
@@ -217,6 +236,67 @@ class Retomada(Base):
         for numero in ("1", "2", "3"):
             self.poe(plano(numero=numero, passo="x" * 3000), nome=f"plano-{numero}.md")
         self.assertLess(len(self.inicia()), 3000)
+
+
+class AvaliacaoDaTerminada(Base):
+    """O hook só solta o programa: o início da sessão não espera a avaliação nem muda por causa dela."""
+
+    def test_com_plano_solta_o_programa_sem_esperar(self):
+        self.branch()
+        self.poe()
+        antes = self.inicia()
+        (cmd, opcoes), = self.soltos
+        self.assertEqual(cmd, [sys.executable, "-I", str(PROGRAMA), str(self.projeto)])
+        for nome in ("stdin", "stdout", "stderr"):
+            self.assertEqual(opcoes[nome], subprocess.DEVNULL)
+        self.assertNotEqual(opcoes["cwd"].resolve(), self.projeto)
+        self.assertIn("a branch atual tem uma tarefa em andamento", antes)
+
+    def test_o_aviso_e_o_mesmo_com_o_programa_falhando_ao_abrir(self):
+        self.branch()
+        self.poe()
+        esperado = self.inicia()
+        self.ao_soltar = OSError("sem processo")
+        self.assertEqual(self.inicia(), esperado)
+        self.assertEqual(len(self.soltos), 2)
+
+    def test_tarefa_concluida_ou_guardada_pela_fila_solta_e_nao_avisa(self):
+        for nome, pasta in (("concluída", "temp"), ("guardada pela fila", "temp/fila/14/temp")):
+            with self.subTest(nome):
+                self.soltos.clear()
+                arquivo = self.escreve(self.projeto, f"{pasta}/plano-14.md", plano(estado="✅ Merged"))
+                self.assertEqual(self.inicia(), "")
+                self.assertEqual(len(self.soltos), 1)
+                arquivo.unlink()
+
+    def test_sem_plano_nada_e_solto(self):
+        self.escreve(self.projeto, "temp/nota.md", "texto\n")
+        solta = self.tmp / "solta"
+        self.poe(raiz=solta)
+        for cwd in (self.projeto, solta):
+            with self.subTest(cwd.name):
+                self.assertEqual(self.inicia(cwd), "")
+                self.assertEqual(self.soltos, [])
+
+    def test_pelo_comando_do_hook_a_tarefa_terminada_passa_a_constar_no_registro(self):
+        self.poe(plano(estado="✅ Merged"))
+        evento = pedido("a-1", 1, cwd=str(self.projeto), branch=BRANCH, entrada=10, saida=5)
+        self.escreve(self.casa, ".claude/projects/exemplo/aaaa1111.jsonl",
+                     json.dumps(evento, separators=(",", ":")) + "\n")
+        registro, trava = (self.casa / ".gateflow" / n for n in ("evaluations.jsonl", "avaliacao-no-inicio.lock"))
+        entrada = json.dumps({"cwd": str(self.projeto), "source": "startup"}).encode()
+        for nome, comando in shells(COMANDO, REPOSITORIO).items():
+            with self.subTest(nome):
+                registro.unlink(missing_ok=True)
+                r = subprocess.run(comando, input=entrada, capture_output=True, cwd=self.projeto, timeout=60,
+                                   env=dict(os.environ))
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
+                limite = time.time() + 60
+                while time.time() < limite and (trava.exists() or not registro.is_file()):
+                    time.sleep(0.2)
+                self.assertFalse(trava.exists(), "o programa solto não terminou")
+                linha, = registro.read_text(encoding="utf-8").splitlines()
+                self.assertEqual(json.loads(linha)["branches"], [BRANCH])
 
 
 class Contrato(Base):
