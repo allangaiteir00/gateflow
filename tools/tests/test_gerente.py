@@ -631,7 +631,7 @@ class Resumo(CasoGerente):
         self.assertIn("título: 🟡 · fila · 1/1 concluída(s) · 1 pendência(s)", saida)
         saida = self.gerente("encerra")
         self.assertIn(f"entregue: #2 · tarefa 2 · {URL}/pull/52", saida)
-        self.assertIn("título: ✅ · fila · encerrada · 1 entregue(s), 1 pendência(s)", saida)
+        self.assertIn("título: ✅ · fila · encerrada · 1 entregue(s) · 1 pendência(s)", saida)
 
 
 class PodeAbrir(CasoGerente):
