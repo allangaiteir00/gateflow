@@ -165,7 +165,7 @@ Closes #107
 
 ## Pendências
 
-- [ ] conferência · agente · na primeira tarefa rodada pela fila com a versão que levar esta correção, rodar o `evaluate` e conferir que `titulo-sem-estado` não dispara; anotar o resultado na #100
+- [ ] espera · agente · na primeira tarefa rodada pela fila com a versão que levar esta correção, rodar o `evaluate` e conferir que `titulo-sem-estado` não dispara; anotar o resultado na #100
 - [ ] ação do dev · dev · na liberação que levar esta correção, rodar `python tools/registro.py --correcao titulo-sem-estado=X.Y.Z`
 
 ## Evidência
