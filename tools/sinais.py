@@ -34,8 +34,8 @@ CATALOGO = {
         "regra": "push e PR de tarefa passam pelo `checks.py pr`; `tools/tests/test_portao.py`",
         "numeros": ("barrados",),
         "validar": "veja na transcrição o comando recusado e o motivo: recusa que começa por `gateflow:` e lista "
-                   "bloqueios é o portão funcionando; recusa de outro hook, ou de comando que devia passar, é o "
-                   "que investigar",
+                   "bloqueios é o portão funcionando, e aí veja se foi o roteiro que levou ao comando barrado; "
+                   "recusa de outro hook, ou de comando que devia passar, é o que investigar",
     },
     "titulo-sem-estado": {
         "tipo": "etapa pulada",
