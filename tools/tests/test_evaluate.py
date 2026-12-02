@@ -771,10 +771,10 @@ def relatorio_da_skill(*classes):
     return "\n\n".join([*achados, f"REVISÃO · code-review · achados: {len(classes)} · OK"])
 
 
-def roda_decisao(ident, minuto, comando, saida, erro=False):
-    """A conversa principal chamando o Bash e o que ele devolveu."""
+def roda_decisao(ident, minuto, comando, saida, erro=False, ferramenta="Bash"):
+    """A conversa principal chamando o terminal e o que ele devolveu."""
     chamada = pedido(ident, minuto, saida=1)
-    chamada["message"]["content"] = [{"type": "tool_use", "id": f"b-{ident}", "name": "Bash",
+    chamada["message"]["content"] = [{"type": "tool_use", "id": f"b-{ident}", "name": ferramenta,
                                       "input": {"command": comando}}]
     devolvido = {"type": "user", "uuid": f"r-{ident}", "timestamp": hora(minuto), "cwd": LOJA, "gitBranch": BRANCH,
                  "message": {"content": [{"type": "tool_result", "tool_use_id": f"b-{ident}", "content": saida,
@@ -895,8 +895,8 @@ class RendimentoDaRevisao(Avaliacao):
     DECIDE = 'python "C:/plugin/tools/checks.py" decisao "1.1: aceito · falta o teste · teste escrito"'
     LINHA = "DECISÃO 1.1: aceito · falta o teste · teste escrito"
 
-    def decidido_por(self, comando, saida, erro=False):
-        principal = [pedido("m1", 0, saida=1), *roda_decisao("m2", 6, comando, saida, erro)]
+    def decidido_por(self, comando, saida, erro=False, ferramenta="Bash"):
+        principal = [pedido("m1", 0, saida=1), *roda_decisao("m2", 6, comando, saida, erro, ferramenta)]
         return self.revisao(principal, [devolve("a1", 1, relatorio("1", "sugestão"))])[self.REVISOR]
 
     def test_decisao_gravada_pelo_comando_conta(self):
@@ -920,6 +920,16 @@ class RendimentoDaRevisao(Avaliacao):
                         'python tools/checks.py decisao "1.1: aceito · falta o teste do d\'água · teste escrito"'):
             with self.subTest(comando):
                 self.assertEqual(self.contagem(self.decidido_por(comando, self.LINHA)), (1, 0, 1, 0, 0))
+
+    def test_decisao_gravada_junto_de_outro_comando_conta(self):
+        comando = 'git commit -q -m "fix: ajuste" && git log --oneline -1 && ' + self.DECIDE + " ; echo iniciou"
+        saida = "54a18c8 fix: ajuste\r\n" + self.LINHA + "\r\niniciou"
+        self.assertEqual(self.contagem(self.decidido_por(comando, saida)), (1, 0, 1, 0, 0))
+
+    def test_decisao_gravada_pelo_powershell_conta(self):
+        self.assertEqual(self.contagem(self.decidido_por(self.DECIDE, self.LINHA, ferramenta="PowerShell")),
+                         (1, 0, 1, 0, 0))
+        self.assertEqual(self.contagem(self.decidido_por(self.DECIDE, self.LINHA, ferramenta="Read")), (1, 0, 0, 0, 1))
 
     def test_comando_de_subagente_nao_conta(self):
         chamada, devolvido = roda_decisao("a2", 6, self.DECIDE, self.LINHA)

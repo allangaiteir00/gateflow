@@ -20,7 +20,7 @@ A versão do plugin é a do caminho do texto que ele carregou na conversa; sem e
 Rendimento da revisão: revisor é o subagente que chamou a skill code-review (e, no histórico, o
 multi-angle-reviewer); o custo dele soma o dos subagentes que ele abriu. Os achados saem das linhas ACHADO e REVISÃO
 do relatório; aceito e descartado, das linhas "DECISÃO <número>: aceito|descartado" da conversa principal (texto
-gravado ou saída, sem erro, do comando `checks.py decisao` que ela chamou), ligadas ao relatório mais recente já
+gravado ou saída, sem erro, do comando `checks.py decisao` que ela chamou pelo terminal), ligadas ao relatório mais recente já
 entregue com aquele número na mesma conversa. Rodada é um lote: abre outra a chamada que
 começa depois de outra do lote terminar.
 Comando barrado por hook é o resultado cujo evento traz permissionDecision de recusa com origem hook; o texto do
@@ -111,8 +111,9 @@ ACHADO = re.compile(r"ACHADO (\d+\.\d+)\s*·\s*(impeditivo|sugestão)\b", re.I)
 FECHO = re.compile(r"REVISÃO\s*·\s*(?:code-review|ângulo\s+(\d+(?:\s*\+\s*\d+)*))\s*·\s*achados:\s*(\d+)", re.I)
 DECISAO = re.compile(r"DECISÃO (\d+\.\d+)\s*:\s*(aceito|descartado)\b", re.I)
 MARCACAO = re.compile(r"^(?:\s|[>#-]|\d+[.)]\s)+")
-# o comando que grava as decisões (tools/checks.py decisao), com prefixo ou redirecionamento à vontade;
-# o que conta é a saída: sem erro e só com linhas DECISÃO no formato do comando
+# o comando que grava as decisões (tools/checks.py decisao), sozinho ou junto de outros na mesma chamada do
+# terminal; da saída sem erro contam as linhas no formato do comando, e uma DECISÃO fora dele anula a saída
+TERMINAIS = ("Bash", "PowerShell")
 COMANDO_DE_DECISAO = re.compile(r"""(?:py|python[\d.]*)\s+["']?[^\s"']*checks\.py["']?\s+decisao\b""")
 LINHA_DE_DECISAO = re.compile(r"DECISÃO \d+\.\d+: (?:aceito|descartado) · \S.* · \S.*")
 
@@ -689,7 +690,7 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
     devolvidos, compactacoes, horarios, contados = set(), {}, [], set()
     do_revisor, custo_execucao, falas = collections.defaultdict(list), collections.Counter(), []
     decididas = {x.get("id") for agente, _, e in eventos if agente == "principal" for x in blocos(e)
-                 if x.get("type") == "tool_use" and x.get("name") == "Bash"
+                 if x.get("type") == "tool_use" and x.get("name") in TERMINAIS
                  and COMANDO_DE_DECISAO.search(str((x.get("input") or {}).get("command") or ""))}
     respostas = []
     for agente, execucao, ev in eventos:
@@ -732,9 +733,9 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
                 devolvidos.add(ident)
                 if ident in decididas and not x.get("is_error"):
                     saida = "\n".join(str(y.get("text") or "") for y in partes_de(x.get("content")))
-                    linhas = [s.strip() for s in saida.splitlines() if s.strip()]
+                    linhas = [s.strip() for s in saida.splitlines() if s.strip().startswith("DECISÃO")]
                     if linhas and all(LINHA_DE_DECISAO.fullmatch(s) for s in linhas):
-                        falas.append((saida, t))
+                        falas.append(("\n".join(linhas), t))
                 d = ev.get("permissionDecision")
                 if isinstance(d, dict) and (d.get("decision"), d.get("source")) == ("reject", "hook"):
                     s["barrados"] += 1
