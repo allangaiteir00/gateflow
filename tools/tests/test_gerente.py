@@ -463,7 +463,7 @@ class Paradas(CasoGerente):
             "```\n# comentário\n```\n## Detalhes\nFORA\n"))
         saida = self.abre(2)
         self.assertIn("\n  > Evidência: Z\n  > Você decide: ### Opção A\n  > perde tempo\n  > ```\n  > # comentário"
-                      "\n  > ```\ncom você", saida)
+                      "\n  > ```\nresumo:", saida)
         self.assertNotIn("veio sem", saida)
 
     def test_o_modelo_da_referencia_traz_os_blocos_que_o_programa_recorta(self):

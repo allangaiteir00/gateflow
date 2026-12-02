@@ -67,7 +67,7 @@ SEM_PROCESSO = 60  # segundos para o turno recém-gravado ganhar um processo
 RELATORIO = 1500  # caracteres do relatório do turno que o chat da fila mostra
 # títulos do modelo de `references/parada-da-fila.md`, na ordem, e os caracteres que o chat mostra de cada bloco
 BLOCOS = (("Pediu", 300), ("Entregou", 300), ("Evidência", 300), ("Você decide", 600))
-TITULO = re.compile(r"\s*(#{1,6})\s+[*_]*(.*?)[\s:*_#?.]*")
+TITULO_DE_BLOCO = re.compile(r"\s*(#{1,6})\s+[*_]*(.*?)[\s:*_#?.]*")
 ETAPA = 80  # caracteres do próximo passo que o quadro mostra
 NO_TITULO = 30  # caracteres da etapa de cada tarefa no título da sessão da fila
 TITULO = 200  # caracteres do título inteiro
@@ -225,7 +225,7 @@ def blocos(texto):
     for linha in texto.splitlines():
         if linha.lstrip().startswith("```"):
             cerca = not cerca
-        titulo = None if cerca else TITULO.fullmatch(linha)
+        titulo = None if cerca else TITULO_DE_BLOCO.fullmatch(linha)
         nome = nomes.get(sem_acento(titulo[2])) if titulo else None
         # subtítulo dentro do bloco (`### Opção A`) é conteúdo dele; título do mesmo nível, ou de um bloco, fecha
         if titulo and (nome or not atual or len(titulo[1]) <= nivel):
