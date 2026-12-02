@@ -2,6 +2,14 @@
 
 Uma seção `## X.Y.Z · AAAA-MM-DD` por versão liberada, a mais nova em cima. Ela é escrita na branch da versão ([guia de PR](docs/conventions/pr_guide.md)) e vira a nota do release. As versões até a 0.8.0 não têm tag.
 
+## 0.12.0 · 2026-12-02
+
+A fila mostra o que está fazendo
+- Cada tarefa que roda aparece no quadro da fila com o estado, a etapa e há quanto tempo, lidos do plano, sem ler conversa e sem modelo. `sessao <n> --para` interrompe o turno e deixa a tarefa com o dev.
+- A saída do `gerente.py` termina com um resumo fixo (`resumo:`, `rodando:`, `com você:`, `esperando:`) e o título da sessão da fila leva o mesmo resumo, com a etapa de cada tarefa. Fila terminada avisa `Fila concluída` com o que foi entregue e o chat para de acompanhar.
+- A parada da fila chega em quatro blocos curtos (Pediu, Entregou, Evidência, Você decide); consumo e detalhes ficam no arquivo da parada (`references/parada-da-fila.md`).
+- O sinal `titulo-sem-estado` deixa de medir a conversa que só rodou em `claude -p`, onde a ferramenta de título não existe.
+
 ## 0.11.0 · 2026-12-02
 
 O gateflow aprende com as próprias tarefas
