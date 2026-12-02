@@ -417,8 +417,18 @@ class Correcao(Prova):
         self.assertTrue(comentario.startswith("Correção na versão `0.11.0`"), comentario)
         self.assertIn("já", self.corrige("0.11.0"))
         self.assertEqual(len(self.issues[7]["comments"]), 1)
-        self.corrige("0.12.0")
+        self.assertIn("no lugar da 0.11.0", self.corrige("0.12.0"))
         self.assertEqual(len(self.issues[7]["comments"]), 2)
+
+    def test_correcao_ou_situacao_junto_do_registro_e_erro_sem_escrita(self):
+        self.ocorre("0.10.0")
+        antes = len(self.escritas())
+        for args in (("--correcao", f"{self.SINAL}=0.11.0", "--etiqueta", "erro-repetido=a-validar"),
+                     ("--situacao", "--recorte", "2026-12-02T10:01:00-03:00")):
+            with self.subTest(args):
+                r = self.roda("registro.py", *args)
+                self.assertNotEqual(r.codigo, 0, r.saida)
+                self.assertEqual(len(self.escritas()), antes)
 
     def test_correcao_mal_escrita_sem_issue_ou_sem_github_e_erro_sem_escrita(self):
         self.ocorre("0.10.0")
@@ -519,6 +529,24 @@ class Situacao(Prova):
         saida = self.situacao()
         self.assertIn("sem dados suficientes (2 de 3", saida)
         self.assertNotIn("não voltou", saida)
+
+    def test_reavaliar_a_mesma_tarefa_nao_soma_avaliacao(self):
+        self.ocorre("0.10.0")
+        self.corrige("0.11.0")
+        for minuto in range(4):
+            self.avaliacao(sinal(self.SINAL, estado="nao_disparado", versoes=("0.11.0",)), chave="feat/mesma||",
+                           quando=f"2026-12-03T10:0{minuto}:00-03:00")
+        saida = self.situacao()
+        self.assertIn("sem dados suficientes (1 de 3", saida)
+        self.assertNotIn("não voltou", saida)
+
+    def test_issue_com_numero_fora_do_formato_nao_derruba_a_situacao(self):
+        self.ocorre("0.10.0")
+        self.gh["issue list"] = lambda pedido: [
+            {"number": numero, "title": f"[sinal] {self.SINAL} · x", "state": "OPEN"} for numero in (None, "9")]
+        r = self.roda("registro.py", "--situacao")
+        self.assertEqual(r.codigo, 0, r.saida)
+        self.assertIn("Issues `confirmado`: 0", r.saida)
 
     def test_avaliacao_de_versao_desconhecida_anterior_ou_nao_medida_nao_conta(self):
         self.ocorre("0.10.0")

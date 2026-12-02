@@ -329,33 +329,40 @@ def marca_correcoes(correcoes, repo, estado):
             continue
         numero = str(issue["number"])
         dados = gh_json("issue", "view", numero, "--repo", repo, "--json", "body,comments")
-        if corrigida_em(de_quem_mantem(dados)) == versao:
+        anterior = corrigida_em(de_quem_mantem(dados))
+        if anterior == versao:
             print(f"{ident}: a correção na versão {versao} já está na issue #{numero}; nada a fazer")
             continue
         gh("issue", "comment", numero, "--repo", repo, "--body",
            f"Correção na versão `{versao}`. Ocorrência de versão anterior não diz que a correção falhou; dessa "
            "versão em diante, é reincidência.")
-        print(f"{ident}: correção na versão {versao} marcada na issue #{numero}")
+        print(f"{ident}: correção na versão {versao} marcada na issue #{numero}"
+              + (f", no lugar da {anterior}" if anterior else ""))
     return faltou
 
 
 def avaliacoes_depois(ident, correcao):
-    """Quantas avaliações desta máquina mediram o sinal só com versões da correção em diante, e em quantas disparou."""
+    """Quantas tarefas avaliadas nesta máquina mediram o sinal só com versões da correção em diante, e em quantas
+    disparou. A tarefa avaliada de novo conta uma vez, pela avaliação mais recente."""
     arquivo = pasta() / "evaluations.jsonl"
-    medidas = disparadas = 0
-    for linha in arquivo.read_text(encoding="utf-8").splitlines() if arquivo.is_file() else []:
+    tarefas = {}
+    for vez, linha in enumerate(arquivo.read_text(encoding="utf-8").splitlines() if arquivo.is_file() else []):
         try:
             registro = json.loads(linha)
         except ValueError:
             continue
-        sinais = registro.get("sinais") if isinstance(registro, dict) else None
+        if not isinstance(registro, dict):
+            continue
+        sinais = registro.get("sinais")
+        chave = registro.get("chave")
+        chave = chave if isinstance(chave, str) and chave else vez
+        tarefas.pop(chave, None)
         for item in sinais if isinstance(sinais, list) else []:
             if isinstance(item, dict) and item.get("id") == ident \
                     and item.get("estado") in ("disparado", "nao_disparado") \
                     and lado(item.get("versoes_plugin"), correcao) == "depois":
-                medidas += 1
-                disparadas += item["estado"] == "disparado"
-    return medidas, disparadas
+                tarefas[chave] = item["estado"] == "disparado"
+    return len(tarefas), sum(tarefas.values())
 
 
 def contadas(ocorrencias):
@@ -367,10 +374,11 @@ def contadas(ocorrencias):
 
 def mostra_situacao(repo):
     procederam = nao_procederam = sem_desfecho = 0
-    issues = [i for i in lista(repo, "number,title,state,labels") if isinstance(i, dict)]
-    for issue in sorted(issues, key=lambda i: i.get("number", 0)):
+    issues = [i for i in lista(repo, "number,title,state,labels")
+              if isinstance(i, dict) and type(i.get("number")) is int]
+    for issue in sorted(issues, key=lambda i: i["number"]):
         achado = DO_SINAL.match(str(issue.get("title", "")))
-        if not achado or achado[1] not in CATALOGO or type(issue.get("number")) is not int:
+        if not achado or achado[1] not in CATALOGO:
             continue
         ident = achado[1]
         dados = gh_json("issue", "view", str(issue["number"]), "--repo", repo, "--json", "body,comments")
@@ -426,6 +434,8 @@ def main():
     correcoes = le_correcoes(a.correcao)
     repo = repositorio()
     if correcoes or a.situacao:
+        if escolhas or a.recorte:
+            sys.exit("--correcao e --situacao não registram ocorrência: rode sem --recorte e sem --etiqueta")
         if not repo:
             sys.exit("registro de sinais: desligado (sem ~/.gateflow/registro.json com o repositório)")
         try:

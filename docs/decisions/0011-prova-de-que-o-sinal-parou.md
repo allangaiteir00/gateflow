@@ -19,7 +19,7 @@ versão antiga não diz que a correção falhou. E a tarefa que corrige não sob
 - **Reincidência vai na própria issue.** A ocorrência de depois entra com a marca `reincidência`, montada pelo
   script como o resto, e a saída do registro a destaca. A issue fechada continua sem ser reaberta.
 - **`registro.py --situacao`** só lê: por issue de sinal, as ocorrências de cada lado com as versões, as avaliações
-  desta máquina que mediram o sinal depois da correção e a situação. Com menos de 3 dessas avaliações, a situação é
+  desta máquina que mediram o sinal depois da correção (a tarefa avaliada de novo conta uma vez) e a situação. Com menos de 3 dessas avaliações, a situação é
   "sem dados suficientes"; com 3 ou mais e nenhuma ocorrência, "não voltou em N avaliações"; nunca "resolvido".
 - **Quantas `confirmado` procederam** sai no fim do mesmo comando: procedeu a que tem correção registrada; não
   procedeu a fechada sem correção; a aberta sem correção está sem desfecho. É a base para decidir a correção
