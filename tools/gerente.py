@@ -548,7 +548,7 @@ class Gerente:
             if antes[0] and antes[0] != agora_[0]:
                 print(f"#{n} passou a {agora_[0]}", flush=True)
                 mudou = True
-            elif antes[0] and antes[1] not in (None, agora_[1]):  # sem etapa gravada, é a primeira que aparece
+            elif antes[0] and antes[1] and antes[1] != agora_[1]:  # sem etapa gravada, é a primeira que aparece
                 print(f"#{n} · etapa: {agora_[1] or 'sem etapa'}", flush=True)
                 trocou = True
         return mudou, trocou
@@ -965,11 +965,14 @@ class Gerente:
                 linhas.append(f"[x] {nome}")
             elif n in rodando:
                 estado, etapa = self.do_plano(n, self.tarefas[str(n)])
-                linhas.append(f"[~] {' · '.join(filter(None, (nome, estado or 'sem plano ainda', etapa)))}")
+                estado = estado or ("sem estado" if etapa else "sem plano ainda")
+                linhas.append(f"[~] {' · '.join(filter(None, (nome, estado, etapa)))}")
             elif n in do_dev:
                 linhas.append(f"[!] ⏸ {nome} · com você: {corta(do_dev[n], ETAPA)}")
             elif n in c.abandonadas:
                 linhas.append(f"[!] ⏸ {nome} · com você: fechada sem entrega")
+            elif n in c.prontas and (falha := self.estado.dados["falhas"].get(str(n))):
+                linhas.append(f"[!] ⏸ {nome} · com você: não abriu · {corta(falha, ETAPA)}")
             else:
                 motivo = ("; ".join(c.espera[n]) if n in c.espera else
                           "em andamento fora do programa" if n in c.andando else "pronta e não aberta")

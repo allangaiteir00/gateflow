@@ -298,6 +298,7 @@ class Abertura(CasoGerente):
         resumo = self.gerente()
         self.assertIn("pronta e não aberta: #2 · a pasta", resumo)
         self.assertIn("resolvido o motivo, rode `acompanha`", resumo)
+        self.assertRegex(resumo, r"(?m)^  \[!\] ⏸ #2 tarefa 2 · com você: não abriu · a pasta")
         (self.pasta(2) / "meu.txt").unlink()
         self.pasta(2).rmdir()
         self.assertIn("abri #2", self.gerente("acompanha"))
@@ -606,6 +607,16 @@ class Quadro(CasoGerente):
         self.espera_plano(2, "codar")
         self.ao_dormir = [lambda: None] * 30 + [lambda: self.segue(2, 1)]
         saida = self.gerente("acompanha")  # só volta com o fim do turno
+        self.assertEqual(self.ao_dormir, [])
+        self.assertNotIn("· etapa:", saida)
+
+    def test_etapa_que_o_plano_ganha_depois_de_vazia_nao_acorda(self):
+        self.segura(2, ["🔵 Coding", ""], ["🔵 Coding", "codar"])
+        self.inicia(2)
+        self.espera_plano(2, "Coding")
+        self.gerente()  # grava o estado, ainda sem etapa
+        self.ao_dormir = [lambda: self.segue(2, 1, "codar")] + [lambda: None] * 30 + [lambda: self.segue(2, 2)]
+        saida = self.gerente("acompanha")
         self.assertEqual(self.ao_dormir, [])
         self.assertNotIn("· etapa:", saida)
 
