@@ -434,7 +434,7 @@ class Paradas(CasoGerente):
         self.assertNotIn("y" * 1500, saida)
         self.assertIn("\n  > (cortado; o texto inteiro está no arquivo da parada)", saida)
 
-    def test_parada_no_modelo_repassa_so_os_quatro_blocos(self):
+    def test_parada_no_modelo_repassa_so_os_blocos_dele(self):
         self.roteiro("fila-2", texto=(
             "Terminei a etapa.\n\n## Pediu\nBotão de exportar na lista.\n\n## Entregou\n- o botão\n- o teste dele\n"
             "## Evidência\n12 testes passaram.\n## Você decide\nAbrir a PR ou pedir mudança.\n"
@@ -472,6 +472,9 @@ class Paradas(CasoGerente):
         modelo = (raiz / "references" / "parada-da-fila.md").read_text(encoding="utf-8")
         titulos = re.findall(r"(?m)^## (.+)$", modelo.split("```markdown")[1].split("```")[0])
         self.assertEqual(titulos[:len(blocos)], [titulo for titulo, _ in blocos])
+        etapas = runpy.run_path(str(TOOLS / "gerente.py"))["ETAPAS_DO_RELATORIO"]
+        bloco = modelo.split("```markdown")[1].split("## Etapas")[1].split("##")[0]
+        self.assertEqual(re.findall(r"(?m)^- (.+?):", bloco), list(etapas))
         for quem in ("references/rules.md", "commands/fila.md"):
             self.assertIn("references/parada-da-fila.md", (raiz / quem).read_text(encoding="utf-8"), quem)
 
@@ -695,6 +698,66 @@ class PodeAbrir(CasoGerente):
         self.assertIn(trecho, self.gerente("abrir", "2", codigo=codigo))
         self.assertEqual(len(self.chamadas()), chamadas)
         self.assertNotIn("envio", self.estado()["tarefas"]["2"])
+
+    def para_com(self, texto, resumo=False):
+        """Abre a #2 até o "pode abrir" com o relatório `texto`; devolve a saída que mostra a parada."""
+        self.roteiro("fila-2", parada="pode abrir", estado="🔵 Coding", texto=texto)
+        if not resumo:
+            return self.abre(2)
+        self.epic(1, 2)
+        self.gerente("inicia", "1")
+        self.espera_turnos()
+        self.escreve(self.pasta(2), "temp/evidencia/evidencia-2/RESUMO.md", "ok")
+        return self.gerente("acompanha")
+
+    def test_pode_abrir_traz_o_resultado_de_cada_etapa(self):
+        saida = self.para_com(
+            "## Pediu\nX\n## Entregou\nY\n## Etapas\n- Testes: 12 passaram\n- **Verificação:** ruff limpo\n"
+            "- revisao local: 2 achados, corrigidos\n- Evidência: montada, com 3 telas\n"
+            "## Evidência\nZ\n## Você decide\nAbrir a PR ou pedir mudança.\n", resumo=True)
+        self.assertIn("\n  > Entregou: Y"
+                      "\n  > Etapas:"
+                      "\n  > - Testes: 12 passaram"
+                      "\n  > - Verificação: ruff limpo"
+                      "\n  > - Revisão local: 2 achados, corrigidos"
+                      "\n  > - Evidência: montada, com 3 telas"
+                      "\n  > Evidência: Z\n", saida)
+        self.assertNotIn("pulada", saida)
+        self.assertIn("\n  > - Revisão local: 2 achados", self.gerente())  # e volta no chat retomado
+
+    def test_etapa_sem_resultado_aparece_como_pulada(self):
+        saida = self.para_com(
+            f"## Pediu\nX\n## Entregou\nY\n## Etapas\n- Testes: {'t' * 200}\n- Revisão local:\n"
+            "- Evidência: montada\n## Evidência\nZ\n## Você decide\nW\n")
+        self.assertIn("\n  > - Testes: " + "t" * 99 + "…"
+                      "\n  > - Verificação: pulada (sem resultado no relatório)"
+                      "\n  > - Revisão local: pulada (sem resultado no relatório)"
+                      "\n  > - Evidência: pulada (sem o RESUMO.md)\n", saida)
+
+    def test_relatorio_fora_do_modelo_em_pode_abrir_mostra_as_etapas_puladas(self):
+        saida = self.para_com("SOLTO", resumo=True)
+        self.assertIn("\n  > SOLTO\n  > Etapas:\n  > - Testes: pulada", saida)
+        self.assertIn("\n  > - Evidência: RESUMO.md montado\n", saida)
+
+    def test_etapa_escrita_de_outro_jeito_ou_em_duas_linhas_nao_se_perde(self):
+        saida = self.para_com(
+            "## Etapas\n1. Testes (unit): 12 passaram,\n   2 falharam\n+ **Verificação** — lint ok\n"
+            "- Revisão local: sem achado\n- Evidência: pulada, o app não sobe\n")
+        self.assertIn("\n  > - Testes: 12 passaram, 2 falharam"
+                      "\n  > - Verificação: lint ok"
+                      "\n  > - Revisão local: sem achado"
+                      "\n  > - Evidência: pulada, o app não sobe\n", saida)
+
+    def test_subtitulo_etapas_continua_dentro_da_decisao(self):
+        saida = self.para_com("## Você decide\nA ou B.\n### Etapas\nrecomendo A\n## Detalhes\n### Etapas\n- Testes: X\n")
+        self.assertIn("\n  > Você decide: A ou B.\n  > ### Etapas\n  > recomendo A\n", saida)
+        self.assertIn("\n  > - Testes: pulada", saida)
+
+    def test_fora_do_pode_abrir_etapas_nao_e_bloco(self):
+        self.roteiro("fila-2", texto="## Etapas\n1. migrar\nQual ordem?", parada="qual ordem?")
+        saida = self.abre(2)
+        self.assertIn("\n  > ## Etapas\n  > 1. migrar\n  > Qual ordem?\n", saida)
+        self.assertNotIn("veio sem", saida)
 
     def test_a_parada_continua_do_programa_e_diz_como_abrir(self):
         self.roteiro("fila-2", parada="pode abrir?", estado="🔵 Coding")
