@@ -8,7 +8,8 @@ houver. --issue dá a issue de uma tarefa da estimativa pela posição dela (`--
 antes de as issues existirem.
 Realizado de uma tarefa: as linhas do histórico do projeto com a issue dela, somadas quando há mais de uma branch.
 Só conta a tarefa entregue (com merge reconhecido) e com consumo medido; a outra fica "não medida", com o motivo, e
-não vira zero. Tarefa criada depois da estimativa é a do histórico com o mesmo epic e issue que a estimativa não
+não vira zero. Branch da mesma issue sem merge e com consumo medido soma no custo e no tempo da tarefa entregue, e a
+saída diz qual; as linhas são só as das branches entregues. Issue repetida em duas tarefas da estimativa é erro. Tarefa criada depois da estimativa é a do histórico com o mesmo epic e issue que a estimativa não
 tinha: aparece à parte, e só é procurada quando a estimativa tem o número do epic.
 Veredito, de custo e de tempo da IA: o realizado das tarefas estimadas e medidas, mais o das criadas depois, contra a
 soma das faixas dessas mesmas tarefas estimadas: dentro, acima ou abaixo da faixa, com a distância até a ponta dela e
@@ -61,10 +62,15 @@ def realizado(linhas):
         linhas_reais = sum(x["tamanho"][c]["adicionadas"] for _, x in entregues for c in MEDIDAS)
     except (KeyError, TypeError):
         linhas_reais = None
-    return {"usd": round(sum(x["usd"] for _, x in entregues), 2),
-            "ativo_min": round(sum(x["ativo_min"] for _, x in entregues), 2), "linhas": linhas_reais,
+    # o que a issue gastou em branch que não entrou na base também é custo dela
+    feitas = {id(x) for _, x in entregues}
+    sem_merge = [x for x in linhas if id(x) not in feitas and numero(x.get("usd")) and numero(x.get("ativo_min"))]
+    gastaram = [*(x for _, x in entregues), *sem_merge]
+    return {"usd": round(sum(x["usd"] for x in gastaram), 2),
+            "ativo_min": round(sum(x["ativo_min"] for x in gastaram), 2), "linhas": linhas_reais,
             "merge": max(quando for quando, _ in entregues).isoformat(timespec="seconds"),
-            "branches": sorted(str(x.get("branch")) for _, x in entregues)}
+            "branches": sorted(str(x.get("branch")) for _, x in entregues),
+            "sem_merge": sorted(str(x.get("branch")) for x in sem_merge)}
 
 
 def medida(real):
@@ -133,7 +139,7 @@ def veredito(rotulo, c, molde):
     quanto = {"acima": f"{molde.format(real - p['ate'])} além do teto da faixa, ",
               "abaixo": f"{molde.format(p['de'] - real)} aquém do piso da faixa, ", "dentro": ""}[c["posicao"]]
     mediana = ("sem erro contra a mediana" if not e
-               else f"{abs(e):.0f}% {'acima' if e > 0 else 'abaixo'} da mediana")
+               else f"{f'{abs(e):.0f}%' if abs(e) >= 0.5 else 'menos de 1%'} {'acima' if e > 0 else 'abaixo'} da mediana")
     return (f"**{rotulo}: ficou {c['posicao']} da faixa prevista.** Real {molde.format(real)}, previsto "
             f"{molde.format(p['mediana'])} (faixa de {molde.format(p['de'])} a {molde.format(p['ate'])}): "
             f"{quanto}{mediana}.")
@@ -174,11 +180,11 @@ def relatorio(estimativa, tarefas, extras, totais, linhas, nome_do_projeto):
                         if len(extras_medidas) < len(extras) else "")
                      + "; o veredito vale só para as medidas.")
     if sem_faixa:
-        saida.append(f"{sem_faixa} tarefa(s) medida(s) tinha(m) saído \"não estimado\": fica(m) fora do veredito.")
-    if extras_medidas and totais["usd"]:
+        saida.append(f"{sem_faixa} tarefa(s) medida(s) tinha(m) saído \"não estimado\" em custo ou em tempo: fica(m) fora do veredito desse campo.")
+    if extras_medidas and any(totais.values()):
         saida.append(f"O realizado inclui {len(extras_medidas)} tarefa(s) criada(s) depois da estimativa "
-                     f"(US$ {totais['usd']['criadas_depois']:.2f} e {totais['ativo_min']['criadas_depois']:.0f} min), "
-                     "que ela não previa.")
+                     f"(US$ {sum(e['real']['usd'] for e in extras_medidas):.2f} e "
+                     f"{sum(e['real']['ativo_min'] for e in extras_medidas):.0f} min), que ela não previa.")
     epic = estimativa.get("epic")
     saida += ["", f"Projeto: {nome_do_projeto} | epic: {f'#{epic}' if numero(epic) else 'não informado'} | estimativa "
               f"feita em {estimativa.get('feita_em') or 'data desconhecida'}"
@@ -206,6 +212,9 @@ def relatorio(estimativa, tarefas, extras, totais, linhas, nome_do_projeto):
     for i, t in enumerate(tarefas, 1):
         if not medida(t["real"]):
             saida.append(f"- Não medida: {i}. {t.get('titulo')}: {t['real']['motivo']}.")
+    saida += [f"- {nome} inclui o consumo de branch sem merge: {', '.join(real['sem_merge'])}."
+              for nome, real in (*((f"{i}. {t.get('titulo')}", t["real"]) for i, t in enumerate(tarefas, 1)),
+                                 *((f"#{e['issue']}", e["real"]) for e in extras)) if real.get("sem_merge")]
     if extras:
         saida += ["", "## Tarefas criadas depois da estimativa", "",
                   "| Tarefa | Custo real (US$) | Tempo real (min) | Linhas reais |", "|---|---|---|---|"]
@@ -265,6 +274,10 @@ def principal():
     trocas = le_trocas(a.issue, len([t for t in estimativa.get("tarefas") or [] if isinstance(t, dict)]))
     historico = [x for x in le_linhas(arquivo()) if x.get("projeto") == nome_do_projeto]
     tarefas, extras = compara(estimativa, historico, trocas)
+    issues = [t["issue"] for t in tarefas if t["issue"] is not None]
+    if repetidas := sorted({n for n in issues if issues.count(n) > 1}):
+        sys.exit("issue em mais de uma tarefa da estimativa, o que contaria o realizado dela duas vezes: "
+                 + ", ".join(f"#{n}" for n in repetidas))
     totais = {campo: total(tarefas, extras, campo) for campo, *_ in CONSUMO}
     linhas = total_de_linhas(tarefas, extras)
     print(relatorio(estimativa, tarefas, extras, totais, linhas, nome_do_projeto))

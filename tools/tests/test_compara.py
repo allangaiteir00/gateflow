@@ -87,6 +87,25 @@ class Veredito(Compara):
                       "300 | 150 | -50% |", r.saida)
 
 
+    def test_branch_sem_merge_da_mesma_issue_soma_no_consumo_e_e_dita(self):
+        self.estimado()
+        self.feita(13, 4, 20, linhas=100)
+        self.feita(13, 3, 10, linhas=50, tipo="fix", merge=None)
+        self.feita(14, 5, 25)
+        r = self.compara()
+        self.assertIn("| 1. Busca (#13) | 6.00 (4.00 a 8.00) | 7.00 | +17%, dentro | 30 (20 a 40) | 30 | +0%, dentro | "
+                      "300 | 100 | -67% |", r.saida)
+        self.assertIn("- 1. Busca inclui o consumo de branch sem merge: fix/7-tarefa.", r.saida)
+
+    def test_erro_menor_que_um_por_cento_nao_e_escrito_como_zero(self):
+        self.estimado()
+        self.feita(13, 6.02, 30)
+        self.feita(14, 6.02, 30)
+        r = self.compara()
+        self.assertIn("(faixa de US$ 8.00 a US$ 16.00): menos de 1% acima da mediana.", r.saida)
+        self.assertIn("(faixa de 40 min a 80 min): sem erro contra a mediana.", r.saida)
+
+
 class NaoMedida(Compara):
     def test_tarefa_sem_medicao_fica_nao_medida_e_o_total_diz_que_esta_incompleto(self):
         self.estimado()
@@ -135,6 +154,14 @@ class NaoMedida(Compara):
         for errada in ("2=13", "1=treze", "13"):
             self.assertIn("--issue pede POSICAO=NUMERO", self.compara("--issue", errada, codigo=1).saida)
 
+    def test_issue_repetida_em_duas_tarefas_sai_com_erro(self):
+        self.estimado()
+        self.feita(13, 7, 45)
+        r = self.compara("--issue", "2=13", "--salva", codigo=1)
+        self.assertIn("issue em mais de uma tarefa da estimativa, o que contaria o realizado dela duas vezes: #13",
+                      r.saida)
+        self.assertEqual(self.comparadas(), [])
+
 
 class CriadaDepois(Compara):
     def test_tarefa_criada_depois_aparece_a_parte_e_entra_no_realizado(self):
@@ -158,6 +185,21 @@ class CriadaDepois(Compara):
         self.assertEqual((gravada["usd"]["real"], gravada["usd"]["criadas_depois"], gravada["usd"]["posicao"]),
                          (15.0, 3.0, "dentro"))
         self.assertEqual(gravada["tarefas"]["criadas_depois"], 1)
+
+    def test_estimativa_sem_a_faixa_de_tempo_ainda_mostra_a_criada_depois(self):
+        self.estimado()
+        arquivo = self.casa / ".gateflow/estimativas.jsonl"
+        gravada = json.loads(arquivo.read_text(encoding="utf-8"))
+        for t in gravada["tarefas"]:
+            t["ativo_min"] = None
+        arquivo.write_text(json.dumps(gravada, ensure_ascii=False) + "\n", encoding="utf-8")
+        self.feita(13, 6, 30)
+        self.feita(14, 6, 30)
+        self.feita(15, 3, 12)
+        r = self.compara()
+        self.assertIn("**Tempo da IA: sem tarefa estimada e medida, não há o que comparar.**", r.saida)
+        self.assertIn("O realizado inclui 1 tarefa(s) criada(s) depois da estimativa (US$ 3.00 e 12 min)", r.saida)
+        self.assertIn("2 tarefa(s) medida(s) tinha(m) saído \"não estimado\" em custo ou em tempo: fica(m) fora do veredito desse campo.", r.saida)
 
     def test_criada_depois_sem_medicao_deixa_o_total_incompleto(self):
         self.estimado()
