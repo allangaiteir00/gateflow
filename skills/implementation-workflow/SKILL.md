@@ -40,8 +40,8 @@ quantidade de código. Três regras valem do início ao fim:
   Claude Code, pela janela configurada (`autoCompactWindow`), ou o dev, com `/compact`: o agente não
   executa esse comando. A cada troca de título e a cada parada (ao fazê-la e ao ser respondida),
   atualize o cabeçalho e as decisões do plano (seção 2); com o gate verde, anote nele o que rodou.
-  Na tarefa da fila, o `Próximo passo` muda também a cada etapa (código, testes, revisão local,
-  evidência): a fila mostra o `Estado` e ele enquanto a tarefa roda.
+  Na tarefa da fila, o `Próximo passo` muda também a cada etapa (código, testes, verificação,
+  revisão local, evidência): a fila mostra o `Estado` e ele enquanto a tarefa roda.
   **Retomada** (sessão nova ou depois de um resumo): leia o plano, confira branch, git e PR contra
   ele (divergiu, vale o repositório) e siga da fase registrada, sem refazer o plano; parada pendente
   continua pendente. Plano em outro worktree: trabalhe naquela pasta. O ciclo de revisão, a fase mais
