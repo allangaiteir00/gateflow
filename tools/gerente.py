@@ -24,7 +24,9 @@ demais pedem o nome. A tarefa pedida em duas filas é aberta só pela mais antig
 Cada turno é um `claude -p` em worktree próprio (docs/decisions/0008). O estado fica em
 <pasta comum do git>/gateflow/filas/<nome>/gerente.json, ao lado do registro de `fila.py`. O quadro (uma linha por tarefa
 rodando, com o estado, a etapa e o próximo passo) sai do cabeçalho do plano da tarefa, lido do arquivo durante o
-turno. A etapa é de lista fixa (etapa.py) e fica em `etapa`, com as `puladas`, no estado de cada tarefa. Toda
+turno. A etapa é de lista fixa (etapa.py) e fica em `etapa`, com as `puladas`, no estado de cada tarefa. Os
+`passos` de cada etapa e o `relato` da parada, que a tarefa grava pelo etapa.py, ficam lá também, para o painel:
+os passos são lidos durante o turno, sem acordar o chat, e o relato só vale se for do turno que acabou. Toda
 saída termina com o bloco `lista:` (uma linha por tarefa, para a lista de tarefas do app), o resumo fixo
 (quantas faltam, o que roda, o que está com o dev, o que espera) e a linha `título:`; quando a fila termina,
 diz o que foi entregue.
@@ -67,7 +69,7 @@ from fila import (  # noqa: E402
     positivo,
     travado,
 )
-from etapa import etapa_de, puladas_de  # noqa: E402
+from etapa import etapa_de, passos_de, puladas_de  # noqa: E402
 from portao import marca_do_abrir  # noqa: E402
 from retomada import branch_do, le, vivo  # noqa: E402
 
@@ -454,6 +456,7 @@ class Gerente:
         self.processos[processo.pid] = processo
         item.pop("estado", None)  # o que o turno anterior deixou no plano não é mudança deste
         item.pop("passo", None)  # a etapa fica: a tarefa parada continua na etapa em que parou
+        item.pop("relato", None)  # o relato é da parada que a resposta acabou de encerrar
         item["turnos"].append({"k": k, "pid": processo.pid, "nasceu": nascimento(processo.pid), "saida": str(saida),
                                "inicio": agora()})
         item.pop("parada", None)
@@ -536,6 +539,10 @@ class Gerente:
             estado = campos.get("Estado") or "sem estado"
             if plano:  # a última etapa do turno pode não ter sido vista pelo acompanhamento
                 tarefa["etapa"], tarefa["puladas"] = self.etapa_do_plano(campos)
+                tarefa["passos"], relato_da_tarefa = passos_de(plano) or (tarefa.get("passos", {}), None)
+                # relato de um turno anterior não conta o que este fez
+                if relato_da_tarefa and relato_da_tarefa.pop("quando") >= tarefa["turnos"][-1]["inicio"]:
+                    tarefa["relato"] = relato_da_tarefa
             if erro:
                 motivo = erro
             elif not plano:
@@ -592,6 +599,12 @@ class Gerente:
         andamento = " · ".join(filter(None, (" ".join(filter(None, (etapa, pulou))), passo)))
         return corta(campos.get("Estado", ""), ETAPA), andamento, etapa, puladas
 
+    @staticmethod
+    def passos_do_plano(n, tarefa):
+        """Os passos de cada etapa que a tarefa gravou ao lado do plano; arquivo ilegível, os que já estavam."""
+        lido = passos_de(Path(tarefa["pasta"]) / "temp" / f"plano-{n}.md")
+        return lido[0] if lido else tarefa.get("passos", {})
+
     def no_quadro(self, n):
         tarefa = self.tarefas[str(n)]
         estado, etapa = self.do_plano(n, tarefa)[:2]
@@ -602,16 +615,18 @@ class Gerente:
 
     def etapas(self):
         """O estado e o andamento (etapa e próximo passo) que cada tarefa rodando gravou no plano; a etapa e as
-        puladas, de lista fixa, ficam à parte no estado da tarefa. Devolve (algum estado mudou, alguma
-        etapa mudou); o primeiro que aparece não conta, porque cada volta do acompanhamento custa um turno do
-        chat da fila."""
+        puladas, de lista fixa, ficam à parte no estado da tarefa, com os passos de cada etapa. Devolve (algum
+        estado mudou, alguma etapa mudou); o primeiro que aparece não conta, porque cada volta do acompanhamento
+        custa um turno do chat da fila, e passo que muda não conta nunca."""
         mudou = trocou = False
         for n, tarefa in list(self.tarefas.items()):
             if not self.rodando(tarefa):
                 continue
             *agora_, etapa, puladas = self.do_plano(n, tarefa)
-            antes = tarefa.get("estado"), tarefa.get("passo"), tarefa.get("etapa"), tarefa.get("puladas")
-            if not agora_[0] or (*agora_, etapa, puladas) == antes:
+            passos = self.passos_do_plano(n, tarefa)
+            antes = (tarefa.get("estado"), tarefa.get("passo"), tarefa.get("etapa"), tarefa.get("puladas"),
+                     tarefa.get("passos", {}))
+            if not agora_[0] or (*agora_, etapa, puladas, passos) == antes:
                 continue
             with self.estado.trava() as d:
                 atual = d["tarefas"].get(n)
@@ -619,7 +634,7 @@ class Gerente:
                     continue
                 antes = atual.get("estado"), atual.get("passo")
                 atual["estado"], atual["passo"] = agora_
-                atual["etapa"], atual["puladas"] = etapa, puladas
+                atual["etapa"], atual["puladas"], atual["passos"] = etapa, puladas, passos
             if antes[0] and antes[0] != agora_[0]:
                 print(f"#{n} passou a {agora_[0]}", flush=True)
                 mudou = True

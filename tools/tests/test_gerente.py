@@ -686,6 +686,66 @@ class Quadro(CasoGerente):
         self.assertEqual((tarefa["etapa"], tarefa["puladas"]), ("Liberação", []))
         self.assertNotIn("passo", tarefa)
 
+    def etapa(self, n, *args):
+        """A tarefa roda o etapa.py na pasta dela."""
+        r = self.roda("etapa.py", *args, "--plano", self.pasta(n) / "temp" / f"plano-{n}.md", cwd=self.pasta(n))
+        self.assertEqual(r.codigo, 0, r.saida)
+
+    def test_passos_que_a_tarefa_grava_ficam_no_estado_durante_o_turno_e_nao_acordam_o_chat(self):
+        self.segura(2, ["🔵 Coding", "codar"], ["🟣 AI Review", "revisar", "- Etapa: Código\n"])
+        self.inicia(2)
+        self.espera_plano(2, "codar")
+        self.etapa(2, "Código", "--passos", "Escrever o botão; Conferir na tela")
+        esperado = {"Código": [{"texto": "Escrever o botão", "situacao": "feito"},
+                               {"texto": "Conferir na tela", "situacao": "fazendo"}]}
+        vistos = []  # o que já estava guardado na volta seguinte à do passo, sem nada mais ter mudado
+        self.ao_dormir = ([lambda: self.etapa(2, "passo"), lambda: vistos.append(self.estado()["tarefas"]["2"].get("passos"))]
+                          + [lambda: None] * 30  # mais que a espera da etapa
+                          + [lambda: self.segue(2, 1, "revisar")])
+        saida = self.gerente("acompanha")
+        self.assertEqual(self.ao_dormir, [])
+        self.assertEqual(vistos, [esperado])
+        self.assertIn("#2 passou a 🟣 AI Review", saida)
+        self.assertNotIn("· etapa:", saida)
+        tarefa = self.estado()["tarefas"]["2"]
+        self.assertNotIn("fim", tarefa["turnos"][-1])
+        self.assertEqual(tarefa["passos"], esperado)
+
+    def test_relato_da_parada_fica_no_estado_e_o_de_um_turno_anterior_nao_volta(self):
+        self.segura(2, ["🔵 Coding", "montar a evidência"], estado="🔵 Coding", parada="pode abrir")
+        self.inicia(2)
+        self.espera_plano(2, "montar a evidência")
+        self.etapa(2, "Evidência", "--passos", "Montar o resumo")
+        self.etapa(2, "Liberação", "--feito", "O botão de exportar.", "--testado", "Os três filtros.",
+                   "--nao-testado", "O celular.")
+        self.segue(2, 1)
+        self.gerente("acompanha")
+        tarefa = self.estado()["tarefas"]["2"]
+        self.assertEqual(tarefa["relato"], {"feito": "O botão de exportar.", "testado": "Os três filtros.",
+                                            "nao_testado": "O celular.", "prova": ""})
+        self.assertEqual(tarefa["passos"], {"Evidência": [{"texto": "Montar o resumo", "situacao": "feito"}]})
+        self.roteiro("fila-2", estado="🔵 Coding", parada="qual formato?")  # responde e para sem relato novo
+        self.gerente("responde", "2", "falta um teste")
+        self.assertNotIn("relato", self.estado()["tarefas"]["2"])
+        self.gerente("acompanha")
+        tarefa = self.estado()["tarefas"]["2"]
+        self.assertIn("fim", tarefa["turnos"][-1])
+        self.assertNotIn("relato", tarefa)
+        self.assertEqual(list(tarefa["passos"]), ["Evidência"])
+
+    def test_arquivo_de_passos_ilegivel_nao_apaga_o_que_ja_estava_guardado(self):
+        # o fim do turno não muda o estado: senão o acompanhamento poderia voltar antes de o turno acabar
+        self.segura(2, ["🔵 Coding", "codar"], estado="🔵 Coding", parada="qual formato?")
+        self.inicia(2)
+        self.espera_plano(2, "codar")
+        self.etapa(2, "Código", "--passos", "Escrever o botão")
+        estraga = lambda: (self.pasta(2) / "temp" / "passos-2.json").write_text("{pela metade", encoding="utf-8")  # noqa: E731
+        self.ao_dormir = [estraga, lambda: self.segue(2, 1)]
+        saida = self.gerente("acompanha")
+        tarefa = self.estado()["tarefas"]["2"]
+        self.assertIn("fim", tarefa["turnos"][-1], saida)
+        self.assertEqual(tarefa["passos"], {"Código": [{"texto": "Escrever o botão", "situacao": "fazendo"}]})
+
     def test_sessao_para_o_turno_que_roda_e_entrega_a_tarefa_ao_dev(self):
         self.segura(2, ["🔵 Coding", "codar"])
         self.inicia(2)
