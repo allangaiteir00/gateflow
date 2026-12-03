@@ -1524,6 +1524,7 @@ class VariasFilas(CasoGerente):
         gateflow = self.da_fila("1").parents[1]
         for arquivo in ("fila.json", "gerente.json"):
             os.replace(self.da_fila("1") / arquivo, gateflow / arquivo)
+        (self.da_fila("1") / "leitura.json").unlink()  # a versão anterior não gravava a leitura
         self.da_fila("1").rmdir()
         saida = self.gerente()
         self.assertIn("título: 🟡 · fila 1 · 0/1 concluída(s) · com você #2 (implemento?)", saida)
