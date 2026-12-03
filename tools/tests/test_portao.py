@@ -556,9 +556,9 @@ class Abrir(Base):
         self.marca = self.projeto / ".git/gateflow/abrir-15.json"
         self.estado(self.projeto)
 
-    def estado(self, pasta, n="15"):
+    def estado(self, pasta, n="15", fila="filas/1"):
         tarefa = {"pasta": str(pasta), "sessao": "s-1", "turnos": [{"k": 1}, {"k": 2}]}
-        return self.escreve(self.projeto, ".git/gateflow/gerente.json", json.dumps({"tarefas": {n: tarefa}}))
+        return self.escreve(self.projeto, f".git/gateflow/{fila}/gerente.json", json.dumps({"tarefas": {n: tarefa}}))
 
     def anotado(self):
         return json.loads(self.marca.read_text(encoding="utf-8"))
@@ -623,11 +623,27 @@ class Abrir(Base):
 
     def test_confere_contra_a_base_da_fila(self):
         self.evidencia()
+        self.escreve(self.projeto, ".git/gateflow/filas/1/fila.json", json.dumps({"base": BRANCH}))
+        self.nega(self.COMANDO, f"você está na própria base ({BRANCH})")
+
+    def test_acha_a_tarefa_na_fila_que_a_abriu(self):
+        self.evidencia()
+        self.estado(self.projeto, n="99")
+        self.estado(self.projeto, fila="filas/b")
+        # a base é a da fila que abriu a tarefa, não a de outra
+        self.escreve(self.projeto, ".git/gateflow/filas/1/fila.json", json.dumps({"base": "outra", "escopo": [99]}))
+        self.escreve(self.projeto, ".git/gateflow/filas/b/fila.json", json.dumps({"base": BRANCH, "escopo": [15]}))
+        self.nega(self.COMANDO, f"você está na própria base ({BRANCH})")
+
+    def test_fila_da_versao_anterior_ainda_vale(self):
+        self.evidencia()
+        (self.projeto / ".git/gateflow/filas/1/gerente.json").unlink()
+        self.estado(self.projeto, fila=".")
         self.escreve(self.projeto, ".git/gateflow/fila.json", json.dumps({"base": BRANCH}))
         self.nega(self.COMANDO, f"você está na própria base ({BRANCH})")
 
     def test_sem_fila_no_repositorio_nao_opina(self):
-        (self.projeto / ".git/gateflow/gerente.json").unlink()
+        (self.projeto / ".git/gateflow/filas/1/gerente.json").unlink()
         self.cala(self.COMANDO)
         self.assertFalse(self.marca.exists())
 

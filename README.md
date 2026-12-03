@@ -101,6 +101,8 @@ Para um repositório com issues e PRs no GitHub, com a dependência escrita nas 
 
 Sem argumento, ele mostra os epics com pendência e pergunta quais; com uma fila já gravada, pergunta se retoma. Antes de abrir, mostra o que começa e o que espera, com o motivo, e pede um sim só.
 
+O mesmo projeto pode ter **várias filas ao mesmo tempo**, uma por chat: escopo novo abre uma fila nova (numerada, ou com o nome do `--fila`) e nada do que acontece numa muda as outras. A tarefa pedida em duas filas é aberta por uma só, a mais antiga, e conta como entregue nas duas. O limite de tarefas em andamento é de cada fila.
+
 Quem coordena é um programa (`tools/gerente.py`), sem modelo: o chat só gasta quando você o chama ou quando o programa o acorda. Cada tarefa é uma sessão `claude -p`, em modo de permissão `auto`, no worktree `.claude/worktrees/fila-<n>`, com teto de **US$ 15 por tarefa** a preço de API (`--teto` muda; na assinatura, o uso conta no limite do plano) e até 5 em andamento (`--limite`). `--modelo` e `--esforco` valem para as tarefas; sem eles, o seu padrão.
 
 O chat que opera a fila não precisa de modelo caro. Recomendado: **Sonnet com esforço baixo**. Num ensaio de uma rodada por modelo, a preço de API, o Haiku mostrou os epics, fez a prévia, abriu as tarefas e repassou as paradas por menos de US$ 0,01 por conversa (errou uma opção na prévia e corrigiu sozinho; não chegou a repassar resposta a uma tarefa); o Sonnet com esforço baixo, que também repassou respostas, gastou de US$ 0,08 a 0,15 por conversa.
