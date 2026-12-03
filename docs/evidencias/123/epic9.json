@@ -1,0 +1,5 @@
+{"nome": "Epic 9: o gateflow aprende com as próprias tarefas", "epic": 89, "modelo": "claude-fable-5-2", "tarefas": [
+ {"titulo": "Sinais de problema no evaluate", "tamanho": "M", "tipo": "feat", "issue": 85},
+ {"titulo": "Registro dos sinais em issues", "tamanho": "M", "tipo": "feat", "issue": 86},
+ {"titulo": "Avaliar no início da sessão", "tamanho": "P", "tipo": "feat", "issue": 87},
+ {"titulo": "Prova de que a correção fez o sinal parar", "tamanho": "M", "tipo": "feat", "issue": 88}]}

@@ -1,0 +1,17 @@
+# Estimativa: Epic 9: o gateflow aprende com as próprias tarefas
+Projeto: <pasta do projeto> | modelo: fable-5-2 | base: 59 tarefa(s) entregue(s) com consumo medido (0 do histórico de fora: sem merge reconhecido ou sem consumo medido)
+
+| Tarefa | Tamanho | Tipo | Linhas esperadas | Custo da IA (US$) | Tempo da IA (min) | Base |
+|---|---|---|---|---|---|---|
+| 1. Sinais de problema no evaluate | M | feat | - | 8.49 (7.18 a 10.11) | 22 (20 a 27) | 9 tarefa(s): projeto e modelo |
+| 2. Registro dos sinais em issues | M | feat | - | 8.49 (7.18 a 10.11) | 22 (20 a 27) | 9 tarefa(s): projeto e modelo |
+| 3. Avaliar no início da sessão | P | feat | - | 8.49 (7.18 a 10.11) | 22 (20 a 27) | 9 tarefa(s): projeto e modelo |
+| 4. Prova de que a correção fez o sinal parar | M | feat | - | 8.49 (7.18 a 10.11) | 22 (20 a 27) | 9 tarefa(s): projeto e modelo |
+| **Total (4 tarefa(s))** | | | - | 33.96 (28.72 a 40.44) | 86 (80 a 109) | |
+
+Cada número é a mediana das tarefas da base, com a faixa entre parênteses; o total soma as medianas e as pontas das faixas.
+Prazo no calendário (separado do tempo da IA): cerca de 4.6 (1.7 a 12.1) horas corridas, supondo uma tarefa por vez e o dev respondendo no ritmo das tarefas da base; fila de merge e pausa entre tarefas não entram.
+Estimativas deste projeto já comparadas com o realizado: 1 epic(s). O custo real ficou dentro da faixa em 0 e o tempo da IA em 1. Erro do custo contra a mediana: Epic 9: o gateflow aprende com as próprias tarefas +168%.
+Poucos epics comparados (menos de 3): ainda não dá para confiar na estimativa para orçar.
+Não incluído: a coordenação da fila, a revisão do CI, sessões na nuvem, as horas de pessoa (revisão, resposta e merge), o retrabalho depois do merge e o planejamento feito fora da conversa da tarefa.
+O custo é estimativa em dólar (US$) pela tabela de preço de API, tirada do que tarefas parecidas consumiram; não é fatura nem preço de venda.
