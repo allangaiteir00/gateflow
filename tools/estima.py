@@ -18,6 +18,10 @@ medianas e as pontas. O prazo no calendário sai do tempo corrido das conversas 
 esse tempo na base, não é estimado. Sem histórico não há número: a tarefa sai "não estimado".
 --salva grava a estimativa em ~/.gateflow/estimativas.jsonl, uma linha por projeto e nome; a mesma substitui a
 anterior. Código de saída 1 só com divisão inválida.
+Acerto das anteriores: a saída diz quantas estimativas do projeto já foram comparadas com o realizado
+(~/.gateflow/comparacoes.jsonl, de compara.py), em quantas o real ficou dentro da faixa e o erro de cada uma; só
+conta a comparação completa e, com --antes, a que terminou antes da data. Com menos de 3, avisa que ainda não dá
+para orçar por ela. A comparação não muda a conta.
 """
 
 import argparse
@@ -35,6 +39,7 @@ from historico import MEDIDAS, arquivo, familia, git, grava_registro, le_linhas,
 LIMITES = (("P", 100), ("M", 500))
 TAMANHOS = ("P", "M", "G")
 MINIMO = 5
+MINIMO_DE_EPICS = 3
 NIVEIS = (
     (("projeto", "modelo", "tipo", "tamanho"), "projeto, modelo, tipo e tamanho"),
     (("projeto", "modelo", "tamanho"), "projeto, modelo e tamanho"),
@@ -49,6 +54,17 @@ FORA = ("Não incluído: a coordenação da fila, a revisão do CI, sessões na 
         "resposta e merge), o retrabalho depois do merge e o planejamento feito fora da conversa da tarefa.")
 PRECO_DE_API = ("O custo é estimativa em dólar (US$) pela tabela de preço de API, tirada do que tarefas parecidas "
                 "consumiram; não é fatura nem preço de venda.")
+
+
+def comparacoes():
+    return arquivo().with_name("comparacoes.jsonl")
+
+
+def projeto_de(pasta):
+    """O projeto da pasta como o histórico o escreve: o da pasta principal, mesmo a partir de um worktree."""
+    listadas = [x[9:] for x in (git(pasta, "worktree", "list", "--porcelain") or "").splitlines()
+                if x.startswith("worktree ")]
+    return projeto(listadas[0] if listadas else Path(pasta).resolve())
 
 
 def tamanho_de(linhas):
@@ -168,13 +184,44 @@ def estima(divisao, casos, nome_do_projeto):
     return tarefas, total
 
 
+def acerto(registros, nome_do_projeto, corte):
+    """O que as comparações já feitas no projeto dizem das estimativas dele, em linhas de texto."""
+    def posicao(r, campo):
+        c = r.get(campo)
+        return c.get("posicao") if isinstance(c, dict) else None
+
+    def antes_do_corte(r):
+        fim = instante(r.get("terminada_em"))
+        return bool(fim and fim < corte)
+
+    feitas = [r for r in registros if r.get("projeto") == nome_do_projeto and (not corte or antes_do_corte(r))]
+    completas = [r for r in feitas if r.get("completo") is True and posicao(r, "usd") and posicao(r, "ativo_min")]
+    completas.sort(key=lambda r: str(r.get("terminada_em")))
+    saida = []
+    if completas:
+        erros = ", ".join(f"{r.get('nome')} {r['usd']['erro_pct']:+.0f}%" for r in completas[-5:]
+                          if numero(r["usd"].get("erro_pct")))
+        saida.append(
+            f"Estimativas deste projeto já comparadas com o realizado: {len(completas)} epic(s). O custo real ficou "
+            f"dentro da faixa em {sum(posicao(r, 'usd') == 'dentro' for r in completas)} e o tempo da IA em "
+            f"{sum(posicao(r, 'ativo_min') == 'dentro' for r in completas)}."
+            + (f" Erro do custo contra a mediana: {erros}." if erros else ""))
+    if len(feitas) > len(completas):
+        saida.append(f"{len(feitas) - len(completas)} comparação(ões) com total incompleto não entra(m) nessa conta.")
+    if len(completas) < MINIMO_DE_EPICS:
+        saida.append(("Nenhuma estimativa deste projeto foi comparada com o realizado" if not completas
+                      else f"Poucos epics comparados (menos de {MINIMO_DE_EPICS})")
+                     + ": ainda não dá para confiar na estimativa para orçar.")
+    return saida
+
+
 def escreve(f, casas=0, divisor=1):
     if not f:
         return "não estimado"
     return "{:.{c}f} ({:.{c}f} a {:.{c}f})".format(*(f[k] / divisor for k in ("mediana", "de", "ate")), c=casas)
 
 
-def relatorio(divisao, tarefas, total, usadas, fora, nome_do_projeto, corte):
+def relatorio(divisao, tarefas, total, usadas, fora, nome_do_projeto, corte, anteriores=()):
     modelo = familia(divisao.get("modelo"))
     saida = [f"# Estimativa: {divisao['nome'].strip()}",
              f"Projeto: {nome_do_projeto} | modelo: {modelo or 'não informado'} | base: {usadas} tarefa(s) entregue(s) "
@@ -217,7 +264,7 @@ def relatorio(divisao, tarefas, total, usadas, fora, nome_do_projeto, corte):
         f"cerca de {escreve(total['corrido_min'], 1, 60)} horas corridas, supondo uma tarefa por vez e o dev "
         "respondendo no ritmo das tarefas da base; fila de merge e pausa entre tarefas não entram."
         if total["corrido_min"] else "não estimado, por falta de base."))
-    saida += [FORA, PRECO_DE_API]
+    saida += [*anteriores, FORA, PRECO_DE_API]
     return "\n".join(saida)
 
 
@@ -234,13 +281,12 @@ def principal():
     if a.antes and not corte:
         sys.exit("--antes pede uma data: AAAA-MM-DD ou AAAA-MM-DDTHH:MM")
     divisao = le_divisao(a.divisao)
-    listadas = [x[9:] for x in (git(a.projeto, "worktree", "list", "--porcelain") or "").splitlines()
-                if x.startswith("worktree ")]
-    nome_do_projeto = projeto(listadas[0] if listadas else Path(a.projeto).resolve())
+    nome_do_projeto = projeto_de(a.projeto)
     linhas = le_linhas(arquivo())
     casos = [c for c in map(caso, linhas) if c and not (corte and c["quando"] >= corte)]
     tarefas, total = estima(divisao, casos, nome_do_projeto)
-    print(relatorio(divisao, tarefas, total, len(casos), len(linhas) - len(casos), nome_do_projeto, a.antes))
+    print(relatorio(divisao, tarefas, total, len(casos), len(linhas) - len(casos), nome_do_projeto, a.antes,
+                    acerto(le_linhas(comparacoes()), nome_do_projeto, corte)))
     if a.salva:
         nome = divisao["nome"].strip()
         destino = arquivo().with_name("estimativas.jsonl")

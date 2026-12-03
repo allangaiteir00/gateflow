@@ -1,0 +1,18 @@
+# Estimativa: Epic 9: o gateflow aprende com as próprias tarefas
+Projeto: <pasta do projeto> | modelo: fable-5-2 | base: 45 tarefa(s) entregue(s) com consumo medido, mergeadas antes de 2026-12-01T19:31 (14 do histórico de fora: sem merge reconhecido, sem consumo medido ou depois do corte)
+
+| Tarefa | Tamanho | Tipo | Linhas esperadas | Custo da IA (US$) | Tempo da IA (min) | Base |
+|---|---|---|---|---|---|---|
+| 1. Sinais de problema no evaluate | M | feat | - | 3.88 (3.20 a 6.35) | 32 (25 a 50) | 19 tarefa(s): projeto e tamanho, de outros modelos |
+| 2. Registro dos sinais em issues | M | feat | - | 3.88 (3.20 a 6.35) | 32 (25 a 50) | 19 tarefa(s): projeto e tamanho, de outros modelos |
+| 3. Avaliar no início da sessão | P | feat | - | 2.92 (0.86 a 5.33) | 23 (7 a 35) | 16 tarefa(s): projeto e tamanho, de outros modelos |
+| 4. Prova de que a correção fez o sinal parar | M | feat | - | 3.88 (3.20 a 6.35) | 32 (25 a 50) | 19 tarefa(s): projeto e tamanho, de outros modelos |
+| **Total (4 tarefa(s))** | | | - | 14.56 (10.46 a 24.38) | 119 (83 a 184) | |
+
+Cada número é a mediana das tarefas da base, com a faixa entre parênteses; o total soma as medianas e as pontas das faixas.
+Sem tarefas do modelo fable-5-2 que sirvam em 4 tarefa(s): custo e tempo vêm de outros modelos e o erro tende a ser maior.
+Prazo no calendário (separado do tempo da IA): cerca de 3.6 (1.9 a 5.2) horas corridas, supondo uma tarefa por vez e o dev respondendo no ritmo das tarefas da base; fila de merge e pausa entre tarefas não entram.
+Nenhuma estimativa deste projeto foi comparada com o realizado: ainda não dá para confiar na estimativa para orçar.
+Não incluído: a coordenação da fila, a revisão do CI, sessões na nuvem, as horas de pessoa (revisão, resposta e merge), o retrabalho depois do merge e o planejamento feito fora da conversa da tarefa.
+O custo é estimativa em dólar (US$) pela tabela de preço de API, tirada do que tarefas parecidas consumiram; não é fatura nem preço de venda.
+Estimativa gravada em ~/.gateflow/estimativas.jsonl
