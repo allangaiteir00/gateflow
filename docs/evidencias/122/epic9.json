@@ -1,0 +1,5 @@
+{"nome": "Epic 9 (ensaio com o histórico anterior)", "epic": 89, "modelo": "claude-fable-5-2", "tarefas": [
+ {"titulo": "Sinais de problema no evaluate", "issue": 85, "tamanho": "M", "tipo": "feat"},
+ {"titulo": "Registro dos sinais em issues", "issue": 86, "tamanho": "M", "tipo": "feat"},
+ {"titulo": "Avaliar no início da sessão", "issue": 87, "tamanho": "P", "tipo": "feat"},
+ {"titulo": "Provar que a correção fez o sinal parar", "issue": 88, "tamanho": "M", "tipo": "feat"}]}
