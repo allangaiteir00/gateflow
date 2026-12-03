@@ -396,15 +396,41 @@ def marca_do_abrir(comum, tarefa):
     return Path(comum) / "gateflow" / f"abrir-{tarefa}.json"
 
 
+def le_objeto(arquivo):
+    try:
+        dados = json.loads(Path(arquivo).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return dados if isinstance(dados, dict) else {}
+
+
+def estado_da_tarefa(comum, n):
+    """(tarefa no estado do gerente, pasta da fila) da fila que abriu `n`: a com escopo primeiro. None sem
+    fila no repositório; KeyError quando nenhuma fila abriu a tarefa."""
+    pastas = sorted(p.parent for p in (Path(comum) / "gateflow" / "filas").glob("*/gerente.json"))
+    if (Path(comum) / "gateflow" / "gerente.json").is_file():
+        pastas.append(Path(comum) / "gateflow")  # a fila única da versão anterior, ainda não migrada
+    if not pastas:
+        return None
+    achadas = []
+    for pasta in pastas:
+        tarefas = le_objeto(pasta / "gerente.json").get("tarefas")
+        if isinstance(tarefas, dict) and n in tarefas:
+            achadas.append((not le_objeto(pasta / "fila.json").get("escopo"), tarefas[n], pasta))
+    if not achadas:
+        raise KeyError(n)
+    return min(achadas, key=lambda a: a[0])[1:]
+
+
 def confere_abrir(acao, limite):
     """("deny" ou "ask", texto, o que anotar ou None) do `gerente.py abrir <n>`; None sem fila no repositório."""
     n = acao["tarefa"]
     try:
         comum = git(acao["pasta"], "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
-        estado = Path(comum) / "gateflow" / "gerente.json"
-        if not comum or not estado.is_file():
+        achada = estado_da_tarefa(comum, n) if comum else None
+        if not achada:
             return None  # o `gerente.py` de outro projeto
-        item = json.loads(estado.read_text(encoding="utf-8"))["tarefas"][n]
+        item, da_fila = achada
         raiz = Path(item["pasta"])
         plano = {"arquivo": raiz / "temp" / f"plano-{n}.md"}
         ramo = branch_do({"campos": le_plano(plano["arquivo"])[1]})
@@ -413,9 +439,7 @@ def confere_abrir(acao, limite):
         marca = marca_do_abrir(comum, n)
         marca.unlink(missing_ok=True)
         visto = {"sessao": item["sessao"], "turno": item["turnos"][-1]["k"], "ramo": ramo}
-        base = ""  # a base da fila; vazia é a padrão do repositório
-        with contextlib.suppress(OSError, ValueError, AttributeError):
-            base = json.loads((estado.parent / "fila.json").read_text(encoding="utf-8")).get("base") or ""
+        base = le_objeto(da_fila / "fila.json").get("base") or ""  # vazia é a padrão do repositório
         evidencia = raiz / "temp" / "evidencia" / f"evidencia-{n}" / "RESUMO.md"
         pergunta = ('Confirmar vale como o seu "pode abrir": a sessão da tarefa faz o push e abre a PR sem '
                     "perguntar de novo, e as correções dessa PR sobem do mesmo jeito. "

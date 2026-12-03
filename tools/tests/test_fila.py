@@ -1,5 +1,7 @@
 import json
+import os
 import re
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -517,7 +519,7 @@ class Registro(CasoFila):
         saida = self.ok(cwd=outro)
         self.assertIn("Fila de #1 · base develop · 1 de 3", saida)
         self.assertIn("sessão aberta pela fila", self.linha(saida, 2))
-        self.assertTrue((self.raiz / ".git/gateflow/fila.json").is_file())
+        self.assertTrue((self.raiz / ".git/gateflow/filas/1/fila.json").is_file())
         self.assertEqual(self.git("status", "--porcelain", cwd=self.raiz), "")
 
     def test_libera_branch_que_continua_existindo(self):
@@ -572,7 +574,7 @@ class Registro(CasoFila):
     def test_comando_grava_sobre_o_que_outro_gravou_enquanto_ele_lia(self):
         self.epic(1, 2, 3)
         self.ok("escopo", "1")
-        arquivo = self.raiz / ".git/gateflow/fila.json"
+        arquivo = self.raiz / ".git/gateflow/filas/1/fila.json"
 
         def outro_grava_no_meio(pedido):
             dados = json.loads(arquivo.read_text(encoding="utf-8"))
@@ -588,7 +590,7 @@ class Registro(CasoFila):
     def test_trava_de_outro_comando(self):
         self.epic(1, 2)
         self.ok("escopo", "1")
-        trava = self.escreve(self.raiz, ".git/gateflow/fila.trava", "")
+        trava = self.escreve(self.raiz, ".git/gateflow/filas/1/fila.trava", "")
         for args in (("abriu", "2"), ("limite", "3")):
             self.recusa("registro travado", *args, codigo=2)
         self.assertEqual(self.prontas(self.ok()), [2])
@@ -895,12 +897,14 @@ class SoLe(CasoFila):
         self.ok()
         self.assertFalse((comum / "gateflow").exists())
         self.ok("escopo", "1")
-        antes = (comum / "gateflow/fila.json").read_bytes()
+        antes = (comum / "gateflow/filas/1/fila.json").read_bytes()
         self.ok()
         self.ok("pedido", "2")
-        self.assertEqual((comum / "gateflow/fila.json").read_bytes(), antes)
+        self.assertEqual((comum / "gateflow/filas/1/fila.json").read_bytes(), antes)
         self.ok("abriu", "2")
-        self.assertEqual([p.name for p in (comum / "gateflow").iterdir()], ["fila.json"])
+        self.assertEqual([p.name for p in (comum / "gateflow").iterdir()], ["filas"])
+        self.assertEqual([p.name for p in (comum / "gateflow/filas").iterdir()], ["1"])
+        self.assertEqual([p.name for p in (comum / "gateflow/filas/1").iterdir()], ["fila.json"])
         self.assertEqual(self.git("status", "--porcelain", cwd=self.raiz), "")
         for pedido in self.chamadas_gh:
             self.assertEqual(pedido[:2], ["api", "graphql"])
@@ -930,7 +934,7 @@ class SoLe(CasoFila):
         self.assertFalse((self.raiz / ".git/gateflow").exists())
 
     def test_registro_corrompido(self):
-        arquivo = self.escreve(self.raiz, ".git/gateflow/fila.json", "{")
+        arquivo = self.escreve(self.raiz, ".git/gateflow/filas/1/fila.json", "{")
         for texto in ("{", "[]", json.dumps({"escopo": []})):
             arquivo.write_text(texto, encoding="utf-8")
             self.recusa("registro da fila ilegível", codigo=2)
@@ -1027,3 +1031,115 @@ class AnteriorEmPr(CasoFila):
         self.prs[0].update(state="CLOSED", mergedAt=None, mergeCommit=None)
         saida = self.ok()
         self.assertIn("parar #3 · #2: a PR #50 foi fechada sem merge na develop", saida)
+
+
+class VariasFilas(CasoFila):
+    """Cada fila tem o próprio registro; a tarefa que está em duas é aberta por uma só."""
+
+    def registro(self, nome):
+        return json.loads((self.raiz / f".git/gateflow/filas/{nome}/fila.json").read_text(encoding="utf-8"))
+
+    def test_fila_nova_nao_muda_a_que_ja_existe(self):
+        self.epic(1, 2, 3)
+        self.epic(10, 11)
+        self.ok("escopo", "1", "--limite", "2")
+        self.ok("abriu", "2")
+        arquivo = self.raiz / ".git/gateflow/filas/1/fila.json"
+        antes = arquivo.read_bytes()
+        self.assertEqual(self.prontas(self.ok("escopo", "10", "--fila", "b", "--limite", "1")), [11])
+        self.ok("abriu", "11", "--fila", "b")
+        self.ok("limite", "4", "--fila", "b")
+        self.assertEqual(arquivo.read_bytes(), antes)
+        self.assertEqual(self.registro("b")["escopo"], [10])
+        self.assertEqual(self.registro("b")["abertas"], {"11": ""})
+        self.assertEqual(self.prontas(self.ok("--fila", "1")), [3])
+
+    def test_sem_nome_com_duas_filas_pede_qual(self):
+        self.epic(1, 2)
+        self.epic(10, 11)
+        self.ok("escopo", "1")
+        self.ok("escopo", "10", "--fila", "b")
+        self.recusa("há mais de uma fila (1, b): diga qual com --fila", codigo=1)
+        self.recusa("nome de fila", "--fila", "Com Espaço", codigo=2)
+
+    def test_mesma_tarefa_em_duas_filas_e_aberta_pela_mais_antiga(self):
+        self.epic(1, 2, 3)
+        self.ok("escopo", "1")
+        saida = self.ok("escopo", "3", "--fila", "b")
+        self.assertEqual(self.prontas(saida), [])
+        self.assertIn("na fila 1, que a abre", self.linha(saida, 3))
+        self.recusa("#3 é da fila 1, que a abre", "abriu", "3", "--fila", "b")
+        self.assertEqual(self.registro("b")["abertas"], {})
+        self.assertEqual(self.prontas(self.ok("--fila", "1")), [2, 3])
+        self.ok("abriu", "3", "--fila", "1")
+        linha = self.linha(self.ok("--fila", "b"), 3)
+        self.assertTrue(linha.startswith("em andamento #3"), linha)
+        self.assertIn("aberta pela fila 1", linha)
+
+    def test_quem_ja_tem_sessao_fica_com_a_tarefa(self):
+        self.epic(1, 2, 3)
+        self.ok("escopo", "3", "--fila", "b")
+        self.ok("abriu", "3", "--fila", "b")
+        saida = self.ok("escopo", "1", "--fila", "a")
+        self.assertEqual(self.prontas(saida), [2])
+        self.assertIn("aberta pela fila b", self.linha(saida, 3))
+        self.recusa("#3 é da fila b", "abriu", "3", "--fila", "a")
+
+    def test_limite_e_de_cada_fila(self):
+        self.epic(1, 2, 3)
+        self.epic(10, 11, 12, 3)
+        self.ok("escopo", "1", "--limite", "1")
+        self.ok("abriu", "2")
+        # a tarefa da outra fila em andamento não ocupa o limite desta
+        saida = self.ok("escopo", "10", "--fila", "b", "--limite", "1")
+        self.assertEqual(self.prontas(saida), [11])
+        self.ok("abriu", "11", "--fila", "b")
+        self.assertIn("limite de 1 sessões", self.linha(self.ok("--fila", "b"), 12))
+        self.assertIn("limite de 1 sessões", self.linha(self.ok("--fila", "1"), 3))
+
+    def test_tarefa_das_duas_em_andamento_conta_nas_duas(self):
+        self.epic(1, 2, 3)
+        self.epic(10, 11, 3)
+        self.ok("escopo", "1", "--limite", "1")
+        self.ok("escopo", "10", "--fila", "b", "--limite", "1")
+        self.ok("abriu", "3", "--fila", "1")
+        self.assertIn("limite de 1 sessões", self.linha(self.ok("--fila", "b"), 11))
+
+    def test_registro_ilegivel_de_uma_fila_nao_derruba_a_outra(self):
+        self.epic(1, 2)
+        self.ok("escopo", "1")
+        self.escreve(self.raiz, ".git/gateflow/filas/b/fila.json", "{")
+        self.assertEqual(self.prontas(self.ok("--fila", "1")), [2])
+        self.recusa("registro da fila ilegível", "--fila", "b", codigo=2)
+
+    def test_registro_da_versao_anterior_vira_a_fila_1(self):
+        self.epic(1, 2, 3)
+        self.ok("escopo", "1")
+        self.ok("abriu", "2")
+        pasta = self.raiz / ".git/gateflow"
+        novo = pasta / "filas/1/fila.json"
+        salvo = json.loads(novo.read_text(encoding="utf-8"))
+        del salvo["criada"]
+        self.escreve(self.raiz, ".git/gateflow/fila.json", json.dumps(salvo))
+        self.escreve(self.raiz, ".git/gateflow/gerente.json", json.dumps({"tarefas": {"2": {}}}))
+        novo.unlink()
+        novo.parent.rmdir()
+        self.assertEqual(self.prontas(self.ok()), [3])
+        self.assertFalse((pasta / "fila.json").exists())
+        self.assertFalse((pasta / "gerente.json").exists())
+        self.assertEqual(self.registro("1")["abertas"], {"2": ""})
+        self.assertTrue((pasta / "filas/1/gerente.json").is_file())
+        # a que veio da versão anterior é a mais antiga
+        self.ok("escopo", "3", "--fila", "b")
+        self.assertIn("na fila 1, que a abre", self.linha(self.ok("--fila", "b"), 3))
+
+    def test_acompanhamento_antigo_vivo_segura_a_migracao(self):
+        self.epic(1, 2)
+        self.escreve(self.raiz, ".git/gateflow/fila.json", json.dumps(
+            {"escopo": [1], "conhecidas": {"1": [2]}, "limite": 5, "abertas": {}, "liberadas": {}, "base": ""}))
+        gerente = self.escreve(self.raiz, ".git/gateflow/gerente.json", json.dumps(
+            {"espera": {"pid": os.getpid(), "batida": time.time()}}))
+        self.recusa("acompanhamento da versão anterior rodando")
+        self.assertFalse((self.raiz / ".git/gateflow/filas/1").exists())
+        gerente.write_text(json.dumps({"espera": {"pid": os.getpid(), "batida": time.time() - 3600}}), encoding="utf-8")
+        self.assertEqual(self.prontas(self.ok()), [2])
