@@ -43,7 +43,7 @@ start ou a skill implement-issue.
 reavaliar o mesmo recorte do mesmo projeto substitui a linha. De branch, num projeto só e sem --ate, grava também a
 linha da tarefa no histórico de tamanho, tempo e custo (historico.py). Com sinal disparado e o registro ligado
 (~/.gateflow/registro.json, só de quem mantém o plugin), imprime a linha `Registro de sinais:` com o comando do
-registro.py para esse recorte; sem a configuração, a saída não muda.
+registro.py para esse recorte; sem a configuração, essa linha não sai.
 """
 
 import argparse
@@ -1133,8 +1133,12 @@ if a.salva:
     print(f"\nsalvo em {destino} e {historico}")
     # a tarefa é a branch inteira num projeto só: o recorte cortado ou somado não é o tamanho dela
     if a.branch and len(PROJETOS) == 1 and not corte:
-        print("Histórico da tarefa (~/.gateflow/historico.jsonl): "
-              + resumo(registra(PROJETOS[0], a.branch, registro)))
+        try:
+            print("Histórico da tarefa (~/.gateflow/historico.jsonl): "
+                  + resumo(registra(PROJETOS[0], a.branch, registro)))
+        except (OSError, ValueError, KeyError, TypeError) as erro:
+            # a avaliação já foi salva: a falha do histórico não a derruba
+            print(f"Histórico da tarefa: não gravado ({type(erro).__name__}: {erro})")
     if disparados and repositorio():
         print(f'Registro de sinais: python "{Path(__file__).with_name("registro.py").as_posix()}" '
               f"--recorte {avaliado_em}")

@@ -83,6 +83,12 @@ class Tamanho(Historico):
         self.assertIn("código +3 −0 · teste +3 −0 · texto +1 −0, 5 arquivo(s), pelo diff do merge", r.saida)
         self.assertIn("Fora do recorte por branch: a coordenação da fila", r.saida)
 
+    def test_texto_com_nome_de_teste_e_texto_e_na_pasta_de_teste_e_teste(self):
+        self.entrega(arquivos={"docs/test-plano.md": "a\nb\n", "tests/LEIA.md": "a\n", "src/app.py": "a\n"})
+        self.preenche()
+        medido = self.linhas()[0]["tamanho"]
+        self.assertEqual([medido[c]["adicionadas"] for c in ("codigo", "teste", "texto")], [1, 1, 2])
+
     def test_linha_removida_e_arquivo_alterado_contam(self):
         self.escreve(self.raiz, "src/app.py", "a\nb\nc\n")
         self.commita(self.raiz, "antes")
@@ -264,6 +270,18 @@ class NoSalva(Historico):
         self.assertEqual((linha["tamanho"], linha["nao_medido"]), (None, ["tamanho"]))
         self.assertEqual(linha["datas"], {"primeiro_commit": None, "ultimo_commit": None, "merge": None})
         self.assertIn("tamanho não medido; US$ 0.06", r.saida)
+
+    def test_medida_que_a_tarefa_ja_tinha_nao_se_perde_na_reavaliacao(self):
+        self.branch()
+        self.conversa()
+        self.salva()
+        # a branch entrou na base sem merge de PR: a reavaliação já não acha o diff dela
+        self.git("merge", "-q", "--ff-only", BRANCH, cwd=self.raiz)
+        self.salva()
+        (linha,) = self.linhas()
+        self.assertEqual((linha["tamanho"]["origem"], linha["tamanho"]["arquivos"], linha["nao_medido"]),
+                         ("branch", 5, []))
+        self.assertIsNotNone(linha["datas"]["primeiro_commit"])
 
     def test_recorte_cortado_nao_entra_no_historico(self):
         self.branch()
