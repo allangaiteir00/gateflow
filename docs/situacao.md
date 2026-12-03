@@ -18,6 +18,8 @@ O exemplo sobre o qual o painel foi feito fica no repositório do painel (`docs/
 
 `leitura` diz quando o GitHub foi lido pela última vez. Sem leitura gravada, `leitura`, `pode_encerrar`, `titulo` e `pr` saem `null`, e a lista de tarefas traz só as que a fila já abriu.
 
+A fila única de antes das filas com nome, ainda não migrada, sai como a fila `1`, lida de onde está.
+
 A tarefa aparece como `rodando` enquanto o turno dela não foi colhido. Quem colhe é o `acompanha`: com `acompanhando` falso, o estado pode estar atrasado.
 
 ## Formato

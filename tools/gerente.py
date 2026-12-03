@@ -1022,14 +1022,18 @@ class Gerente:
             if n in c.entregues:
                 entrega, pr = "entregue", self.fila.entregas[n][-1]
             else:
-                entrega, pr = "pendente" if n in c.pendentes else "sem_entrega", self.fila.pr_aberta(n)
+                # a PR da branch liberada vale mesmo sem `Closes`: é por ela que o quadro diz que falta o merge
+                liberada = self.tarefas.get(str(n), {}).get("envio")
+                entrega = "pendente" if n in c.pendentes else "sem_entrega"
+                pr = self.fila.pr_aberta(n) or self.fila.pr_da_branch(liberada)
             espera = ("; ".join(c.espera[n]) if n in c.espera else
                       f"em andamento fora do programa: {c.andando[n]}" if n in c.andando else
                       "pronta e não aberta" if n in c.prontas else None)
             tarefas[str(n)] = {"titulo": self.fila.issues[n]["titulo"], "entrega": entrega, "espera": espera,
                                "pr": {"numero": pr["number"], "url": pr["url"]} if pr else None}
-        grava_json(self.registro.pasta / "leitura.json",
-                   {"lida": agora(), "pode_encerrar": concluida, "tarefas": tarefas})
+        with contextlib.suppress(OSError):  # sem conseguir gravar, o painel fica com a leitura anterior
+            grava_json(self.registro.pasta / "leitura.json",
+                       {"lida": agora(), "pode_encerrar": concluida, "tarefas": tarefas})
         return concluida
 
     def mostra(self):
@@ -1228,14 +1232,15 @@ class Gerente:
                         print("fila encerrada")
                         return
                     self.ciclo()
-                    self.grava_leitura()
+                    situacao = self.situacao()
+                    self.grava_leitura(situacao=situacao)
                     falhas = 0
                 except SystemExit:
                     falhas += 1
                     if falhas >= FALHAS_SEGUIDAS:
                         raise
                 proxima = time.monotonic() + INTERVALO
-                if self.fila and (self.novidade or (not falhas and not self.situacao()[3])):
+                if self.fila and (self.novidade or (not falhas and not situacao[3])):
                     break
             if mudou and self.fila:
                 break
@@ -1595,9 +1600,9 @@ def situacao_da_tarefa(n, tarefa, lido, opcoes, falha):
         estado, motivo = "entregue", None
     elif rodando:
         estado, motivo = "rodando", None
-        fala = ultima_fala(turnos[-1]["saida"])
+        fala = ultima_fala(turnos[-1].get("saida") or "")
         with contextlib.suppress(OSError):  # sem plano ainda, vale a etapa em que o turno anterior parou
-            etapa, puladas = Gerente.etapa_do_plano(le(Path(tarefa["pasta"]) / "temp" / f"plano-{n}.md")[1])
+            etapa, puladas = Gerente.etapa_do_plano(le(Path(tarefa.get("pasta") or "") / "temp" / f"plano-{n}.md")[1])
     elif lido.get("entrega") == "sem_entrega":
         estado, motivo = "parou", "fechada sem entrega"
     elif not turnos:
@@ -1614,7 +1619,7 @@ def situacao_da_tarefa(n, tarefa, lido, opcoes, falha):
         estado, motivo = "perguntou", parada["curto"]
     else:
         estado, motivo = "parou", parada.get("motivo") or None
-    segundos = sum(t.get("fim", agora()) - t["inicio"] for t in turnos)
+    segundos = sum(t.get("fim", agora()) - t["inicio"] for t in turnos if "inicio" in t)
     return {"numero": n, "titulo": lido.get("titulo"), "estado": estado, "etapa": etapa or None,
             "etapas_puladas": puladas or [], "motivo": motivo,
             "gasto": round(max((t.get("custo") or 0 for t in turnos), default=0), 2),

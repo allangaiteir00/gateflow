@@ -1665,6 +1665,26 @@ class Situacao(CasoGerente):
         self.assertEqual((com_pr["estado"], com_pr["motivo"], com_pr["pr"]),
                          ("pr_aberta", "PR aberta; o merge é seu", {"numero": 70, "url": f"{URL}/pull/70"}))
 
+    def test_pr_da_branch_liberada_sem_closes_tambem_e_pr_aberta(self):
+        self.roteiro("fila-2", parada="pode abrir", estado="🔵 Coding")
+        self.abre(2)
+        self.roteiro("fila-2", parada="nenhuma", estado="🟡 Human Review")
+        self.marca(2)
+        self.gerente("abrir", "2")
+        self.espera_turnos()
+        self.pr(70, "sem a palavra", estado="OPEN", cabeca="feat/2-algo")
+        self.gerente("acompanha")
+        self.assertEqual((self.tarefa(2)["estado"], self.tarefa(2)["pr"]["numero"]), ("pr_aberta", 70))
+
+    def test_turno_gravado_pela_metade_nao_esconde_a_fila(self):
+        self.abre(2)
+        estado = self.estado()
+        estado["tarefas"]["2"]["turnos"].append({"k": 2, "pid": 1})
+        del estado["tarefas"]["2"]["pasta"]
+        self.grava_estado(estado)
+        dados = self.situacao()
+        self.assertEqual((dados["ilegiveis"], self.tarefa(2, dados)["estado"]), ([], "rodando"))
+
     def test_entregue_traz_a_pr_e_a_fila_concluida_pode_encerrar(self):
         self.abre(2)
         self.entrega(2, "## Pendências\n\nNenhuma")
