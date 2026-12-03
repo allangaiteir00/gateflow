@@ -614,7 +614,7 @@ class Gerente:
     @staticmethod
     def passos_do_plano(n, tarefa):
         """Os passos de cada etapa que a tarefa gravou ao lado do plano; arquivo ilegível, os que já estavam."""
-        lido = passos_de(Path(tarefa["pasta"]) / "temp" / f"plano-{n}.md")
+        lido = passos_de(Path(tarefa.get("pasta") or "") / "temp" / f"plano-{n}.md")
         return lido[0] if lido else tarefa.get("passos", {})
 
     def no_quadro(self, n):
@@ -1611,11 +1611,13 @@ def situacao_da_tarefa(n, tarefa, lido, opcoes, falha):
     turnos, parada = tarefa.get("turnos") or [], tarefa.get("parada") or {}
     rodando = bool(turnos) and "fim" not in turnos[-1]
     etapa, puladas, fala, pr = tarefa.get("etapa"), tarefa.get("puladas"), None, lido.get("pr")
+    passos, relato = tarefa.get("passos"), tarefa.get("relato")
     if lido.get("entrega") == "entregue" or tarefa.get("entregue"):  # a marca que o merge confirmado deixou
         estado, motivo = "entregue", None
     elif rodando:
         estado, motivo = "rodando", None
         fala = ultima_fala(turnos[-1].get("saida") or "")
+        passos = Gerente.passos_do_plano(n, tarefa)
         with contextlib.suppress(OSError):  # sem plano ainda, vale a etapa em que o turno anterior parou
             etapa, puladas = Gerente.etapa_do_plano(le(Path(tarefa.get("pasta") or "") / "temp" / f"plano-{n}.md")[1])
     elif lido.get("entrega") == "sem_entrega":
@@ -1639,7 +1641,7 @@ def situacao_da_tarefa(n, tarefa, lido, opcoes, falha):
             "etapas_puladas": puladas or [], "motivo": motivo,
             "gasto": round(max((t.get("custo") or 0 for t in turnos), default=0), 2),
             "teto": tarefa.get("teto") or opcoes.get("teto") or TETO, "minutos": int(segundos) // 60,
-            "ultima_fala": fala, "passos": {}, "relato": None, "pr": pr}
+            "ultima_fala": fala, "passos": passos or {}, "relato": relato, "pr": pr}
 
 
 def situacao_das_filas(raiz, so=None):

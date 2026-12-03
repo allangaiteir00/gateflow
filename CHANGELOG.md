@@ -9,7 +9,7 @@ A fila pronta para um painel
 Fila
 - A tarefa da fila grava a etapa em que está, de uma lista fixa (Plano, Código, Testes, Verificação, Revisão, Evidência e Liberação), pelo `tools/etapa.py`, e a etapa que ficou para trás sai como pulada. O quadro mostra a etapa; plano antigo, sem ela, continua sendo lido.
 - A tarefa também grava os passos de cada etapa (feito, fazendo e falta) e um relato da parada em palavras simples (o que fez, o que testou, o que não testou e onde está a prova), guardados no `gerente.json` da fila. Custo estimado: US$ 0,03 a 0,04 por tarefa.
-- `python tools/gerente.py situacao --json` entrega a situação de todas as filas do projeto (estado, etapa, gasto, tempo, motivo da parada e PR de cada tarefa), só do que está gravado em disco: sem GitHub e sem modelo. O formato está em `docs/situacao.md`. Os campos `passos` e `relato` dessa saída ainda saem vazios.
+- `python tools/gerente.py situacao --json` entrega a situação de todas as filas do projeto (estado, etapa, gasto, tempo, motivo da parada e PR de cada tarefa), só do que está gravado em disco: sem GitHub e sem modelo. O formato está em `docs/situacao.md`. Os passos e o relato de cada tarefa saem junto.
 
 ## 0.13.0 · 2026-12-03
 

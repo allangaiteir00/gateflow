@@ -13,7 +13,7 @@ O exemplo sobre o qual o painel foi feito fica no repositório do painel (`docs/
 | Dado | Origem | Atualizado |
 |---|---|---|
 | limite, teto, estado, etapa, motivo da parada, gasto, minutos | `fila.json` e `gerente.json` da fila | a cada comando e a cada volta do `acompanha` |
-| etapa e última fala da tarefa rodando | plano da tarefa e saída do turno | na hora da chamada |
+| etapa, passos e última fala da tarefa rodando | plano da tarefa e saída do turno | na hora da chamada |
 | título, entrega, PR, espera de outra tarefa, se a fila pode encerrar | `leitura.json` da fila, gravado por todo comando que lê o GitHub | ao fim de cada comando e a cada leitura do `acompanha` (2 minutos) |
 
 `leitura` diz quando o GitHub foi lido pela última vez. Sem leitura gravada, `leitura`, `pode_encerrar`, `titulo` e `pr` saem `null`, e a lista de tarefas traz só as que a fila já abriu.
@@ -83,8 +83,8 @@ A tarefa aparece como `rodando` enquanto o turno dela não foi colhido. Quem col
 | `teto` | número | US$ que a tarefa pode gastar |
 | `minutos` | número | soma da duração dos turnos |
 | `ultima_fala` | texto ou `null` | o último texto que a sessão escreveu, até 300 caracteres; só em `rodando` |
-| `passos` | objeto | vazio até a tarefa gravar os passos |
-| `relato` | objeto ou `null` | `null` até a tarefa gravar o relato da parada |
+| `passos` | objeto | `{etapa: [{"texto", "situacao"}]}`, com `situacao` `feito`, `fazendo` ou `falta`; vazio até a tarefa gravar os passos |
+| `relato` | objeto ou `null` | `{"feito", "testado", "nao_testado", "prova"}`; `null` até a tarefa gravar o relato da parada e enquanto um turno novo roda |
 | `pr` | objeto ou `null` | `{"numero", "url"}` da PR aberta da tarefa ou, na entregue, da que a entregou |
 
 ### Estados
