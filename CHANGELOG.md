@@ -2,6 +2,24 @@
 
 Uma seção `## X.Y.Z · AAAA-MM-DD` por versão liberada, a mais nova em cima. Ela é escrita na branch da versão ([guia de PR](docs/conventions/pr_guide.md)) e vira a nota do release. As versões até a 0.8.0 não têm tag.
 
+## 0.13.0 · 2026-12-03
+
+Estimar antes de começar e várias filas
+
+Estimativa
+- `/gateflow:evaluate --estimar <epic ou descrição>` dá, antes de começar, custo (US$, por preço de API) e tempo da IA em faixas, por tarefa e total, com quantas tarefas serviram de base e os avisos. Sem histórico, sai "não estimado". A estimativa ainda erra bastante e não serve para orçar.
+- `/gateflow:evaluate --comparar <epic ou nome>` mostra o previsto contra o realizado quando o epic termina, e as estimativas seguintes dizem quanto as anteriores erraram.
+- O `evaluate --salva` de branch guarda o histórico da tarefa (tamanho, tempo, custo, modelo) em `~/.gateflow/historico.jsonl`; `python tools/historico.py` preenche o das tarefas já entregues.
+
+Fila
+- Várias filas ao mesmo tempo no mesmo projeto, cada uma com estado, acompanhamento e título próprios; `--fila <nome>` escolhe. A fila que já existia vira a `1`, a saída ganha a linha `fila: <nome>` e o `encerra` apaga a pasta da fila encerrada. O limite de sessões é de cada fila, não do projeto.
+- Onde o app tem lista de tarefas, o chat da fila mostra uma linha por tarefa, com a etapa e o que está parado esperando o dev. Para isso o chat acorda também na troca de etapa, no máximo a cada 2 minutos (cerca de US$ 0,03 por vez no ensaio).
+- A parada em "pode abrir" traz o resultado de testes, verificação, revisão local e evidência; etapa sem resultado aparece como "pulada".
+
+Correções
+- O `evaluate` conta a decisão da revisão gravada junto de outro comando ou pelo PowerShell.
+- O passo que abre a PR diz onde o corpo fica e manda o caminho por extenso, que o portão aceita.
+
 ## 0.12.0 · 2026-12-02
 
 A fila mostra o que está fazendo
