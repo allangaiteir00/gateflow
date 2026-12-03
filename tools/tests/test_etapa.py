@@ -231,12 +231,22 @@ class Passos(CasoPassos):
         self.etapa("Testes", "--passos", "c")
         self.assertEqual(self.passos("Testes"), [("c", "fazendo")])
 
-    def test_voltar_a_uma_etapa_apaga_os_passos_das_seguintes(self):
+    def test_voltar_a_uma_etapa_apaga_os_passos_dela_e_das_seguintes(self):
+        self.etapa("Plano", "--passos", "p")
         self.etapa("Código", "--passos", "c")
         self.etapa("Testes", "--passos", "t")
         self.etapa("Verificação", "--passos", "v")
         self.etapa("Código")
-        self.assertEqual(self.gravado()["passos"], {"Código": [{"texto": "c", "situacao": "feito"}]})
+        self.assertEqual(self.gravado()["passos"], {"Plano": [{"texto": "p", "situacao": "feito"}]})
+        self.etapa("Testes")
+        self.etapa("Código", "--passos", "de novo")
+        self.assertEqual(self.passos("Código"), [("de novo", "fazendo")])
+
+    def test_se_os_passos_nao_gravam_a_etapa_do_plano_nao_muda(self):
+        self.etapa("Código")
+        (self.raiz / "temp/passos-7.json").mkdir()
+        self.assertIn("BLOQUEIO: não deu para gravar", self.etapa("Testes", "--passos", "a", codigo=1))
+        self.assertIn("- Etapa: Código\n", self.texto())
 
     def test_arquivo_estragado_e_trocado_e_o_que_esta_fora_do_formato_nao_e_lido(self):
         arquivo = self.raiz / "temp/passos-7.json"
@@ -263,8 +273,11 @@ class Relato(CasoPassos):
         resumo = self.escreve(self.raiz, "temp/evidencia/evidencia-7/RESUMO.md", "# Evidência\n")
         self.assertIn(f"prova: {resumo.resolve().as_posix()}", self.etapa("relato", *self.PARTES))
         self.assertEqual(self.gravado()["relato"]["prova"], resumo.resolve().as_posix())
-        self.etapa("relato", *self.PARTES, "--prova", "docs/prova.md")
-        self.assertEqual(self.gravado()["relato"]["prova"], "docs/prova.md")
+        longo = "docs/" + "p" * 400 + ".md"
+        self.etapa("relato", *self.PARTES, "--prova", longo)  # caminho inteiro, sem corte, a partir da pasta
+        self.assertEqual(self.gravado()["relato"]["prova"], (self.raiz / longo).resolve().as_posix())
+        self.etapa("relato", *self.PARTES, "--prova", "https://exemplo.test/pr/1")
+        self.assertEqual(self.gravado()["relato"]["prova"], "https://exemplo.test/pr/1")
 
     def test_relato_junto_da_etapa_grava_os_dois_e_mantem_os_passos(self):
         self.etapa("Evidência", "--passos", "Montar o resumo")

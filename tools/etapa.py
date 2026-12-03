@@ -13,7 +13,7 @@ Os passos e o relato ficam em `temp/passos-<issue>.json`, ao lado do plano, e é
 `--passos` grava os passos da etapa, o primeiro como `fazendo` e os outros como `falta`. `passo` fecha o passo
 atual e começa o seguinte (ou o de número N); depois do último, todos ficam `feito`. Ao trocar de etapa, o passo
 `fazendo` da anterior vira `feito` e o que estava em `falta` continua em `falta`; voltar a uma etapa apaga os
-passos das seguintes. `relato` grava o que a tarefa diz ao parar; as opções dele valem também junto do nome da
+passos dela e das seguintes. `relato` grava o que a tarefa diz ao parar; as opções dele valem também junto do nome da
 etapa. Sem `--prova`, a prova é o `RESUMO.md` da evidência, se existir.
 Código de saída 1: nome fora da lista, plano não achado, passo ou relato que não dá para gravar; nada é gravado.
 """
@@ -139,7 +139,7 @@ def passos_de(plano):
     if isinstance(bruto, dict) and all(isinstance(bruto.get(parte), str) for parte in DO_RELATO):
         quando = bruto.get("quando")
         relato = {parte: enxuto(bruto[parte], RELATO) for parte in DO_RELATO}
-        relato["prova"] = enxuto(bruto["prova"], RELATO) if isinstance(bruto.get("prova"), str) else ""
+        relato["prova"] = enxuto(bruto["prova"], 1000) if isinstance(bruto.get("prova"), str) else ""
         relato["quando"] = quando if isinstance(quando, (int, float)) and not isinstance(quando, bool) else 0
     return passos, relato
 
@@ -152,8 +152,8 @@ def troca(passos, anterior, nova, novos):
             if passo["situacao"] == FAZENDO:
                 passo["situacao"] = FEITO
             sobra += passo["situacao"] == FALTA
-        if ETAPAS.index(nova) < ETAPAS.index(anterior):  # as seguintes serão refeitas
-            for etapa in ETAPAS[ETAPAS.index(nova) + 1:]:
+        if ETAPAS.index(nova) < ETAPAS.index(anterior):  # ela e as seguintes serão refeitas
+            for etapa in ETAPAS[ETAPAS.index(nova):]:
                 passos.pop(etapa, None)
     if novos:
         passos[nova] = [{"texto": texto, "situacao": FALTA if i else FAZENDO} for i, texto in enumerate(novos)]
@@ -174,8 +174,12 @@ def anda(lista, numero):
     return numero
 
 
-def prova_da(plano):
-    """O `RESUMO.md` da evidência da tarefa, se já existir."""
+def prova_da(plano, dita=None):
+    """Onde está a prova, sem corte: o caminho dito, inteiro (endereço fica como veio), ou o `RESUMO.md` da
+    evidência da tarefa, se já existir."""
+    if dita:
+        dita = enxuto(dita, len(dita) + 1)
+        return dita if "://" in dita else Path(dita).resolve().as_posix()
     resumo = plano.parent / "evidencia" / f"evidencia-{plano.stem.removeprefix('plano-')}" / "RESUMO.md"
     return resumo.resolve().as_posix() if resumo.is_file() else ""
 
@@ -238,17 +242,19 @@ def principal():
                          else f"passos de {anterior}: todos feitos")
         if nova:
             sobra = troca(passos, anterior, nova, novos)
-            puladas = grava(arquivo, nova)
+            puladas = avanca(anterior, puladas_de(le(arquivo)[1].get(CAMPO_DAS_PULADAS, "")), nova)
             saida.append(" · ".join(filter(None, (f"etapa: {nova}", f"puladas: {', '.join(puladas)}" if puladas else "",
                                                  f"passos: {len(novos)}" if novos else ""))))
             if sobra:
                 saida.append(f"aviso: {sobra} passo(s) de {anterior} ficaram em falta")
         if tem_relato:
-            relato = {**partes, "prova": enxuto(a.prova, RELATO) if a.prova else prova_da(arquivo), "quando": time.time()}
+            relato = {**partes, "prova": prova_da(arquivo, a.prova), "quando": time.time()}
             saida.append("relato gravado" + (f" · prova: {relato['prova']}" if relato["prova"] else " · sem prova"))
         if (passos, relato) != antes:
             arquivo_dos_passos(arquivo).write_text(
                 json.dumps({"passos": passos, "relato": relato}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        if nova:  # depois dos passos: se o arquivo deles não grava, a etapa do plano não muda
+            grava(arquivo, nova)
     except (OSError, UnicodeDecodeError) as erro:
         bloqueia(f"não deu para gravar em {arquivo.as_posix()}: {erro}")
     print("\n".join(saida))
