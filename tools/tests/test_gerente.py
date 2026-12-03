@@ -39,19 +39,19 @@ roteiro = dados / f"{pasta.name}.json"
 r = json.loads(roteiro.read_text(encoding="utf-8")) if roteiro.exists() else {}
 time.sleep(r.get("dorme", 0))
 n =pasta.name.removeprefix("fila-")
-def grava(estado, parada, passo=""):
+def grava(estado, parada, passo="", mais=""):
     (pasta / "temp").mkdir(exist_ok=True)
     (pasta / "temp" / f"plano-{n}.md").write_text(
-        f"# Plano da issue #{n}\n- Branch: feat/{n}-algo\n- Estado: {estado}\n"
+        f"# Plano da issue #{n}\n- Branch: feat/{n}-algo\n- Estado: {estado}\n{mais}"
         f"- Parada pendente: {parada}\n- Próximo passo: {passo}\n", encoding="utf-8")
-for i, (estado, passo) in enumerate(r.get("etapas", []), 1):
+for i, (estado, passo, *mais) in enumerate(r.get("etapas", []), 1):
     if estado:
-        grava(estado, "nenhuma", passo)
+        grava(estado, "nenhuma", passo, *mais)
     limite = time.time() + 50
     while not (dados / f"{pasta.name}.segue-{i}").exists() and time.time() < limite:
         time.sleep(0.05)
 if n.isdigit() and r.get("plano", True):
-    grava(r.get("estado", "⚪ Planning"), r.get("parada", "implemento?"))
+    grava(r.get("estado", "⚪ Planning"), r.get("parada", "implemento?"), mais=r.get("cabecalho", ""))
 print(json.dumps({"type": "system", "subtype": "init", "session_id": sessao}))
 if r.get("sem_resultado"):
     print("caiu no meio")
@@ -133,7 +133,8 @@ class CasoGerente(CasoFila):
         (self.falso / f"{nome}.json").write_text(json.dumps(dados), encoding="utf-8")
 
     def segura(self, n, *etapas, **dados):
-        """O turno da tarefa grava o plano de cada etapa (estado, próximo passo) e espera o `segue`."""
+        """O turno da tarefa grava o plano de cada etapa (estado, próximo passo e, havendo, linhas a mais do
+        cabeçalho) e espera o `segue`."""
         self.roteiro(f"fila-{n}", etapas=etapas, **dados)
         if not self.segurados:
             self.segurados = True
@@ -601,7 +602,7 @@ class Quadro(CasoGerente):
         self.assertNotIn("passou a", saida)
         self.assertRegex(saida, r"(?m)^  \[~\] #2 tarefa 2 · 🔵 Coding · rodar os testes$")
         self.assertIn("continuar: rode `acompanha`", saida)
-        self.assertEqual(self.estado()["tarefas"]["2"]["etapa"], "rodar os testes")
+        self.assertEqual(self.estado()["tarefas"]["2"]["passo"], "rodar os testes")
         self.assertEqual(len(self.chamadas()), 1)
 
     def test_etapa_que_o_acompanhamento_ve_pela_primeira_vez_nao_acorda(self):
@@ -622,6 +623,68 @@ class Quadro(CasoGerente):
         saida = self.gerente("acompanha")
         self.assertEqual(self.ao_dormir, [])
         self.assertNotIn("· etapa:", saida)
+
+    def test_etapa_da_lista_fixa_sai_no_quadro_e_fica_gravada_com_as_puladas(self):
+        self.segura(2, ["⚪ Planning", "planejar"], ["🔵 Coding", "rodar o lint", "- Etapa: verificacao\n- Etapas puladas: Testes (sem teste)\n"])
+        self.inicia(2)
+        self.espera_plano(2, "planejar")
+        self.ao_dormir = [lambda: self.segue(2, 1, "rodar o lint")]
+        self.gerente("acompanha")
+        resto = re.escape("🔵 Coding · Verificação (pulou: Testes) · rodar o lint")
+        saida = self.gerente()
+        self.assertRegex(saida, self.LINHA.format(n=2, resto=resto))
+        self.assertRegex(saida, rf"(?m)^  \[~\] #2 tarefa 2 · {resto}$")
+        tarefa = self.estado()["tarefas"]["2"]
+        self.assertEqual((tarefa["etapa"], tarefa["puladas"], tarefa["passo"]),
+                         ("Verificação", ["Testes"], "Verificação (pulou: Testes) · rodar o lint"))
+
+    def test_muitas_puladas_nao_tiram_o_proximo_passo_do_quadro(self):
+        puladas = "Código, Testes, Verificação, Revisão, Evidência"
+        self.segura(2, ["🔵 Coding", "p" * 79 + "FIM", f"- Etapa: Liberação\n- Etapas puladas: {puladas}\n"])
+        self.inicia(2)
+        self.espera_plano(2, "FIM")
+        self.assertIn(f"🔵 Coding · Liberação (pulou: {puladas}) · {'p' * 79}… · há", self.gerente())
+
+    def test_nome_fora_da_lista_no_plano_nao_vira_etapa(self):
+        self.segura(2, ["⚪ Planning", "planejar"], ["🔵 Coding", "codar", "- Etapa: programando\n- Etapas puladas: almoço, Plano\n"])
+        self.inicia(2)
+        self.espera_plano(2, "planejar")
+        self.ao_dormir = [lambda: self.segue(2, 1, "codar")]
+        self.gerente("acompanha")
+        self.assertRegex(self.gerente(), self.LINHA.format(n=2, resto=re.escape("🔵 Coding · (pulou: Plano) · codar")))
+        tarefa = self.estado()["tarefas"]["2"]
+        self.assertEqual((tarefa["etapa"], tarefa["puladas"]), ("", ["Plano"]))
+
+    def test_plano_antigo_sem_etapa_continua_lido_e_fica_sem_etapa(self):
+        self.segura(2, ["⚪ Planning", "planejar"], ["🔵 Coding", "codar"])
+        self.inicia(2)
+        self.espera_plano(2, "planejar")
+        self.ao_dormir = [lambda: self.segue(2, 1, "codar")]
+        self.gerente("acompanha")
+        self.assertRegex(self.gerente(), self.LINHA.format(n=2, resto="🔵 Coding · codar"))
+        tarefa = self.estado()["tarefas"]["2"]
+        self.assertEqual((tarefa["estado"], tarefa["passo"], tarefa["etapa"], tarefa["puladas"]),
+                         ("🔵 Coding", "codar", "", []))
+
+    def test_troca_de_etapa_da_lista_acorda_como_a_do_proximo_passo(self):
+        self.segura(2, ["🔵 Coding", "", "- Etapa: Código\n"], ["🔵 Coding", "", "- Etapa: Testes\n"])
+        self.inicia(2)
+        self.espera_plano(2, "Código")
+        self.ao_dormir = [lambda: self.segue(2, 1, "Testes")]
+        saida = self.gerente("acompanha")
+        self.assertIn("#2 · etapa: Testes", saida)
+        self.assertEqual(self.estado()["tarefas"]["2"]["etapa"], "Testes")
+
+    def test_etapa_do_fim_do_turno_fica_gravada_e_o_turno_seguinte_nao_a_apaga(self):
+        self.roteiro("fila-2", estado="🔵 Coding", parada="pode abrir", cabecalho="- Etapa: Liberação\n")
+        self.inicia(2)
+        self.gerente("acompanha")
+        self.assertEqual(self.estado()["tarefas"]["2"]["etapa"], "Liberação")
+        self.segura(2, [None, None])
+        self.gerente("responde", "2", "falta um teste")
+        tarefa = self.estado()["tarefas"]["2"]
+        self.assertEqual((tarefa["etapa"], tarefa["puladas"]), ("Liberação", []))
+        self.assertNotIn("passo", tarefa)
 
     def test_sessao_para_o_turno_que_roda_e_entrega_a_tarefa_ao_dev(self):
         self.segura(2, ["🔵 Coding", "codar"])

@@ -23,7 +23,8 @@ que a abriu e os outros para a única fila com escopo; com mais de uma, o progra
 demais pedem o nome. A tarefa pedida em duas filas é aberta só pela mais antiga, e o limite é de cada fila.
 Cada turno é um `claude -p` em worktree próprio (docs/decisions/0008). O estado fica em
 <pasta comum do git>/gateflow/filas/<nome>/gerente.json, ao lado do registro de `fila.py`. O quadro (uma linha por tarefa
-rodando, com o estado e a etapa) sai do cabeçalho do plano da tarefa, lido do arquivo durante o turno. Toda
+rodando, com o estado, a etapa e o próximo passo) sai do cabeçalho do plano da tarefa, lido do arquivo durante o
+turno. A etapa é de lista fixa (etapa.py) e fica em `etapa`, com as `puladas`, no estado de cada tarefa. Toda
 saída termina com o bloco `lista:` (uma linha por tarefa, para a lista de tarefas do app), o resumo fixo
 (quantas faltam, o que roda, o que está com o dev, o que espera) e a linha `título:`; quando a fila termina,
 diz o que foi entregue.
@@ -66,6 +67,7 @@ from fila import (  # noqa: E402
     positivo,
     travado,
 )
+from etapa import etapa_de, puladas_de  # noqa: E402
 from portao import marca_do_abrir  # noqa: E402
 from retomada import branch_do, le, vivo  # noqa: E402
 
@@ -451,7 +453,7 @@ class Gerente:
             return str(erro)
         self.processos[processo.pid] = processo
         item.pop("estado", None)  # o que o turno anterior deixou no plano não é mudança deste
-        item.pop("etapa", None)
+        item.pop("passo", None)  # a etapa fica: a tarefa parada continua na etapa em que parou
         item["turnos"].append({"k": k, "pid": processo.pid, "nasceu": nascimento(processo.pid), "saida": str(saida),
                                "inicio": agora()})
         item.pop("parada", None)
@@ -532,6 +534,8 @@ class Gerente:
             if parada.casefold().startswith(("nenhum", "nada", "-", "—")):
                 parada = ""
             estado = campos.get("Estado") or "sem estado"
+            if plano:  # a última etapa do turno pode não ter sido vista pelo acompanhamento
+                tarefa["etapa"], tarefa["puladas"] = self.etapa_do_plano(campos)
             if erro:
                 motivo = erro
             elif not plano:
@@ -568,40 +572,54 @@ class Gerente:
 
     # durante o turno
 
+    @staticmethod
+    def etapa_do_plano(campos):
+        """(etapa, puladas) do cabeçalho, só com nome da lista fixa: plano antigo ou nome de fora, sem etapa."""
+        return etapa_de(campos.get("Etapa", "")), puladas_de(campos.get("Etapas puladas", ""))
+
     def do_plano(self, n, tarefa):
-        """(estado, etapa) que a tarefa gravou no cabeçalho do plano; sem plano, os dois vazios. É dado da
-        sessão da tarefa, lido do arquivo: nem conversa, nem modelo."""
+        """(estado, andamento, etapa, puladas) que a tarefa gravou no cabeçalho do plano; sem plano, tudo vazio.
+        O andamento é o que o quadro mostra: a etapa, as puladas e o próximo passo. É dado da sessão da tarefa,
+        lido do arquivo: nem conversa, nem modelo."""
         try:
             campos = le(Path(tarefa["pasta"]) / "temp" / f"plano-{n}.md")[1]
         except OSError:
-            return "", ""
-        return corta(campos.get("Estado", ""), ETAPA), corta(campos.get("Próximo passo", ""), ETAPA)
+            return "", "", "", []
+        etapa, puladas = self.etapa_do_plano(campos)
+        pulou = f"(pulou: {', '.join(puladas)})" if puladas else ""
+        # só o próximo passo é cortado: a etapa e as puladas, de lista fixa, saem inteiras
+        passo = corta(campos.get("Próximo passo", ""), ETAPA)
+        andamento = " · ".join(filter(None, (" ".join(filter(None, (etapa, pulou))), passo)))
+        return corta(campos.get("Estado", ""), ETAPA), andamento, etapa, puladas
 
     def no_quadro(self, n):
         tarefa = self.tarefas[str(n)]
-        estado, etapa = self.do_plano(n, tarefa)
+        estado, etapa = self.do_plano(n, tarefa)[:2]
         minutos = int(agora() - tarefa["turnos"][-1]["inicio"]) // 60
         partes = (f"#{n}", estado or ("sem estado" if etapa else "sem plano ainda"), etapa, f"há {minutos} min",
                   f"parar e abrir a sessão: `sessao {n} --para`")
         return "  " + " · ".join(filter(None, partes))
 
     def etapas(self):
-        """O estado e a etapa que cada tarefa rodando gravou no plano. Devolve (algum estado mudou, alguma
+        """O estado e o andamento (etapa e próximo passo) que cada tarefa rodando gravou no plano; a etapa e as
+        puladas, de lista fixa, ficam à parte no estado da tarefa. Devolve (algum estado mudou, alguma
         etapa mudou); o primeiro que aparece não conta, porque cada volta do acompanhamento custa um turno do
         chat da fila."""
         mudou = trocou = False
         for n, tarefa in list(self.tarefas.items()):
             if not self.rodando(tarefa):
                 continue
-            agora_ = self.do_plano(n, tarefa)
-            if not agora_[0] or agora_ == (tarefa.get("estado"), tarefa.get("etapa")):
+            *agora_, etapa, puladas = self.do_plano(n, tarefa)
+            antes = tarefa.get("estado"), tarefa.get("passo"), tarefa.get("etapa"), tarefa.get("puladas")
+            if not agora_[0] or (*agora_, etapa, puladas) == antes:
                 continue
             with self.estado.trava() as d:
                 atual = d["tarefas"].get(n)
                 if not atual or atual["sessao"] != tarefa["sessao"]:
                     continue
-                antes = atual.get("estado"), atual.get("etapa")
-                atual["estado"], atual["etapa"] = agora_
+                antes = atual.get("estado"), atual.get("passo")
+                atual["estado"], atual["passo"] = agora_
+                atual["etapa"], atual["puladas"] = etapa, puladas
             if antes[0] and antes[0] != agora_[0]:
                 print(f"#{n} passou a {agora_[0]}", flush=True)
                 mudou = True
@@ -1047,7 +1065,7 @@ class Gerente:
             if n in c.entregues:
                 linhas.append(f"[x] {nome}")
             elif n in rodando:
-                estado, etapa = self.do_plano(n, self.tarefas[str(n)])
+                estado, etapa = self.do_plano(n, self.tarefas[str(n)])[:2]
                 estado = estado or ("sem estado" if etapa else "sem plano ainda")
                 linhas.append(f"[~] {' · '.join(filter(None, (nome, estado, etapa)))}")
             elif n in do_dev:
