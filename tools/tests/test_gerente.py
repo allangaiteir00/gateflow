@@ -738,6 +738,26 @@ class PodeAbrir(CasoGerente):
         self.assertIn("\n  > SOLTO\n  > Etapas:\n  > - Testes: pulada", saida)
         self.assertIn("\n  > - Evidência: RESUMO.md montado\n", saida)
 
+    def test_etapa_escrita_de_outro_jeito_ou_em_duas_linhas_nao_se_perde(self):
+        saida = self.para_com(
+            "## Etapas\n1. Testes (unit): 12 passaram,\n   2 falharam\n+ **Verificação** — lint ok\n"
+            "- Revisão local: sem achado\n- Evidência: pulada, o app não sobe\n")
+        self.assertIn("\n  > - Testes: 12 passaram, 2 falharam"
+                      "\n  > - Verificação: lint ok"
+                      "\n  > - Revisão local: sem achado"
+                      "\n  > - Evidência: pulada, o app não sobe\n", saida)
+
+    def test_subtitulo_etapas_continua_dentro_da_decisao(self):
+        saida = self.para_com("## Você decide\nA ou B.\n### Etapas\nrecomendo A\n## Detalhes\n### Etapas\n- Testes: X\n")
+        self.assertIn("\n  > Você decide: A ou B.\n  > ### Etapas\n  > recomendo A\n", saida)
+        self.assertIn("\n  > - Testes: pulada", saida)
+
+    def test_fora_do_pode_abrir_etapas_nao_e_bloco(self):
+        self.roteiro("fila-2", texto="## Etapas\n1. migrar\nQual ordem?", parada="qual ordem?")
+        saida = self.abre(2)
+        self.assertIn("\n  > ## Etapas\n  > 1. migrar\n  > Qual ordem?\n", saida)
+        self.assertNotIn("veio sem", saida)
+
     def test_a_parada_continua_do_programa_e_diz_como_abrir(self):
         self.roteiro("fila-2", parada="pode abrir?", estado="🔵 Coding")
         self.epic(1, 2)

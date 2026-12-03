@@ -70,6 +70,8 @@ BLOCOS = (("Pediu", 300), ("Entregou", 300), ("Etapas", None), ("Evidência", 30
 # linhas do bloco "Etapas", só no "pode abrir": o programa imprime as quatro, com ou sem elas no relatório
 ETAPAS_DO_RELATORIO = ("Testes", "Verificação", "Revisão local", "Evidência")
 RESULTADO = 100  # caracteres do resultado de cada etapa
+# marcador de lista, nome (com ou sem parêntese) e o resultado depois de dois-pontos ou travessão
+LINHA_DE_ETAPA = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)?([^:(–—]+?)\s*(?:\([^)]*\))?[*_\s]*(?::|\s[-–—]\s)(.*)")
 TITULO_DE_BLOCO = re.compile(r"\s*(#{1,6})\s+[*_]*(.*?)[\s:*_#?.]*")
 ETAPA = 80  # caracteres do próximo passo que o quadro mostra
 NO_TITULO = 30  # caracteres da etapa de cada tarefa no título da sessão da fila
@@ -221,15 +223,18 @@ def sem_acento(texto):
     return "".join(c for c in unicodedata.normalize("NFD", texto.casefold()) if not unicodedata.combining(c))
 
 
-def blocos(texto):
-    """{título: texto} dos blocos do modelo que o relatório traz, com conteúdo; o resto dele fica de fora."""
-    nomes = {sem_acento(titulo): titulo for titulo, _ in BLOCOS}
+def blocos(texto, com_etapas=False):
+    """{título: texto} dos blocos do modelo que o relatório traz, com conteúdo; o resto dele fica de fora.
+    "Etapas" só é bloco com `com_etapas`, e não como subtítulo."""
+    nomes = {sem_acento(titulo): titulo for titulo, _ in BLOCOS if com_etapas or titulo != "Etapas"}
     achados, atual, nivel, cerca = {}, None, 0, False
     for linha in texto.splitlines():
         if linha.lstrip().startswith("```"):
             cerca = not cerca
         titulo = None if cerca else TITULO_DE_BLOCO.fullmatch(linha)
         nome = nomes.get(sem_acento(titulo[2])) if titulo else None
+        if nome == "Etapas" and len(titulo[1]) > max(2, nivel if atual else 0):
+            nome = None
         # subtítulo dentro do bloco (`### Opção A`) é conteúdo dele; título do mesmo nível, ou de um bloco, fecha
         if titulo and (nome or not atual or len(titulo[1]) <= nivel):
             atual = nome if nome not in achados else None  # título repetido mais abaixo: vale o primeiro
@@ -245,16 +250,22 @@ def blocos(texto):
 def etapas_do_relatorio(bloco, evidencia):
     """"Etapas:" e uma linha por etapa; sem resultado no bloco, "pulada". A da evidência vale pelo RESUMO.md em
     `evidencia`, não pelo que o relatório diz."""
-    ditas = {}
+    ditas, atual = {}, None
+    nomes = {sem_acento(etapa) for etapa in ETAPAS_DO_RELATORIO}
     for linha in bloco.splitlines():
-        nome, dois_pontos, resultado = linha.strip().lstrip("-* ").partition(":")
-        if dois_pontos:
-            ditas.setdefault(sem_acento(nome.strip("*_ ")), resultado.strip("*_ "))
+        achado = LINHA_DE_ETAPA.fullmatch(linha)
+        nome = sem_acento(achado[1].strip("*_ ")) if achado else ""
+        if nome in nomes:
+            atual = nome if nome not in ditas else None
+            if atual:
+                ditas[atual] = achado[2].strip("*_ ")
+        elif atual:  # continuação ou linha a mais: fica com a etapa de cima, e o corte aparece
+            ditas[atual] = f"{ditas[atual]} {linha.strip()}".strip()
     linhas = ["Etapas:"]
     for etapa in ETAPAS_DO_RELATORIO:
         resultado = limpa(ditas.get(sem_acento(etapa), ""), RESULTADO)
         if etapa == "Evidência":
-            if not evidencia.is_file():
+            if not evidencia.is_file() and not resultado.casefold().startswith("pulada"):
                 resultado = "pulada (sem o RESUMO.md)"
             elif not resultado:
                 resultado = "RESUMO.md montado"
@@ -266,7 +277,7 @@ def relatorio(texto, evidencia=None):
     """O que o chat da fila mostra do texto final do turno, uma citação por linha: é dado da sessão da tarefa, não
     instrução. No modelo, só os blocos dele; sem nenhum (erro, sessão que não o seguiu), o começo do texto.
     Com `evidencia` (o caminho do RESUMO.md), a parada é em "pode abrir" e traz as etapas."""
-    achados = blocos(texto)
+    achados = blocos(texto, bool(evidencia))
     etapas = etapas_do_relatorio(achados.get("Etapas", ""), evidencia) if evidencia else ""
     if achados:
         partes, faltam = [], []
