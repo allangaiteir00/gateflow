@@ -16,6 +16,8 @@ que foi entregue. Não chama modelo para decidir nada.
   python gerente.py inclui <n>...                  o sim do dev para a tarefa nova ou o bloqueio de fora
   python gerente.py libera <n>                     solta a tarefa em andamento sem PR, para abrir de novo
   python gerente.py encerra                        fecha a fila entregue; as pendências continuam registradas
+  python gerente.py situacao --json                a situação de todas as filas, para o painel (docs/situacao.md):
+                                                   só lê o que está gravado, sem GitHub, sem modelo e sem alterar
 Aceita --base e --fila <nome>. O projeto tem quantas filas o dev quiser, cada uma com escopo, estado,
 acompanhamento, título e resumo próprios: o `inicia` sem `--fila` cria uma fila nova (o nome é o menor número
 livre) e com `--fila <nome>` grava o escopo daquela. Sem `--fila`, o comando com número de tarefa vai para a fila
@@ -23,15 +25,21 @@ que a abriu e os outros para a única fila com escopo; com mais de uma, o progra
 demais pedem o nome. A tarefa pedida em duas filas é aberta só pela mais antiga, e o limite é de cada fila.
 Cada turno é um `claude -p` em worktree próprio (docs/decisions/0008). O estado fica em
 <pasta comum do git>/gateflow/filas/<nome>/gerente.json, ao lado do registro de `fila.py`. O quadro (uma linha por tarefa
-rodando, com o estado e a etapa) sai do cabeçalho do plano da tarefa, lido do arquivo durante o turno. Toda
+rodando, com o estado, a etapa e o próximo passo) sai do cabeçalho do plano da tarefa, lido do arquivo durante o
+turno. A etapa é de lista fixa (etapa.py) e fica em `etapa`, com as `puladas`, no estado de cada tarefa. Os
+`passos` de cada etapa e o `relato` da parada, que a tarefa grava pelo etapa.py, ficam lá também, para o painel:
+os passos são lidos durante o turno, sem acordar o chat, e o relato só vale se for do turno que acabou. Toda
 saída termina com o bloco `lista:` (uma linha por tarefa, para a lista de tarefas do app), o resumo fixo
 (quantas faltam, o que roda, o que está com o dev, o que espera) e a linha `título:`; quando a fila termina,
 diz o que foi entregue.
+O que cada comando lê do GitHub (título, entrega, PR, espera e se a fila pode encerrar) fica em `leitura.json`,
+na pasta da fila: é dele que o `situacao` tira esses dados.
 Código de saída 1: pedido recusado. 2: não deu para ler.
 """
 
 import argparse
 import contextlib
+import datetime
 import filecmp
 import hashlib
 import json
@@ -66,6 +74,7 @@ from fila import (  # noqa: E402
     positivo,
     travado,
 )
+from etapa import etapa_de, passos_de, puladas_de  # noqa: E402
 from portao import marca_do_abrir  # noqa: E402
 from retomada import branch_do, le, vivo  # noqa: E402
 
@@ -93,6 +102,13 @@ NO_TITULO = 30  # caracteres da etapa de cada tarefa no título da sessão da fi
 TITULO = 200  # caracteres do título inteiro
 SIMBOLO_DO_ESTADO = re.compile(r"^[\W_]+")  # o emoji que abre o estado do plano
 # vai no pedido que o programa monta: é o que separa a tarefa da fila da que o dev abre
+VERSAO_DA_SITUACAO = 1  # do formato de `situacao --json` (docs/situacao.md)
+ESTADOS = ("rodando", "esperando", "perguntou", "liberar", "parou", "pr_aberta", "sua", "entregue")
+MERGE_DO_DEV = "PR aberta; o merge é seu"
+FALA = 300  # caracteres da última fala da tarefa
+FIM_DA_SAIDA = 65536  # bytes do fim da saída do turno em que a última fala é procurada
+TENTATIVAS = 5  # leituras de um arquivo que outro comando pode estar trocando
+
 MODO_FILA = ('Modo fila: ninguém acompanha esta sessão. Não pergunte "implemento?" e pare só pelo que "Paradas" '
              "(`references/rules.md`) manda no modo fila.")
 
@@ -451,7 +467,8 @@ class Gerente:
             return str(erro)
         self.processos[processo.pid] = processo
         item.pop("estado", None)  # o que o turno anterior deixou no plano não é mudança deste
-        item.pop("etapa", None)
+        item.pop("passo", None)  # a etapa fica: a tarefa parada continua na etapa em que parou
+        item.pop("relato", None)  # o relato é da parada que a resposta acabou de encerrar
         item["turnos"].append({"k": k, "pid": processo.pid, "nasceu": nascimento(processo.pid), "saida": str(saida),
                                "inicio": agora()})
         item.pop("parada", None)
@@ -532,6 +549,12 @@ class Gerente:
             if parada.casefold().startswith(("nenhum", "nada", "-", "—")):
                 parada = ""
             estado = campos.get("Estado") or "sem estado"
+            if plano:  # a última etapa do turno pode não ter sido vista pelo acompanhamento
+                tarefa["etapa"], tarefa["puladas"] = self.etapa_do_plano(campos)
+                tarefa["passos"], relato_da_tarefa = passos_de(plano) or (tarefa.get("passos", {}), None)
+                # relato de um turno anterior não conta o que este fez
+                if relato_da_tarefa and relato_da_tarefa.pop("quando") >= tarefa["turnos"][-1]["inicio"]:
+                    tarefa["relato"] = relato_da_tarefa
             if erro:
                 motivo = erro
             elif not plano:
@@ -568,40 +591,62 @@ class Gerente:
 
     # durante o turno
 
+    @staticmethod
+    def etapa_do_plano(campos):
+        """(etapa, puladas) do cabeçalho, só com nome da lista fixa: plano antigo ou nome de fora, sem etapa."""
+        return etapa_de(campos.get("Etapa", "")), puladas_de(campos.get("Etapas puladas", ""))
+
     def do_plano(self, n, tarefa):
-        """(estado, etapa) que a tarefa gravou no cabeçalho do plano; sem plano, os dois vazios. É dado da
-        sessão da tarefa, lido do arquivo: nem conversa, nem modelo."""
+        """(estado, andamento, etapa, puladas) que a tarefa gravou no cabeçalho do plano; sem plano, tudo vazio.
+        O andamento é o que o quadro mostra: a etapa, as puladas e o próximo passo. É dado da sessão da tarefa,
+        lido do arquivo: nem conversa, nem modelo."""
         try:
             campos = le(Path(tarefa["pasta"]) / "temp" / f"plano-{n}.md")[1]
         except OSError:
-            return "", ""
-        return corta(campos.get("Estado", ""), ETAPA), corta(campos.get("Próximo passo", ""), ETAPA)
+            return "", "", "", []
+        etapa, puladas = self.etapa_do_plano(campos)
+        pulou = f"(pulou: {', '.join(puladas)})" if puladas else ""
+        # só o próximo passo é cortado: a etapa e as puladas, de lista fixa, saem inteiras
+        passo = corta(campos.get("Próximo passo", ""), ETAPA)
+        andamento = " · ".join(filter(None, (" ".join(filter(None, (etapa, pulou))), passo)))
+        return corta(campos.get("Estado", ""), ETAPA), andamento, etapa, puladas
+
+    @staticmethod
+    def passos_do_plano(n, tarefa):
+        """Os passos de cada etapa que a tarefa gravou ao lado do plano; arquivo ilegível, os que já estavam."""
+        lido = passos_de(Path(tarefa.get("pasta") or "") / "temp" / f"plano-{n}.md")
+        return lido[0] if lido else tarefa.get("passos", {})
 
     def no_quadro(self, n):
         tarefa = self.tarefas[str(n)]
-        estado, etapa = self.do_plano(n, tarefa)
+        estado, etapa = self.do_plano(n, tarefa)[:2]
         minutos = int(agora() - tarefa["turnos"][-1]["inicio"]) // 60
         partes = (f"#{n}", estado or ("sem estado" if etapa else "sem plano ainda"), etapa, f"há {minutos} min",
                   f"parar e abrir a sessão: `sessao {n} --para`")
         return "  " + " · ".join(filter(None, partes))
 
     def etapas(self):
-        """O estado e a etapa que cada tarefa rodando gravou no plano. Devolve (algum estado mudou, alguma
-        etapa mudou); o primeiro que aparece não conta, porque cada volta do acompanhamento custa um turno do
-        chat da fila."""
+        """O estado e o andamento (etapa e próximo passo) que cada tarefa rodando gravou no plano; a etapa e as
+        puladas, de lista fixa, ficam à parte no estado da tarefa, com os passos de cada etapa. Devolve (algum
+        estado mudou, alguma etapa mudou); o primeiro que aparece não conta, porque cada volta do acompanhamento
+        custa um turno do chat da fila, e passo que muda não conta nunca."""
         mudou = trocou = False
         for n, tarefa in list(self.tarefas.items()):
             if not self.rodando(tarefa):
                 continue
-            agora_ = self.do_plano(n, tarefa)
-            if not agora_[0] or agora_ == (tarefa.get("estado"), tarefa.get("etapa")):
+            *agora_, etapa, puladas = self.do_plano(n, tarefa)
+            passos = self.passos_do_plano(n, tarefa)
+            antes = (tarefa.get("estado"), tarefa.get("passo"), tarefa.get("etapa"), tarefa.get("puladas"),
+                     tarefa.get("passos", {}))
+            if not agora_[0] or (*agora_, etapa, puladas, passos) == antes:
                 continue
             with self.estado.trava() as d:
                 atual = d["tarefas"].get(n)
                 if not atual or atual["sessao"] != tarefa["sessao"]:
                     continue
-                antes = atual.get("estado"), atual.get("etapa")
-                atual["estado"], atual["etapa"] = agora_
+                antes = atual.get("estado"), atual.get("passo")
+                atual["estado"], atual["passo"] = agora_
+                atual["etapa"], atual["puladas"], atual["passos"] = etapa, puladas, passos
             if antes[0] and antes[0] != agora_[0]:
                 print(f"#{n} passou a {agora_[0]}", flush=True)
                 mudou = True
@@ -979,6 +1024,33 @@ class Gerente:
         abertos = [(chave, a) for chave, a in achados if chave not in conferindo]
         return sorted(rodando), com_dev, abertos, muda
 
+    def grava_leitura(self, c=None, situacao=None):
+        """Guarda o que esta leitura do GitHub disse de cada tarefa do escopo, para o `situacao --json` responder
+        sem consultar de novo. Devolve se a fila está concluída."""
+        c = c or self.fila.classifica()
+        rodando, _, abertos, muda = situacao or self.situacao()
+        conferindo = any(self.rodando(x) for x in self.estado.dados["pendencias"].values())
+        concluida = not (c.pendentes or c.abandonadas or abertos or self.fila.de_outro_repositorio() or rodando
+                         or conferindo or muda)
+        tarefas = {}
+        for n in sorted(c.tarefas):
+            if n in c.entregues:
+                entrega, pr = "entregue", self.fila.entregas[n][-1]
+            else:
+                # a PR da branch liberada vale mesmo sem `Closes`: é por ela que o quadro diz que falta o merge
+                liberada = self.tarefas.get(str(n), {}).get("envio")
+                entrega = "pendente" if n in c.pendentes else "sem_entrega"
+                pr = self.fila.pr_aberta(n) or self.fila.pr_da_branch(liberada)
+            espera = ("; ".join(c.espera[n]) if n in c.espera else
+                      f"em andamento fora do programa: {c.andando[n]}" if n in c.andando else
+                      "pronta e não aberta" if n in c.prontas else None)
+            tarefas[str(n)] = {"titulo": self.fila.issues[n]["titulo"], "entrega": entrega, "espera": espera,
+                               "pr": {"numero": pr["number"], "url": pr["url"]} if pr else None}
+        with contextlib.suppress(OSError):  # sem conseguir gravar, o painel fica com a leitura anterior
+            grava_json(self.registro.pasta / "leitura.json",
+                       {"lida": agora(), "pode_encerrar": concluida, "tarefas": tarefas})
+        return concluida
+
     def mostra(self):
         """O resumo que fecha todo comando."""
         rodando, com_dev, abertos, muda = self.situacao()
@@ -1007,7 +1079,7 @@ class Gerente:
         for n, tarefa in sorted(self.tarefas.items()):
             if tarefa.get("mantido"):
                 print(f"mantido: #{n} · {tarefa['mantido']}")
-        concluida = not (c.pendentes or c.abandonadas or abertos or fora or rodando or conferindo or muda)
+        concluida = self.grava_leitura(c, (rodando, com_dev, abertos, muda))
         if concluida:
             print(f"Fila concluída: {len(c.entregues)} entregue(s), nada pendente.")
         elif not c.pendentes and not rodando and abertos:
@@ -1047,7 +1119,7 @@ class Gerente:
             if n in c.entregues:
                 linhas.append(f"[x] {nome}")
             elif n in rodando:
-                estado, etapa = self.do_plano(n, self.tarefas[str(n)])
+                estado, etapa = self.do_plano(n, self.tarefas[str(n)])[:2]
                 estado = estado or ("sem estado" if etapa else "sem plano ainda")
                 linhas.append(f"[~] {' · '.join(filter(None, (nome, estado, etapa)))}")
             elif n in do_dev:
@@ -1175,13 +1247,15 @@ class Gerente:
                         print("fila encerrada")
                         return
                     self.ciclo()
+                    situacao = self.situacao()
+                    self.grava_leitura(situacao=situacao)
                     falhas = 0
                 except SystemExit:
                     falhas += 1
                     if falhas >= FALHAS_SEGUIDAS:
                         raise
                 proxima = time.monotonic() + INTERVALO
-                if self.fila and (self.novidade or (not falhas and not self.situacao()[3])):
+                if self.fila and (self.novidade or (not falhas and not situacao[3])):
                     break
             if mudou and self.fila:
                 break
@@ -1413,6 +1487,14 @@ class Gerente:
         self.mostra()
 
 
+def acompanhada(estado):
+    """O acompanhamento da fila está rodando: o processo existe e deu sinal há pouco."""
+    espera = estado.get("espera") or {}
+    with contextlib.suppress(KeyError, TypeError, ValueError):
+        return vivo(int(espera["pid"])) and agora() - espera["batida"] < 4 * INTERVALO
+    return False
+
+
 def sobrou(pasta):
     """A pasta de fila sem escopo e sem pasta de tarefa: pode ser apagada, e o nome volta a estar livre."""
     if (le_json(pasta / "fila.json") or {}).get("escopo") or ((pasta / "fila.json").exists()
@@ -1420,10 +1502,8 @@ def sobrou(pasta):
         return False
     estado = le_json(pasta / "gerente.json") or {}
     itens = [*(estado.get("tarefas") or {}).values(), *(estado.get("pendencias") or {}).values()]
-    espera = estado.get("espera") or {}
-    with contextlib.suppress(KeyError, TypeError, ValueError):
-        if vivo(int(espera["pid"])) and agora() - espera["batida"] < 4 * INTERVALO:
-            return False
+    if acompanhada(estado):
+        return False
     return not any(isinstance(i, dict) and i.get("pasta") and Path(i["pasta"]).exists() for i in itens)
 
 
@@ -1442,10 +1522,7 @@ def lista_filas(raiz, com_escopo):
     """Com mais de uma fila, o programa sem subcomando só diz quais são: não lê o GitHub."""
     for nome in com_escopo:
         registro = le_json(raiz / nome / "fila.json") or {}
-        espera = (le_json(raiz / nome / "gerente.json") or {}).get("espera") or {}
-        ativo = False
-        with contextlib.suppress(KeyError, TypeError, ValueError):
-            ativo = vivo(int(espera["pid"])) and agora() - espera["batida"] < 4 * INTERVALO
+        ativo = acompanhada(le_json(raiz / nome / "gerente.json") or {})
         print(f"fila {nome}: {numeros(registro.get('escopo') or []) or 'registro ilegível'} · acompanhamento "
               f"{'rodando' if ativo else 'parado'}")
     print(f"há {len(com_escopo)} filas: veja uma com `--fila <nome>`; fila nova: previa <epics ou tarefas>")
@@ -1490,6 +1567,112 @@ def escolhe(args):
     return raiz, None, False
 
 
+def le_firme(arquivo):
+    """O objeto do arquivo; {} se ele não existe; None se não deu para ler. No Windows a leitura pode cair no
+    instante em que outro comando troca o arquivo: tenta de novo."""
+    for _ in range(TENTATIVAS):
+        if not arquivo.exists():
+            return {}
+        if (dados := le_json(arquivo)) is not None:
+            return dados
+        time.sleep(0.05)
+    return None
+
+
+def hora(instante):
+    return datetime.datetime.fromtimestamp(instante, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def ultima_fala(saida):
+    """O último texto que a sessão da tarefa escreveu no turno, procurado no fim da saída; None se não há."""
+    try:
+        with open(saida, "rb") as arquivo:
+            arquivo.seek(0, os.SEEK_END)
+            arquivo.seek(max(0, arquivo.tell() - FIM_DA_SAIDA))
+            linhas = arquivo.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    for linha in reversed(linhas):
+        try:
+            evento = json.loads(linha)
+            if evento["type"] != "assistant" or evento.get("parent_tool_use_id"):  # a fala de subagente não conta
+                continue
+            textos = [b["text"] for b in evento["message"]["content"] if b["type"] == "text" and b["text"].strip()]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue  # a linha cortada no começo do trecho, ou evento de outro formato
+        if textos:
+            return corta(" ".join(textos[-1].split()), FALA)
+    return None
+
+
+def situacao_da_tarefa(n, tarefa, lido, opcoes, falha):
+    """A tarefa no formato de `situacao --json`. `tarefa` é o que o gerenciador gravou dela e `lido`, o que a
+    última leitura do GitHub disse; qualquer um dos dois pode faltar."""
+    turnos, parada = tarefa.get("turnos") or [], tarefa.get("parada") or {}
+    rodando = bool(turnos) and "fim" not in turnos[-1]
+    etapa, puladas, fala, pr = tarefa.get("etapa"), tarefa.get("puladas"), None, lido.get("pr")
+    passos, relato = tarefa.get("passos"), tarefa.get("relato")
+    if lido.get("entrega") == "entregue" or tarefa.get("entregue"):  # a marca que o merge confirmado deixou
+        estado, motivo = "entregue", None
+    elif rodando:
+        estado, motivo = "rodando", None
+        fala = ultima_fala(turnos[-1].get("saida") or "")
+        passos = Gerente.passos_do_plano(n, tarefa)
+        with contextlib.suppress(OSError):  # sem plano ainda, vale a etapa em que o turno anterior parou
+            etapa, puladas = Gerente.etapa_do_plano(le(Path(tarefa.get("pasta") or "") / "temp" / f"plano-{n}.md")[1])
+    elif lido.get("entrega") == "sem_entrega":
+        estado, motivo = "parou", "fechada sem entrega"
+    elif not turnos:
+        estado, motivo = ("pr_aberta", MERGE_DO_DEV) if pr else ("esperando", lido.get("espera"))
+        if estado == "esperando" and falha:
+            motivo = f"não abriu: {falha}"
+    elif pr and (parada.get("livre") or parada.get("abrir")):
+        estado, motivo = "pr_aberta", MERGE_DO_DEV
+    elif tarefa.get("dono") == "dev":
+        estado, motivo = "sua", "Sessão com você"
+    elif parada.get("abrir"):
+        estado, motivo = "liberar", "Esperando você liberar"
+    elif parada.get("curto") and parada["curto"] != parada.get("motivo"):  # o `curto` é a pergunta da parada
+        estado, motivo = "perguntou", parada["curto"]
+    else:
+        estado, motivo = "parou", parada.get("motivo") or None
+    segundos = sum(t.get("fim", agora()) - t["inicio"] for t in turnos if "inicio" in t)
+    return {"numero": n, "titulo": lido.get("titulo"), "estado": estado, "etapa": etapa or None,
+            "etapas_puladas": puladas or [], "motivo": motivo,
+            "gasto": round(max((t.get("custo") or 0 for t in turnos), default=0), 2),
+            "teto": tarefa.get("teto") or opcoes.get("teto") or TETO, "minutos": int(segundos) // 60,
+            "ultima_fala": fala, "passos": passos or {}, "relato": relato, "pr": pr}
+
+
+def situacao_das_filas(raiz, so=None):
+    """Todas as filas com escopo (ou só a pedida), do que está gravado: não consulta o GitHub nem grava nada. O que
+    veio do GitHub sai da última leitura gravada; sem ela, vazio."""
+    filas, ilegiveis = [], []
+    pastas = {nome: raiz / nome for nome in ativas(raiz)}
+    if not (raiz / "1").exists() and (le_json(raiz.parent / "fila.json") or {}).get("escopo"):
+        pastas = {"1": raiz.parent, **pastas}  # a fila única da versão anterior, que só outro comando migra
+    for nome, pasta in pastas.items():
+        if so and nome != so:
+            continue
+        registro, estado, leitura = (le_firme(pasta / a) for a in ("fila.json", "gerente.json", "leitura.json"))
+        try:
+            if registro is None or estado is None:
+                raise ValueError
+            opcoes, gravadas = estado.get("opcoes") or {}, estado.get("tarefas") or {}
+            lidas = (leitura or {}).get("tarefas")
+            tarefas = [situacao_da_tarefa(n, gravadas.get(str(n)) or {}, (lidas or {}).get(str(n)) or {}, opcoes,
+                                          (estado.get("falhas") or {}).get(str(n)))
+                       for n in sorted(int(n) for n in (gravadas if lidas is None else lidas))]
+            lida = hora(leitura["lida"]) if lidas is not None else None
+            livre_ = bool(leitura["pode_encerrar"]) and all(t["estado"] != "rodando" for t in tarefas) if lida else None
+            filas.append({"nome": nome, "limite": registro["limite"], "teto": opcoes.get("teto") or TETO,
+                          "acompanhando": acompanhada(estado), "pode_encerrar": livre_, "leitura": lida,
+                          "tarefas": tarefas})
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError, OSError):
+            ilegiveis.append(nome)
+    return {"versao": VERSAO_DA_SITUACAO, "filas": filas, "ilegiveis": ilegiveis}
+
+
 def numero_do_abrir(texto):
     """O número escrito como o portão o lê; com `+5` ou `5_0` ele não saberia de qual tarefa perguntar."""
     if not re.fullmatch(r"#?\d+", texto):
@@ -1528,12 +1711,20 @@ def argumentos():
             p.add_argument("--para", action="store_true")
     for nome in ("acompanha", "encerra"):
         sub.add_parser(nome, parents=[comum])
+    sub.add_parser("situacao", parents=[comum]).add_argument("--json", action="store_true", required=True)
     return ap.parse_args()
 
 
 def principal():
     sys.stdout.reconfigure(encoding="utf-8")
     args = argumentos()
+    if args.cmd == "situacao":  # antes de escolher a fila: nem a migração da fila antiga é feita daqui
+        comum = git("rev-parse", "--path-format=absolute", "--git-common-dir")
+        if not comum:
+            encerra(2, "rode dentro do repositório da tarefa")
+        dados = situacao_das_filas(Path(comum) / "gateflow" / "filas", getattr(args, "fila", None))
+        print(json.dumps(dados, ensure_ascii=False, indent=1))
+        return
     raiz, nome, reservada = escolhe(args)
     if args.cmd is None and not nome and len(com_escopo := ativas(raiz)) > 1:
         lista_filas(raiz, com_escopo)
