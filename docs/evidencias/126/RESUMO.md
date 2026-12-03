@@ -74,11 +74,15 @@ Escopo tirado do diff: `tools/fila.py`, `tools/gerente.py`, `tools/portao.py` e 
 - `python -m unittest test_portao`: 67 testes, OK, 224 s, antes das correções da revisão; depois delas, a classe do `abrir` (que a correção tocou) rodou de novo e passou. Dois são novos: a tarefa achada na fila que a abriu, com a base dessa fila, e o registro da versão anterior.
 - `ruff check .`: sem erros. `python tools/verifica.py`: ok. `claude plugin validate .`: passou (com os avisos que já existiam).
 
+Depois do "pode abrir" (03/12), com a `develop` atual dentro da branch (merge `6286c6b`, dois conflitos de texto resolvidos ficando com as duas mudanças):
+
+- A suíte inteira (`python -m unittest` em `tools/tests`): 738 testes, 1 pulado, OK, 1078 s. Dentro dela, `test_gerente` passou a 101 testes.
+- Duas filas com sessões reais do Claude, com o sim do dev: num repositório descartável, com GitHub inventado, `inicia 1` e `inicia 10` abriram uma sessão real cada (`claude -p`, modelo Haiku, teto de US$ 0,20). Cada sessão parou por não achar a issue, e cada parada apareceu só na própria fila, com `fila: <nome>`, resumo e título próprios; ver a fila 1 não mudou o registro da fila 2; o programa sem subcomando listou as duas. Gasto: perto de US$ 0,02 por rodada, duas rodadas. O roteiro ficou em `temp/`, fora do repositório.
+
 O que não foi rodado:
 
-- A suíte inteira (passa de 40 minutos): fica para o CI.
-- Os testes rodaram em Python 3.14, o desta máquina; o CI usa 3.11.
-- Duas filas com sessões reais do Claude e o chat da fila no app: os testes usam um `claude` falso e um GitHub inventado. Nenhuma execução paga foi feita.
+- Os testes rodaram em Python 3.14, o desta máquina (não há 3.11 instalado); o CI usa 3.11.
+- O chat da fila no app, com o comando `/gateflow:fila` conduzindo duas filas: não foi exercitado.
 - Cobertura do diff não foi medida.
 
 ## Para colar (apêndice)
@@ -114,16 +118,18 @@ Nenhum.
 ## Como foi testado
 
 - `test_fila`: 94 testes, OK (9 novos).
-- `test_gerente`: 95 testes, 1 pulado, OK (12 novos).
+- `test_gerente`: 101 testes, 1 pulado, OK (12 novos).
 - `test_portao`: 67 testes, OK (2 novos).
 - `ruff check .`, `python tools/verifica.py` e `claude plugin validate .`: ok.
-- Não rodado: a suíte inteira (fica para o CI), Python 3.11 local (rodou em 3.14) e duas filas com sessões reais do Claude.
+- Suíte inteira, já com a `develop` atual na branch: 738 testes, 1 pulado, OK.
+- Duas filas com sessões reais do Claude, em repositório descartável: cada parada apareceu só na própria fila.
+- Não rodado: Python 3.11 local (rodou em 3.14) e o chat da fila no app.
 
 ## Acompanhamento
 
 - Limite somando todas as filas do projeto, mover tarefa entre filas e renomear fila ficaram fora.
 - Dois `inicia` simultâneos com o mesmo escopo ainda criam duas filas.
-- A PR #125 mexe nos mesmos arquivos: a que entrar depois atualiza a branch.
+- A PR #125 (relatório da parada com as etapas) entrou antes: a branch já tem a `develop` atual.
 
 ## Pendências
 
