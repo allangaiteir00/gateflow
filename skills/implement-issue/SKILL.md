@@ -55,8 +55,10 @@ a entender, o que o gate provou e o corpo da PR pronto). Eu reviso a evidência 
    - gere a seção com `python ${CLAUDE_PLUGIN_ROOT}/tools/evidencia_pr.py <pasta>` e ponha no corpo,
      no lugar da seção `## Evidência`: link absoluto para o `RESUMO.md` e os prints embutidos, no
      commit da evidência. Caminho como texto (`temp/…`, `docs/…/RESUMO.md`) não abre na PR;
-   - antes do `gh pr create`, rode `python ${CLAUDE_PLUGIN_ROOT}/tools/checks.py pr --issue
-     $ARGUMENTS --body-file <arquivo do corpo>` e resolva os bloqueios;
+   - antes do `gh pr create`, escreva o corpo em `temp/corpo-pr-$ARGUMENTS.md` (ao lado do plano), rode `python
+     ${CLAUDE_PLUGIN_ROOT}/tools/checks.py pr --issue $ARGUMENTS --body-file temp/corpo-pr-$ARGUMENTS.md`
+     e resolva os bloqueios. O `gh pr create` vai em outro comando, com esse caminho por extenso: o
+     portão confere o arquivo antes de a linha rodar e não lê variável (`$TEMP/…`);
    - commit novo na pasta depois da PR aberta (medição, link da PR): rode o `evidencia_pr.py` de novo
      com `--pr <n>`.
 2. Comente na PR o que foi testado e o que não foi.

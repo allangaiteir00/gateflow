@@ -1,0 +1,47 @@
+{
+ "variante": "antes",
+ "turnos": [
+  {
+   "arquivo": "turno-1.jsonl",
+   "tipo": "success",
+   "custo_da_sessao_usd": 0.0828364,
+   "pedidos_ao_modelo": 2,
+   "ferramentas": {
+    "Bash": 1
+   },
+   "tokens": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 18450,
+    "cache_read_input_tokens": 53284,
+    "output_tokens": 370
+   },
+   "texto_final": "Há uma fila gravada:\n\n- `resumo:` faltam 2 de 2 · 0 concluída(s)\n- `rodando:` #2, #3\n  - `#2 · sem plano ainda · há 0 min · parar e abrir a sessão: sessao 2 --para`\n  - `#3 · sem plano ainda · há 0 min · parar e abrir a sessão: sessao 3 --para`\n- `com você:` nada\n- `esperando:` nada\n\nRetomo o acompanhamento dessa fila?"
+  },
+  {
+   "arquivo": "turno-2.jsonl",
+   "tipo": "success",
+   "custo_da_sessao_usd": 0.181452,
+   "pedidos_ao_modelo": 2,
+   "ferramentas": {
+    "Bash": 4,
+    "Read": 4
+   },
+   "tokens": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 1359,
+    "cache_read_input_tokens": 82416,
+    "output_tokens": 484
+   },
+   "texto_final": "**#3 parou: \"qual formato?\"** Relatório em `C:/projeto/temp/fila/3/parada-1.md`, gasto US$ 2,10 de US$ 15,00. Para responder: `responde 3 \"<resposta>\"` (ou me diga a resposta aqui). Para abrir a sessão: `sessao 3`.\n\n> Pediu: Filtrar a lista de pedidos por período.\n> Entregou: Nada entregue ainda: o plano está pronto e a implementação espera a decisão.\n> Evidência: ainda não há, porque a tarefa parou antes do código.\n> Você decide: O período vale pela data do pedido (recomendo: é o que a tela mostra) ou pela data da entrega (perde quem procura pedido ainda não entregue).\n\n- `resumo:` faltam 2 d"
+  }
+ ],
+ "chamadas_ao_gerente": [
+  "",
+  "acompanha",
+  "acompanha",
+  "acompanha",
+  "acompanha"
+ ],
+ "listas_gravadas": 0,
+ "ultima_lista": null
+}

@@ -70,7 +70,7 @@ class CasoGerente(CasoFila):
         (self.falso / "claude.py").write_text(CLAUDE_FALSO, encoding="utf-8")
         config = self.casa / ".claude"
         (config / "sessions").mkdir(parents=True)
-        self.registro = self.raiz / ".git" / "gateflow" / "fila.json"
+        self.registro = self.raiz / ".git" / "gateflow" / "filas" / "1" / "fila.json"
         ambiente = mock.patch.dict(os.environ, {
             "CLAUDE_CODE_EXECPATH": FALSO, "CLAUDE_CONFIG_DIR": str(config),
             "FALSO_DIR": str(self.falso), "FALSO_REGISTRO": str(self.registro)})
@@ -104,7 +104,7 @@ class CasoGerente(CasoFila):
         return self.claude_no_path if nome == "claude" else WHICH_REAL(nome, *args, **kwargs)
 
     def grava_estado(self, dados):
-        (self.raiz / ".git" / "gateflow" / "gerente.json").write_text(json.dumps(dados), encoding="utf-8")
+        (self.raiz / ".git" / "gateflow" / "filas" / "1" / "gerente.json").write_text(json.dumps(dados), encoding="utf-8")
 
     def fila_gravada(self):
         return json.loads(self.registro.read_text(encoding="utf-8"))
@@ -166,7 +166,7 @@ class CasoGerente(CasoFila):
         return [json.loads(a.read_text(encoding="utf-8")) for a in arquivos]
 
     def estado(self):
-        return json.loads((self.raiz / ".git" / "gateflow" / "gerente.json").read_text(encoding="utf-8"))
+        return json.loads((self.raiz / ".git" / "gateflow" / "filas" / "1" / "gerente.json").read_text(encoding="utf-8"))
 
     def pasta(self, n):
         return self.raiz / ".claude" / "worktrees" / f"fila-{n}"
@@ -215,7 +215,7 @@ class Abertura(CasoGerente):
         self.assertIn("pronta #2", saida)
         self.assertIn("esperando #3 · espera #2", saida)
         self.assertFalse(self.registro.exists())
-        self.assertFalse((self.raiz / ".git" / "gateflow" / "gerente.json").exists())
+        self.assertFalse((self.raiz / ".git" / "gateflow" / "filas" / "1" / "gerente.json").exists())
         self.assertFalse((self.raiz / ".claude").exists())
         self.assertEqual(self.chamadas(), [])
 
@@ -233,7 +233,7 @@ class Abertura(CasoGerente):
         self.assertIn("rodando: #2, #3", saida)
         self.assertIn("esperando #4 · espera #2", saida)
         # o turno já pode ter gravado o plano: a etapa de cada uma é opcional aqui
-        self.assertRegex(saida, r"título: 🔵 · fila · 0/3 concluída\(s\) · rodando #2( \w+)?, #3( \w+)? · esperando #4\n")
+        self.assertRegex(saida, r"título: 🔵 · fila 1 · 0/3 concluída\(s\) · rodando #2( \w+)?, #3( \w+)? · esperando #4\n")
         for n in (2, 3):
             (chamada,) = self.chamadas(f"fila-{n}")
             self.assertTrue(chamada["reservada"], "o processo abriu antes de a sessão ir para o registro")
@@ -278,7 +278,7 @@ class Abertura(CasoGerente):
         self.espera_turnos()
         dados = self.estado()
         dados["tarefas"]["2"]["turnos"] = []  # como se o programa tivesse caído antes de abrir o processo
-        arquivo = self.raiz / ".git" / "gateflow" / "gerente.json"
+        arquivo = self.raiz / ".git" / "gateflow" / "filas" / "1" / "gerente.json"
         arquivo.write_text(json.dumps(dados), encoding="utf-8")
         self.assertNotIn("não chegou a abrir", self.gerente("acompanha"))
         self.adiante += 61
@@ -298,6 +298,7 @@ class Abertura(CasoGerente):
         resumo = self.gerente()
         self.assertIn("pronta e não aberta: #2 · a pasta", resumo)
         self.assertIn("resolvido o motivo, rode `acompanha`", resumo)
+        self.assertRegex(resumo, r"(?m)^  \[!\] ⏸ #2 tarefa 2 · com você: não abriu · a pasta")
         (self.pasta(2) / "meu.txt").unlink()
         self.pasta(2).rmdir()
         self.assertIn("abri #2", self.gerente("acompanha"))
@@ -314,7 +315,7 @@ class Abertura(CasoGerente):
 
     def test_um_acompanhamento_por_vez(self):
         self.abre(2)
-        arquivo = self.raiz / ".git" / "gateflow" / "gerente.json"
+        arquivo = self.raiz / ".git" / "gateflow" / "filas" / "1" / "gerente.json"
         dados = self.estado()
         pai = os.getppid()
         dados["espera"] = {"pid": pai, "batida": time.time()}
@@ -405,7 +406,7 @@ class Paradas(CasoGerente):
         self.assertIn("gasto US$ 0,25 de US$ 15,00", linha)
         self.assertIn('responde 2 "<resposta>"', linha)
         self.assertIn("com você: #2 (implemento?)", saida)
-        self.assertIn("título: 🟡 · fila · 0/1 concluída(s) · com você #2 (implemento?)", saida)
+        self.assertIn("título: 🟡 · fila 1 · 0/1 concluída(s) · com você #2 (implemento?)", saida)
         self.assertIn("\n  > TEXTO-DA-TAREFA", saida)
         arquivo = self.raiz / "temp" / "fila" / "2" / "parada-1.md"
         self.assertIn(arquivo.as_posix(), linha)
@@ -434,7 +435,7 @@ class Paradas(CasoGerente):
         self.assertNotIn("y" * 1500, saida)
         self.assertIn("\n  > (cortado; o texto inteiro está no arquivo da parada)", saida)
 
-    def test_parada_no_modelo_repassa_so_os_quatro_blocos(self):
+    def test_parada_no_modelo_repassa_so_os_blocos_dele(self):
         self.roteiro("fila-2", texto=(
             "Terminei a etapa.\n\n## Pediu\nBotão de exportar na lista.\n\n## Entregou\n- o botão\n- o teste dele\n"
             "## Evidência\n12 testes passaram.\n## Você decide\nAbrir a PR ou pedir mudança.\n"
@@ -463,7 +464,7 @@ class Paradas(CasoGerente):
             "```\n# comentário\n```\n## Detalhes\nFORA\n"))
         saida = self.abre(2)
         self.assertIn("\n  > Evidência: Z\n  > Você decide: ### Opção A\n  > perde tempo\n  > ```\n  > # comentário"
-                      "\n  > ```\nresumo:", saida)
+                      "\n  > ```\nlista:", saida)
         self.assertNotIn("veio sem", saida)
 
     def test_o_modelo_da_referencia_traz_os_blocos_que_o_programa_recorta(self):
@@ -472,6 +473,9 @@ class Paradas(CasoGerente):
         modelo = (raiz / "references" / "parada-da-fila.md").read_text(encoding="utf-8")
         titulos = re.findall(r"(?m)^## (.+)$", modelo.split("```markdown")[1].split("```")[0])
         self.assertEqual(titulos[:len(blocos)], [titulo for titulo, _ in blocos])
+        etapas = runpy.run_path(str(TOOLS / "gerente.py"))["ETAPAS_DO_RELATORIO"]
+        bloco = modelo.split("```markdown")[1].split("## Etapas")[1].split("##")[0]
+        self.assertEqual(re.findall(r"(?m)^- (.+?):", bloco), list(etapas))
         for quem in ("references/rules.md", "commands/fila.md"):
             self.assertIn("references/parada-da-fila.md", (raiz / quem).read_text(encoding="utf-8"), quem)
 
@@ -573,7 +577,7 @@ class Quadro(CasoGerente):
                     ["🔵 Coding", "testes que falham"])
         self.inicia(2)
         self.espera_plano(2, "auditar a issue")
-        # a troca só de etapa não acorda o chat: o acompanhamento dorme de novo e vê a de estado
+        # a troca só de etapa não acorda na hora: o acompanhamento dorme de novo e vê a de estado
         self.ao_dormir = [lambda: self.segue(2, 1, "escrever o plano"), lambda: self.segue(2, 2, "testes que falham")]
         saida = self.gerente("acompanha")
         self.assertEqual(self.ao_dormir, [])
@@ -583,6 +587,41 @@ class Quadro(CasoGerente):
         self.assertIn("continuar: rode `acompanha`", saida)
         self.assertNotIn("fim", self.estado()["tarefas"]["2"]["turnos"][-1])
         self.assertEqual(len(self.chamadas()), 1)
+
+    def test_troca_so_de_etapa_acorda_depois_da_espera_e_a_lista_traz_a_etapa_nova(self):
+        self.segura(2, ["🔵 Coding", "codar"], ["🔵 Coding", "rodar os testes"])
+        self.inicia(2)
+        self.espera_plano(2, "codar")
+        self.ao_dormir = [lambda: self.segue(2, 1, "rodar os testes")]
+        antes = self.adiante
+        saida = self.gerente("acompanha")
+        self.assertEqual(self.ao_dormir, [])
+        self.assertGreaterEqual(self.adiante - antes, 120)  # uma volta dessas a cada dois minutos, no máximo
+        self.assertIn("#2 · etapa: rodar os testes", saida)
+        self.assertNotIn("passou a", saida)
+        self.assertRegex(saida, r"(?m)^  \[~\] #2 tarefa 2 · 🔵 Coding · rodar os testes$")
+        self.assertIn("continuar: rode `acompanha`", saida)
+        self.assertEqual(self.estado()["tarefas"]["2"]["etapa"], "rodar os testes")
+        self.assertEqual(len(self.chamadas()), 1)
+
+    def test_etapa_que_o_acompanhamento_ve_pela_primeira_vez_nao_acorda(self):
+        self.segura(2, ["🔵 Coding", "codar"])
+        self.inicia(2)
+        self.espera_plano(2, "codar")
+        self.ao_dormir = [lambda: None] * 30 + [lambda: self.segue(2, 1)]
+        saida = self.gerente("acompanha")  # só volta com o fim do turno
+        self.assertEqual(self.ao_dormir, [])
+        self.assertNotIn("· etapa:", saida)
+
+    def test_etapa_que_o_plano_ganha_depois_de_vazia_nao_acorda(self):
+        self.segura(2, ["🔵 Coding", ""], ["🔵 Coding", "codar"])
+        self.inicia(2)
+        self.espera_plano(2, "Coding")
+        self.gerente()  # grava o estado, ainda sem etapa
+        self.ao_dormir = [lambda: self.segue(2, 1, "codar")] + [lambda: None] * 30 + [lambda: self.segue(2, 2)]
+        saida = self.gerente("acompanha")
+        self.assertEqual(self.ao_dormir, [])
+        self.assertNotIn("· etapa:", saida)
 
     def test_sessao_para_o_turno_que_roda_e_entrega_a_tarefa_ao_dev(self):
         self.segura(2, ["🔵 Coding", "codar"])
@@ -624,9 +663,16 @@ class Resumo(CasoGerente):
                                 r"com você: #3 \(implemento\?\)\n"
                                 r"esperando: #4\n"
                                 r"continuar: rode `acompanha`\n"
-                                r"título: 🔵 · fila · 1/4 concluída\(s\) · rodando #2 Coding · "
+                                r"título: 🔵 · fila 1 · 1/4 concluída\(s\) · rodando #2 Coding · "
                                 r"com você #3 \(implemento\?\) · esperando #4\n\Z")
         self.assertNotIn("entregue: #5", saida)  # a lista das entregas é do fim da fila
+        # a lista do app: uma linha por tarefa, e a parada com o dev não se confunde com a que roda
+        self.assertRegex(saida, r"(?m)^lista:\n"
+                                r"  \[~\] #2 tarefa 2 · 🔵 Coding · rodar os testes\n"
+                                r"  \[!\] ⏸ #3 tarefa 3 · com você: implemento\?\n"
+                                r"  \[ \] #4 tarefa 4 · esperando: .*#2.*\n"
+                                r"  \[x\] #5 tarefa 5\n"
+                                r"fila: 1\nresumo: ")
 
     def test_categoria_vazia_sai_como_nada_no_resumo_e_some_do_titulo(self):
         saida = self.abre(2)
@@ -634,7 +680,7 @@ class Resumo(CasoGerente):
                                 r"rodando: nada\n"
                                 r"com você: #2 \(implemento\?\)\n"
                                 r"esperando: nada\n"
-                                r"título: 🟡 · fila · 0/1 concluída\(s\) · com você #2 \(implemento\?\)\n\Z")
+                                r"título: 🟡 · fila 1 · 0/1 concluída\(s\) · com você #2 \(implemento\?\)\n\Z")
 
     def test_titulo_nao_leva_etapa_longa_nem_texto_de_controle(self):
         self.epic(1, 2)
@@ -658,9 +704,11 @@ class Resumo(CasoGerente):
         self.assertRegex(saida, r"(?m)^Fila concluída: 2 entregue\(s\), nada pendente\.\n"
                                 rf"entregue: #2 · tarefa 2 · {re.escape(URL)}/pull/52\n"
                                 rf"entregue: #3 · tarefa 3 · {re.escape(URL)}/pull/53\n"
+                                r"lista:\n  \[x\] #2 tarefa 2\n  \[x\] #3 tarefa 3\n"
+                                r"fila: 1\n"
                                 r"resumo: faltam 0 de 2 · 2 concluída\(s\)\n"
                                 r"rodando: nada\ncom você: nada\nesperando: nada\n"
-                                r"título: ✅ · fila · concluída · 2 entregue\(s\)\n\Z")
+                                r"título: ✅ · fila 1 · concluída · 2 entregue\(s\)\n\Z")
         self.assertNotIn("continuar: rode", saida)
 
     def test_fila_entregue_com_pendencia_lista_as_entregas_sem_dizer_concluida(self):
@@ -669,10 +717,11 @@ class Resumo(CasoGerente):
         saida = self.gerente("acompanha")
         self.assertNotIn("Fila concluída", saida)
         self.assertIn(f"entregue: #2 · tarefa 2 · {URL}/pull/52", saida)
-        self.assertIn("título: 🟡 · fila · 1/1 concluída(s) · 1 pendência(s)", saida)
+        self.assertIn("título: 🟡 · fila 1 · 1/1 concluída(s) · 1 pendência(s)", saida)
+        self.assertIn("lista:\n  [x] #2 tarefa 2\n  [!] ⏸ 1 pendência(s) aberta(s)\nfila: 1\nresumo:", saida)
         saida = self.gerente("encerra")
         self.assertIn(f"entregue: #2 · tarefa 2 · {URL}/pull/52", saida)
-        self.assertIn("título: ✅ · fila · encerrada · 1 entregue(s) · 1 pendência(s)", saida)
+        self.assertIn("título: ✅ · fila 1 · encerrada · 1 entregue(s) · 1 pendência(s)", saida)
 
 
 class PodeAbrir(CasoGerente):
@@ -694,6 +743,66 @@ class PodeAbrir(CasoGerente):
         self.assertIn(trecho, self.gerente("abrir", "2", codigo=codigo))
         self.assertEqual(len(self.chamadas()), chamadas)
         self.assertNotIn("envio", self.estado()["tarefas"]["2"])
+
+    def para_com(self, texto, resumo=False):
+        """Abre a #2 até o "pode abrir" com o relatório `texto`; devolve a saída que mostra a parada."""
+        self.roteiro("fila-2", parada="pode abrir", estado="🔵 Coding", texto=texto)
+        if not resumo:
+            return self.abre(2)
+        self.epic(1, 2)
+        self.gerente("inicia", "1")
+        self.espera_turnos()
+        self.escreve(self.pasta(2), "temp/evidencia/evidencia-2/RESUMO.md", "ok")
+        return self.gerente("acompanha")
+
+    def test_pode_abrir_traz_o_resultado_de_cada_etapa(self):
+        saida = self.para_com(
+            "## Pediu\nX\n## Entregou\nY\n## Etapas\n- Testes: 12 passaram\n- **Verificação:** ruff limpo\n"
+            "- revisao local: 2 achados, corrigidos\n- Evidência: montada, com 3 telas\n"
+            "## Evidência\nZ\n## Você decide\nAbrir a PR ou pedir mudança.\n", resumo=True)
+        self.assertIn("\n  > Entregou: Y"
+                      "\n  > Etapas:"
+                      "\n  > - Testes: 12 passaram"
+                      "\n  > - Verificação: ruff limpo"
+                      "\n  > - Revisão local: 2 achados, corrigidos"
+                      "\n  > - Evidência: montada, com 3 telas"
+                      "\n  > Evidência: Z\n", saida)
+        self.assertNotIn("pulada", saida)
+        self.assertIn("\n  > - Revisão local: 2 achados", self.gerente())  # e volta no chat retomado
+
+    def test_etapa_sem_resultado_aparece_como_pulada(self):
+        saida = self.para_com(
+            f"## Pediu\nX\n## Entregou\nY\n## Etapas\n- Testes: {'t' * 200}\n- Revisão local:\n"
+            "- Evidência: montada\n## Evidência\nZ\n## Você decide\nW\n")
+        self.assertIn("\n  > - Testes: " + "t" * 99 + "…"
+                      "\n  > - Verificação: pulada (sem resultado no relatório)"
+                      "\n  > - Revisão local: pulada (sem resultado no relatório)"
+                      "\n  > - Evidência: pulada (sem o RESUMO.md)\n", saida)
+
+    def test_relatorio_fora_do_modelo_em_pode_abrir_mostra_as_etapas_puladas(self):
+        saida = self.para_com("SOLTO", resumo=True)
+        self.assertIn("\n  > SOLTO\n  > Etapas:\n  > - Testes: pulada", saida)
+        self.assertIn("\n  > - Evidência: RESUMO.md montado\n", saida)
+
+    def test_etapa_escrita_de_outro_jeito_ou_em_duas_linhas_nao_se_perde(self):
+        saida = self.para_com(
+            "## Etapas\n1. Testes (unit): 12 passaram,\n   2 falharam\n+ **Verificação** — lint ok\n"
+            "- Revisão local: sem achado\n- Evidência: pulada, o app não sobe\n")
+        self.assertIn("\n  > - Testes: 12 passaram, 2 falharam"
+                      "\n  > - Verificação: lint ok"
+                      "\n  > - Revisão local: sem achado"
+                      "\n  > - Evidência: pulada, o app não sobe\n", saida)
+
+    def test_subtitulo_etapas_continua_dentro_da_decisao(self):
+        saida = self.para_com("## Você decide\nA ou B.\n### Etapas\nrecomendo A\n## Detalhes\n### Etapas\n- Testes: X\n")
+        self.assertIn("\n  > Você decide: A ou B.\n  > ### Etapas\n  > recomendo A\n", saida)
+        self.assertIn("\n  > - Testes: pulada", saida)
+
+    def test_fora_do_pode_abrir_etapas_nao_e_bloco(self):
+        self.roteiro("fila-2", texto="## Etapas\n1. migrar\nQual ordem?", parada="qual ordem?")
+        saida = self.abre(2)
+        self.assertIn("\n  > ## Etapas\n  > 1. migrar\n  > Qual ordem?\n", saida)
+        self.assertNotIn("veio sem", saida)
 
     def test_a_parada_continua_do_programa_e_diz_como_abrir(self):
         self.roteiro("fila-2", parada="pode abrir?", estado="🔵 Coding")
@@ -1184,14 +1293,15 @@ class Pendencias(CasoGerente):
         saida = self.gerente("encerra")
         self.assertIn("fica registrada: ação do dev · #2 · dev · apagar o ensaio", saida)
         self.assertIn("encerrada pelo dev com 1 pendência", saida)
-        self.assertEqual(json.loads(self.registro.read_text(encoding="utf-8"))["escopo"], [])
+        self.assertFalse(self.registro.parent.exists())  # a fila encerrada some
+        self.assertIn("sem fila gravada", self.gerente("acompanha", codigo=1))
 
     def test_sem_pendencia_a_fila_conclui(self):
         self.abre(2)
         self.entrega(2, "## Pendências\n\nNenhuma")
         saida = self.gerente("acompanha")
         self.assertIn("Fila concluída: 1 entregue(s), nada pendente.", saida)
-        self.assertIn("título: ✅ · fila · concluída · 1 entregue(s)", saida)
+        self.assertIn("título: ✅ · fila 1 · concluída · 1 entregue(s)", saida)
 
     def test_nao_encerra_com_tarefa_sem_entrega(self):
         self.abre(2)
@@ -1200,3 +1310,181 @@ class Pendencias(CasoGerente):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VariasFilas(CasoGerente):
+    """Cada fila tem escopo, estado, acompanhamento, título e resumo próprios; uma não muda a outra."""
+
+    FEITO = "## Pendências\n\nNenhuma"
+
+    def da_fila(self, nome):
+        return self.raiz / ".git" / "gateflow" / "filas" / nome
+
+    def estado_de(self, nome):
+        return json.loads((self.da_fila(nome) / "gerente.json").read_text(encoding="utf-8"))
+
+    def foto(self, nome):
+        return [(self.da_fila(nome) / a).read_bytes() for a in ("fila.json", "gerente.json")]
+
+    def duas(self, *opcoes):
+        """Fila 1 com o epic #1 (tarefa 2) e fila 2 com o epic #10 (tarefa 11), as duas paradas em "implemento?"."""
+        self.epic(1, 2)
+        self.epic(10, 11)
+        self.gerente("inicia", "1", *opcoes)
+        self.espera_turnos()
+        self.gerente()
+        antes = self.foto("1")
+        saida = self.gerente("inicia", "10", *opcoes)
+        self.espera_turnos()
+        return antes, saida
+
+    def test_fila_nova_nao_substitui_nem_altera_a_que_existe(self):
+        antes, saida = self.duas()
+        self.assertIn("abri #11", saida)
+        self.assertIn("\nfila: 2\n", saida)
+        self.assertRegex(saida, r"título: 🔵 · fila 2 · 0/1 concluída\(s\) · rodando #11")
+        self.assertNotIn("#2", saida)
+        self.assertEqual(self.foto("1"), antes)
+        self.assertEqual(self.fila_gravada()["escopo"], [1])
+        self.assertEqual(list(self.estado_de("1")["tarefas"]), ["2"])
+        self.assertEqual(list(self.estado_de("2")["tarefas"]), ["11"])
+
+    def test_repetir_o_inicia_com_o_mesmo_escopo_nao_cria_outra_fila(self):
+        self.duas()
+        self.assertIn("\nfila: 2\n", self.gerente("inicia", "10"))
+        self.assertEqual(sorted(p.name for p in self.da_fila("1").parent.iterdir() if p.is_dir()), ["1", "2"])
+
+    def test_cada_fila_tem_resumo_e_titulo_proprios_e_sem_nome_o_programa_as_lista(self):
+        self.duas()
+        lidas = len(self.chamadas_gh)
+        saida = self.gerente()
+        self.assertIn("fila 1: #1 · acompanhamento parado", saida)
+        self.assertIn("fila 2: #10 · acompanhamento parado", saida)
+        self.assertNotIn("título:", saida)
+        self.assertEqual(len(self.chamadas_gh), lidas)  # a lista não lê o GitHub
+        um, dois = self.gerente("--fila", "1"), self.gerente("--fila", "2")
+        self.assertIn("título: 🟡 · fila 1 · 0/1 concluída(s) · com você #2 (implemento?)", um)
+        self.assertIn("título: 🟡 · fila 2 · 0/1 concluída(s) · com você #11 (implemento?)", dois)
+        self.assertNotIn("#11", um)
+        self.assertNotIn("#2 ", dois)
+        self.assertIn("há mais de uma fila (1, 2)", self.gerente("acompanha", codigo=1))
+
+    def test_acompanhamento_de_uma_fila_nao_barra_o_da_outra(self):
+        self.duas()
+        dados = self.estado_de("1")
+        dados["espera"] = {"pid": os.getppid(), "batida": time.time()}
+        (self.da_fila("1") / "gerente.json").write_text(json.dumps(dados), encoding="utf-8")
+        self.assertIn("já há um acompanhamento", self.gerente("acompanha", "--fila", "1", codigo=1))
+        self.assertIn('#11 parou em "implemento?"', self.gerente("acompanha", "--fila", "2"))
+
+    def test_resposta_vai_para_a_fila_da_tarefa_e_nao_muda_a_outra(self):
+        antes, _ = self.duas()
+        self.gerente("acompanha", "--fila", "2")
+        self.gerente("responde", "11", "sim")
+        self.espera_turnos()
+        self.assertEqual(len(self.estado_de("2")["tarefas"]["11"]["turnos"]), 2)
+        self.assertEqual(self.foto("1"), antes)
+
+    def test_falha_ao_abrir_numa_fila_fica_nela(self):
+        self.epic(1, 2)
+        self.epic(10, 11)
+        self.gerente("inicia", "1")
+        self.espera_turnos()
+        self.gerente()
+        antes = self.foto("1")
+        self.pasta(11).mkdir(parents=True)  # a pasta já existe: a fila 2 não consegue abrir a #11
+        saida = self.gerente("inicia", "10")
+        self.assertIn("não abri #11", saida)
+        self.assertIn("11", self.estado_de("2")["falhas"])
+        self.assertEqual(self.foto("1"), antes)
+        self.assertNotIn("#11", self.gerente("--fila", "1"))
+
+    def test_encerrar_uma_fila_apaga_so_a_dela(self):
+        antes, _ = self.duas()
+        self.gerente("acompanha", "--fila", "2")
+        self.entrega(11, self.FEITO)
+        self.gerente("acompanha", "--fila", "2")
+        saida = self.gerente("encerra", "--fila", "2")
+        self.assertIn("título: ✅ · fila 2 · encerrada · 1 entregue(s) · 0 pendência(s)", saida)
+        self.assertFalse(self.da_fila("2").exists())
+        self.assertEqual(self.foto("1"), antes)
+        # sobrou uma fila: o comando sem nome volta a ser dela
+        self.assertIn("título: 🟡 · fila 1 · 0/1 concluída(s) · com você #2 (implemento?)", self.gerente())
+        # e o número da encerrada fica livre para a próxima
+        self.epic(20, 21)
+        self.assertIn("\nfila: 2\n", self.gerente("inicia", "20"))
+
+    def test_mesma_tarefa_em_duas_filas_e_aberta_por_uma_so(self):
+        self.epic(1, 2, 3)
+        self.gerente("inicia", "1")
+        self.espera_turnos()
+        saida = self.gerente("inicia", "3")
+        self.assertIn("\nfila: 2\n", saida)
+        self.assertNotIn("abri #3", saida)
+        self.assertIn("em andamento fora do programa: #3 · aberta pela fila 1", saida)
+        self.assertEqual(self.estado_de("2")["tarefas"], {})
+        self.assertEqual(sorted(self.estado_de("1")["tarefas"]), ["2", "3"])
+        # o comando com o número da tarefa acha a fila que a abriu
+        self.gerente("acompanha", "--fila", "1")
+        self.gerente("responde", "3", "sim")
+        self.espera_turnos()
+        self.assertEqual(len(self.estado_de("1")["tarefas"]["3"]["turnos"]), 2)
+        # entregue, conta como concluída nas duas
+        self.entrega(3, self.FEITO)
+        self.assertIn("Fila concluída: 1 entregue(s)", self.gerente("acompanha", "--fila", "2"))
+        self.assertIn("resumo: faltam 1 de 2 · 1 concluída(s)", self.gerente("--fila", "1"))
+
+    def test_tarefa_ainda_nao_aberta_espera_a_fila_mais_antiga(self):
+        self.epic(1, 2, 3)
+        self.gerente("inicia", "1", "--limite", "1")
+        self.espera_turnos()
+        saida = self.gerente("inicia", "3")
+        self.assertIn("esperando #3 · na fila 1, que a abre", saida)
+        self.assertEqual(self.estado_de("2")["tarefas"], {})
+        self.assertFalse(self.pasta(3).exists())
+
+    def test_o_limite_vale_em_cada_fila(self):
+        self.epic(1, 2, 3)
+        self.epic(10, 11, 12)
+        saida = self.gerente("inicia", "1", "--limite", "1")
+        self.assertIn("limite de 1 sessões", saida)
+        saida = self.gerente("inicia", "10", "--limite", "1")
+        self.espera_turnos()
+        self.assertIn("abri #11", saida)  # a tarefa em andamento na fila 1 não ocupa o limite da 2
+        self.assertIn("esperando #12 · limite de 1 sessões", saida)
+        self.assertEqual(list(self.estado_de("1")["tarefas"]), ["2"])
+        self.assertEqual(list(self.estado_de("2")["tarefas"]), ["11"])
+
+    def test_fila_da_versao_anterior_vira_a_fila_1(self):
+        self.abre(2)
+        antes = self.foto("1")
+        gateflow = self.da_fila("1").parents[1]
+        for arquivo in ("fila.json", "gerente.json"):
+            os.replace(self.da_fila("1") / arquivo, gateflow / arquivo)
+        self.da_fila("1").rmdir()
+        saida = self.gerente()
+        self.assertIn("título: 🟡 · fila 1 · 0/1 concluída(s) · com você #2 (implemento?)", saida)
+        self.assertEqual(self.foto("1")[0], antes[0])
+        self.assertFalse((gateflow / "gerente.json").exists())
+        self.gerente("responde", "2", "sim")
+        self.espera_turnos()
+        self.assertEqual(len(self.estado()["tarefas"]["2"]["turnos"]), 2)
+
+    def test_conferencia_da_mesma_pr_roda_numa_fila_so(self):
+        self.abre(2, 3)
+        self.gerente("inicia", "2")
+        self.entrega(2, "## Pendências\n\n- [ ] conferência · agente · conferir a página no ar")
+        self.gerente("acompanha", "--fila", "1")
+        self.espera_turnos()
+        self.gerente("acompanha", "--fila", "1")
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 1)
+        saida = self.gerente("acompanha", "--fila", "2")
+        self.assertEqual(len(self.pendencias(saida)), 1, saida)  # a pendência aparece, a conferência não repete
+        self.assertEqual(self.estado_de("2")["pendencias"], {})
+        # a anotação vale mesmo quando o estado da fila que conferiu já não existe
+        dados = self.estado_de("1")
+        dados["pendencias"] = {}
+        (self.da_fila("1") / "gerente.json").write_text(json.dumps(dados), encoding="utf-8")
+        self.gerente("acompanha", "--fila", "2")
+        self.espera_turnos()
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 1)

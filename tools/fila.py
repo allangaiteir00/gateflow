@@ -8,9 +8,11 @@
   python fila.py libera <n>                   solta a tarefa em andamento só por branch ou registro
   python fila.py inclui <n>...                põe na fila a sub-issue nova ou o bloqueio de fora
   python fila.py pedido <n>                   o pedido da sessão da tarefa
-Aceita --base. Só lê o GitHub e o git (com `git fetch`) e só escreve o registro da fila, em
-<pasta comum do git>/gateflow/fila.json (o `--base` do `escopo` fica nele). `libera` e `inclui` só
-com o sim do dev.
+Aceita --base e --fila <nome>. Só lê o GitHub e o git (com `git fetch`) e só escreve o registro da fila, em
+<pasta comum do git>/gateflow/filas/<nome>/fila.json (o `--base` do `escopo` fica nele). Um projeto tem
+quantas filas quiser, cada uma com o próprio registro; sem `--fila`, vale a única que existir (ou a `1`).
+A tarefa que está em duas filas é aberta só pela mais antiga, e o limite é de cada fila. `libera` e
+`inclui` só com o sim do dev.
 Código de saída 1: pedido recusado. 2: não deu para ler.
 """
 
@@ -27,6 +29,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from retomada import vivo  # noqa: E402
+
 from checks import FORA_DO_TEXTO, NENHUMA, SECAO_DE_PENDENCIAS, TIPOS_DE_PENDENCIA, base_de, cita  # noqa: E402
 
 LIMITE_PADRAO = 5
@@ -34,6 +38,8 @@ ESPERA_DO_CI = 600  # segundos depois do merge em que o CI ainda pode não ter a
 BASES = ("develop", "main", "master")
 DE_ROBO = ("dependabot/", "renovate/")  # o número no nome é versão, não tarefa
 ESPERA_DA_TRAVA = 5  # segundos
+NOME_DE_FILA = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")
+BATIDA_VIVA = 480  # segundos em que a batida do acompanhamento da versão anterior ainda vale
 FECHA = re.compile(r"(?i)\b(?:closes|fixes|resolves) #(\d+)\b")
 TRECHO_DE_CODIGO = re.compile(r"`[^`\n]*`")
 ROTULOS = {"bloqueios": "Bloqueada por", "evitar": "Evitar ao mesmo tempo", "concluir": "Para concluir"}
@@ -197,30 +203,137 @@ def dependencia(corpo, rotulo):
     return [int(n) for n in re.findall(r"\d+", valor)] if LISTA.fullmatch(valor) else None
 
 
-class Registro:
-    """O que a fila precisa lembrar entre um chat e outro. Fica fora do versionamento."""
+def le_json(arquivo):
+    """O objeto gravado no arquivo, ou None: quem lê o arquivo de outra fila não cai com ele."""
+    try:
+        dados = json.loads(Path(arquivo).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return dados if isinstance(dados, dict) else None
 
-    def __init__(self):
-        comum = git("rev-parse", "--path-format=absolute", "--git-common-dir")
-        if not comum:
-            encerra(2, "rode dentro do repositório da tarefa")
-        self.arquivo = Path(comum) / "gateflow" / "fila.json"
-        self.dados = {}
+
+def registro_vazio():
+    return {"escopo": [], "conhecidas": {}, "limite": LIMITE_PADRAO, "abertas": {}, "liberadas": {}, "base": ""}
+
+
+def confere_registro(salvo):
+    """O registro lido, com o que a versão anterior não gravava; ValueError se não é um registro."""
+    try:
+        if any(not isinstance(salvo[chave], type(valor)) for chave, valor in registro_vazio().items()):
+            raise ValueError
+        salvo.setdefault("criada", 0)  # a fila de antes das várias filas é a mais antiga
+        if isinstance(salvo["criada"], bool) or not isinstance(salvo["criada"], (int, float)):
+            raise ValueError
+    except (KeyError, TypeError) as erro:
+        raise ValueError from erro
+    return salvo
+
+
+def nome_de_fila(texto):
+    if not NOME_DE_FILA.fullmatch(texto):
+        raise argparse.ArgumentTypeError("nome de fila: até 30 letras minúsculas, números e hífen")
+    return texto
+
+
+def pasta_das_filas():
+    """Onde ficam as filas do projeto, uma pasta por fila. Vale para todos os worktrees do clone."""
+    comum = git("rev-parse", "--path-format=absolute", "--git-common-dir")
+    if not comum:
+        encerra(2, "rode dentro do repositório da tarefa")
+    raiz = Path(comum) / "gateflow" / "filas"
+    migra(raiz)
+    return raiz
+
+
+def migra(raiz):
+    """A fila única da versão anterior (`gateflow/fila.json` e `gerente.json`) vira a fila `1`."""
+    antigos = [raiz.parent / nome for nome in ("fila.json", "gerente.json")]
+    if (raiz / "1").exists() or not any(a.is_file() for a in antigos):
+        return
+    with travado(raiz / "reservas"):
+        if (raiz / "1").exists():
+            return
+        espera = (le_json(antigos[1]) or {}).get("espera")
+        try:
+            rodando = bool(espera) and vivo(int(espera["pid"])) and time.time() - espera["batida"] < BATIDA_VIVA
+        except (KeyError, TypeError, ValueError):
+            rodando = False
+        if rodando:
+            # ele gravaria de novo os arquivos antigos, e a fila ficaria em dois lugares
+            encerra(1, f"há um acompanhamento da versão anterior rodando (processo {espera['pid']}); espere-o "
+                       "sair, ou pare-o, e rode de novo")
+        (raiz / "1").mkdir(parents=True)
+        for antigo in antigos:
+            if antigo.is_file():
+                os.replace(antigo, raiz / "1" / antigo.name)
+
+
+def nomes(raiz):
+    """As filas gravadas, as de número primeiro e em ordem."""
+    achados = [p.name for p in raiz.iterdir() if p.is_dir()] if raiz.is_dir() else []
+    return sorted(achados, key=lambda nome: (not nome.isdigit(), int(nome) if nome.isdigit() else 0, nome))
+
+
+def ativas(raiz):
+    """As filas com escopo. A de registro ilegível conta: quem a escolher recebe o erro dela."""
+    achadas = []
+    for nome in nomes(raiz):
+        arquivo = raiz / nome / "fila.json"
+        dados = le_json(arquivo)
+        if (dados or {}).get("escopo") or (arquivo.exists() and dados is None):
+            achadas.append(nome)
+    return achadas
+
+
+def livre(raiz):
+    """O menor número que ainda não é nome de fila."""
+    usados = set(nomes(raiz))
+    return next(str(i) for i in range(1, len(usados) + 2) if str(i) not in usados)
+
+
+class Registro:
+    """O que uma fila precisa lembrar entre um chat e outro. Fica fora do versionamento."""
+
+    def __init__(self, nome=None, raiz=None):
+        self.raiz = raiz or pasta_das_filas()
+        self.nome = nome or self.padrao()
+        self.pasta = self.raiz / self.nome
+        self.arquivo = self.pasta / "fila.json"
+        self.dados, self.vizinhas = {}, {}
         self.le()
+
+    def padrao(self):
+        """Sem `--fila`: a única fila que existe."""
+        todas, com_escopo = nomes(self.raiz), ativas(self.raiz)
+        if len(com_escopo) > 1:
+            encerra(1, f"há mais de uma fila ({', '.join(com_escopo)}): diga qual com --fila <nome>")
+        if com_escopo:
+            return com_escopo[0]
+        return todas[0] if len(todas) == 1 else "1"  # sem fila com escopo: a que sobrou, ou a primeira
 
     def le(self):
         """Atualiza `dados` no lugar, para quem já os tem em mãos."""
-        lido = {"escopo": [], "conhecidas": {}, "limite": LIMITE_PADRAO, "abertas": {}, "liberadas": {}, "base": ""}
+        lido = {**registro_vazio(), "criada": 0}
         if self.arquivo.exists():
             try:
-                salvo = json.loads(self.arquivo.read_text(encoding="utf-8"))
-                if any(not isinstance(salvo[chave], type(valor)) for chave, valor in lido.items()):
-                    raise ValueError
-            except (OSError, ValueError, KeyError, TypeError):
+                lido = confere_registro(json.loads(self.arquivo.read_text(encoding="utf-8")))
+            except (OSError, ValueError, TypeError):
                 encerra(2, f"registro da fila ilegível: {self.arquivo} (conserte ou apague o arquivo)")
-            lido = salvo
         self.dados.clear()
         self.dados.update(lido)
+        self.le_vizinhas()
+
+    def le_vizinhas(self):
+        """{nome: registro} das outras filas com escopo; a ilegível fica de fora e não derruba esta."""
+        self.vizinhas.clear()
+        for nome in nomes(self.raiz):
+            if nome != self.nome and (dados := le_json(self.raiz / nome / "fila.json")):
+                with contextlib.suppress(ValueError):
+                    if confere_registro(dados)["escopo"]:
+                        self.vizinhas[nome] = dados
+
+    def gravado(self):
+        return self.arquivo.exists()
 
     @contextlib.contextmanager
     def trava(self):
@@ -233,6 +346,7 @@ class Registro:
 
 class Fila:
     def __init__(self, base, registro):
+        self.registro = registro
         self.reg = registro.dados
         if git("fetch", "--quiet", "origin") is None:
             encerra(2, "o `git fetch origin` falhou; sem ele o estado das branches pode estar velho")
@@ -383,9 +497,25 @@ class Fila:
         if str(n) in self.reg["abertas"]:
             sessao = self.reg["abertas"][str(n)]
             sinais.append(f"sessão {sessao}" if sessao else "sessão aberta pela fila")
+        elif dona := self.de_outra(n, so_sessao=True):
+            sinais.append(f"aberta pela fila {dona}")
         if not pr and (nomes := list(dict.fromkeys(self.refs[ref][0] for ref in self.branches(n)))):
             sinais.append(f"branch {nomes[0]}" + (f" e mais {len(nomes) - 1}" if len(nomes) > 1 else ""))
         return "; ".join(sinais) or None
+
+    def de_outra(self, n, so_sessao=False):
+        """A fila que abre a tarefa no lugar desta: a que já tem sessão para ela ou, sem `so_sessao`, a mais
+        antiga que a tem no escopo. None quando é esta."""
+        vizinhas = self.registro.vizinhas
+        if com_sessao := next((nome for nome, v in vizinhas.items() if str(n) in v["abertas"]), None):
+            return com_sessao
+        if so_sessao:
+            return None
+        # a que ainda não foi gravada (a prévia) é a mais nova
+        minha = (self.reg["criada"] if self.registro.gravado() else float("inf"), self.registro.nome)
+        antigas = sorted((v["criada"], nome) for nome, v in vizinhas.items() if (v["criada"], nome) < minha
+                         and self.tarefas(v["escopo"], v["conhecidas"]).get(n, 0) is None)
+        return antigas[0][1] if antigas else None
 
     def dependencias(self, n):
         if n not in self._dependencias:
@@ -406,9 +536,11 @@ class Fila:
 
     # escopo
 
-    def tarefas(self, raizes):
-        """{tarefa: epic em que é nova, ou None}: o epic se abre nas sub-issues e não é tarefa."""
+    def tarefas(self, raizes, sabidas=None):
+        """{tarefa: epic em que é nova, ou None}: o epic se abre nas sub-issues e não é tarefa. `sabidas` são as
+        sub-issues conhecidas de outra fila; sem elas, as desta."""
         achadas, vistas = {}, set()
+        sabidas = self.reg["conhecidas"] if sabidas is None else sabidas
 
         def desce(n, nova_em):
             if n not in self.issues or (n, nova_em) in vistas:
@@ -419,7 +551,7 @@ class Fila:
                 if n not in achadas or nova_em is None:
                     achadas[n] = nova_em
                 return
-            conhecidas = self.reg["conhecidas"].get(str(n), [])
+            conhecidas = sabidas.get(str(n), [])
             for s in subs:
                 desce(s, nova_em or (None if s in conhecidas else n))
 
@@ -453,6 +585,8 @@ class Fila:
         motivos = []
         if nova_em:
             motivos.append(f"nova no #{nova_em}: só entra com o seu sim (inclui {n})")
+        if dona := self.de_outra(n):
+            motivos.append(f"na fila {dona}, que a abre")
         motivos += [self.ilegivel(n, chave) for chave in ("bloqueios", "evitar")
                     if self.dependencias(n)[chave] is None]
         motivos += [f"espera {de_fora(v)}, de outro repositório" for v in self.issues[n]["nativos_fora"]]
@@ -753,6 +887,7 @@ class Fila:
             if n not in self.issues:
                 encerra(1, f"#{n} não é issue deste repositório")
         self.reg["escopo"], self.reg["conhecidas"] = list(dict.fromkeys(escolhidas)), {}
+        self.reg["criada"] = self.reg["criada"] or time.time()
         for n in escolhidas:
             self.conhece(n)
 
@@ -765,7 +900,13 @@ class Fila:
             encerra(1, f"#{n} é nova no #{tarefas[n]}; com o sim do dev: inclui {n}")
         if str(n) in self.reg["abertas"]:
             encerra(1, f"#{n} já tem sessão registrada; não abra outra")
-        self.reg["abertas"][str(n)] = sessao or ""
+        # a reserva vale entre as filas: duas não abrem a mesma tarefa, nem no mesmo instante
+        with travado(self.registro.raiz / "reservas"):
+            self.registro.le_vizinhas()
+            if dona := self.de_outra(n):
+                encerra(1, f"#{n} é da fila {dona}, que a abre; não abra outra sessão")
+            self.reg["abertas"][str(n)] = sessao or ""
+            grava_json(self.registro.arquivo, self.reg)
 
     def libera(self, n):
         self.exige_pendente(n)
@@ -835,6 +976,7 @@ def principal():
     comum = argparse.ArgumentParser(add_help=False)
     # sem SUPPRESS, o padrão do subcomando apagaria o --base escrito antes dele
     comum.add_argument("--base", default=argparse.SUPPRESS)
+    comum.add_argument("--fila", type=nome_de_fila, default=argparse.SUPPRESS)
     ap = argparse.ArgumentParser(parents=[comum])
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("epics", parents=[comum])
@@ -850,7 +992,7 @@ def principal():
     sub.add_parser("pedido", parents=[comum]).add_argument("issue", type=numero)
     args = ap.parse_args()
 
-    registro = Registro()
+    registro = Registro(getattr(args, "fila", None))
     if args.cmd == "limite":
         with registro.trava():
             registro.dados["limite"] = args.valor

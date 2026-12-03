@@ -1,0 +1,20 @@
+# Previsto contra realizado: Epic 9: o gateflow aprende com as próprias tarefas
+
+- **Custo da IA: ficou acima da faixa prevista.** Real US$ 39.07, previsto US$ 14.56 (faixa de US$ 10.46 a US$ 24.38): US$ 14.69 além do teto da faixa, 168% acima da mediana.
+- **Tempo da IA: ficou dentro da faixa prevista.** Real 101 min, previsto 119 min (faixa de 83 min a 184 min): 15% abaixo da mediana.
+
+Projeto: <pasta do projeto> | epic: #89 | estimativa feita em 2026-12-03T12:03:27-03:00, só com o histórico anterior a 2026-12-01T19:31
+
+| Tarefa | Custo previsto (US$) | Custo real | Erro | Tempo previsto (min) | Tempo real | Erro | Linhas previstas | Linhas reais | Erro |
+|---|---|---|---|---|---|---|---|---|---|
+| 1. Sinais de problema no evaluate (#85) | 3.88 (3.20 a 6.35) | 11.08 | +186%, acima | 32 (25 a 50) | 20 | -37%, abaixo | - | 395 | - |
+| 2. Registro dos sinais em issues (#86) | 3.88 (3.20 a 6.35) | 8.49 | +119%, acima | 32 (25 a 50) | 25 | -21%, dentro | - | 807 | - |
+| 3. Avaliar no início da sessão (#87) | 2.92 (0.86 a 5.33) | 9.39 | +222%, acima | 23 (7 a 35) | 27 | +19%, dentro | - | 621 | - |
+| 4. Prova de que a correção fez o sinal parar (#88) | 3.88 (3.20 a 6.35) | 10.11 | +161%, acima | 32 (25 a 50) | 28 | -12%, dentro | - | 520 | - |
+| **Total (4 de 4 medida(s))** | 14.56 (10.46 a 24.38) | 39.07 | +168%, acima | 119 (83 a 184) | 101 | -15%, dentro | - | - | - |
+
+O previsto é a mediana, com a faixa entre parênteses; o erro é o real contra a mediana, e diz se o real ficou dentro, acima ou abaixo da faixa. O total soma só as tarefas estimadas e medidas.
+
+Não incluído: a coordenação da fila, a revisão do CI, sessões na nuvem, as horas de pessoa (revisão, resposta e merge), o retrabalho depois do merge e o planejamento feito fora da conversa da tarefa.
+O custo, dos dois lados, é estimativa em dólar (US$) pela tabela de preço de API; não é fatura nem preço de venda.
+Comparação gravada em ~/.gateflow/comparacoes.jsonl

@@ -6,7 +6,8 @@ que foi entregue. Não chama modelo para decidir nada.
   python gerente.py inicia <n>... [--limite K] [--teto USD] [--modelo M] [--esforco E] [--plugin PASTA]
                                                    grava o escopo, abre o que está pronto e volta
   python gerente.py acompanha                      espera enquanto algo pode mudar sem o dev; sai com novidade
-                                                   (parada, entrega, pendência ou tarefa que mudou de estado)
+                                                   (parada, entrega, pendência ou tarefa que mudou de estado
+                                                   ou, depois de dois minutos, de etapa)
   python gerente.py responde <n> "texto" | -       a resposta do dev vai para a sessão da tarefa
   python gerente.py abrir <n> [--teto USD]         o "pode abrir": o portão pergunta ao dev e a sessão faz push e PR
   python gerente.py sessao <n> [--para]            a tarefa passa a ser do dev; mostra como abrir a sessão
@@ -15,11 +16,17 @@ que foi entregue. Não chama modelo para decidir nada.
   python gerente.py inclui <n>...                  o sim do dev para a tarefa nova ou o bloqueio de fora
   python gerente.py libera <n>                     solta a tarefa em andamento sem PR, para abrir de novo
   python gerente.py encerra                        fecha a fila entregue; as pendências continuam registradas
-Aceita --base. Cada turno é um `claude -p` em worktree próprio (docs/decisions/0008). O estado fica em
-<pasta comum do git>/gateflow/gerente.json, ao lado do registro de `fila.py`. O quadro (uma linha por tarefa
+Aceita --base e --fila <nome>. O projeto tem quantas filas o dev quiser, cada uma com escopo, estado,
+acompanhamento, título e resumo próprios: o `inicia` sem `--fila` cria uma fila nova (o nome é o menor número
+livre) e com `--fila <nome>` grava o escopo daquela. Sem `--fila`, o comando com número de tarefa vai para a fila
+que a abriu e os outros para a única fila com escopo; com mais de uma, o programa sem subcomando as lista e os
+demais pedem o nome. A tarefa pedida em duas filas é aberta só pela mais antiga, e o limite é de cada fila.
+Cada turno é um `claude -p` em worktree próprio (docs/decisions/0008). O estado fica em
+<pasta comum do git>/gateflow/filas/<nome>/gerente.json, ao lado do registro de `fila.py`. O quadro (uma linha por tarefa
 rodando, com o estado e a etapa) sai do cabeçalho do plano da tarefa, lido do arquivo durante o turno. Toda
-saída termina com o resumo fixo (quantas faltam, o que roda, o que está com o dev, o que espera) e a linha
-`título:`; quando a fila termina, diz o que foi entregue.
+saída termina com o bloco `lista:` (uma linha por tarefa, para a lista de tarefas do app), o resumo fixo
+(quantas faltam, o que roda, o que está com o dev, o que espera) e a linha `título:`; quando a fila termina,
+diz o que foi entregue.
 Código de saída 1: pedido recusado. 2: não deu para ler.
 """
 
@@ -44,10 +51,16 @@ from fila import (  # noqa: E402
     BASES,
     Fila,
     Registro,
+    ativas,
     corta,
     encerra,
     git,
     grava_json,
+    le_json,
+    livre,
+    nome_de_fila,
+    nomes,
+    pasta_das_filas,
     numero,
     numeros,
     positivo,
@@ -62,13 +75,20 @@ PRAZO_DA_CONFERENCIA = 600  # segundos
 SEM_SALDO = 0.01
 PASSO = 5  # segundos entre duas olhadas nos processos
 INTERVALO = 120  # segundos entre duas leituras do GitHub
+RESERVA_NOVA = 600  # segundos em que a pasta vazia ainda é a reserva de um `inicia`
 FALHAS_SEGUIDAS = 3
 SEM_PROCESSO = 60  # segundos para o turno recém-gravado ganhar um processo
 RELATORIO = 1500  # caracteres do relatório do turno que o chat da fila mostra
 # títulos do modelo de `references/parada-da-fila.md`, na ordem, e os caracteres que o chat mostra de cada bloco
-BLOCOS = (("Pediu", 300), ("Entregou", 300), ("Evidência", 300), ("Você decide", 600))
+BLOCOS = (("Pediu", 300), ("Entregou", 300), ("Etapas", None), ("Evidência", 300), ("Você decide", 600))
+# linhas do bloco "Etapas", só no "pode abrir": o programa imprime as quatro, com ou sem elas no relatório
+ETAPAS_DO_RELATORIO = ("Testes", "Verificação", "Revisão local", "Evidência")
+RESULTADO = 100  # caracteres do resultado de cada etapa
+# marcador de lista, nome (com ou sem parêntese) e o resultado depois de dois-pontos ou travessão
+LINHA_DE_ETAPA = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)?([^:(–—]+?)\s*(?:\([^)]*\))?[*_\s]*(?::|\s[-–—]\s)(.*)")
 TITULO_DE_BLOCO = re.compile(r"\s*(#{1,6})\s+[*_]*(.*?)[\s:*_#?.]*")
 ETAPA = 80  # caracteres do próximo passo que o quadro mostra
+ETAPA_ACORDA = 120  # segundos de acompanhamento antes de a troca só de etapa acordar o chat da fila
 NO_TITULO = 30  # caracteres da etapa de cada tarefa no título da sessão da fila
 TITULO = 200  # caracteres do título inteiro
 SIMBOLO_DO_ESTADO = re.compile(r"^[\W_]+")  # o emoji que abre o estado do plano
@@ -218,15 +238,18 @@ def sem_acento(texto):
     return "".join(c for c in unicodedata.normalize("NFD", texto.casefold()) if not unicodedata.combining(c))
 
 
-def blocos(texto):
-    """{título: texto} dos blocos do modelo que o relatório traz, com conteúdo; o resto dele fica de fora."""
-    nomes = {sem_acento(titulo): titulo for titulo, _ in BLOCOS}
+def blocos(texto, com_etapas=False):
+    """{título: texto} dos blocos do modelo que o relatório traz, com conteúdo; o resto dele fica de fora.
+    "Etapas" só é bloco com `com_etapas`, e não como subtítulo."""
+    nomes = {sem_acento(titulo): titulo for titulo, _ in BLOCOS if com_etapas or titulo != "Etapas"}
     achados, atual, nivel, cerca = {}, None, 0, False
     for linha in texto.splitlines():
         if linha.lstrip().startswith("```"):
             cerca = not cerca
         titulo = None if cerca else TITULO_DE_BLOCO.fullmatch(linha)
         nome = nomes.get(sem_acento(titulo[2])) if titulo else None
+        if nome == "Etapas" and len(titulo[1]) > max(2, nivel if atual else 0):
+            nome = None
         # subtítulo dentro do bloco (`### Opção A`) é conteúdo dele; título do mesmo nível, ou de um bloco, fecha
         if titulo and (nome or not atual or len(titulo[1]) <= nivel):
             atual = nome if nome not in achados else None  # título repetido mais abaixo: vale o primeiro
@@ -239,18 +262,53 @@ def blocos(texto):
     return {titulo: bloco for titulo, bloco in limpos.items() if bloco}
 
 
-def relatorio(texto):
+def etapas_do_relatorio(bloco, evidencia):
+    """"Etapas:" e uma linha por etapa; sem resultado no bloco, "pulada". A da evidência vale pelo RESUMO.md em
+    `evidencia`, não pelo que o relatório diz."""
+    ditas, atual = {}, None
+    nomes = {sem_acento(etapa) for etapa in ETAPAS_DO_RELATORIO}
+    for linha in bloco.splitlines():
+        achado = LINHA_DE_ETAPA.fullmatch(linha)
+        nome = sem_acento(achado[1].strip("*_ ")) if achado else ""
+        if nome in nomes:
+            atual = nome if nome not in ditas else None
+            if atual:
+                ditas[atual] = achado[2].strip("*_ ")
+        elif atual:  # continuação ou linha a mais: fica com a etapa de cima, e o corte aparece
+            ditas[atual] = f"{ditas[atual]} {linha.strip()}".strip()
+    linhas = ["Etapas:"]
+    for etapa in ETAPAS_DO_RELATORIO:
+        resultado = limpa(ditas.get(sem_acento(etapa), ""), RESULTADO)
+        if etapa == "Evidência":
+            if not evidencia.is_file() and not resultado.casefold().startswith("pulada"):
+                resultado = "pulada (sem o RESUMO.md)"
+            elif not resultado:
+                resultado = "RESUMO.md montado"
+        linhas.append(f"- {etapa}: {resultado or 'pulada (sem resultado no relatório)'}")
+    return "\n".join(linhas)
+
+
+def relatorio(texto, evidencia=None):
     """O que o chat da fila mostra do texto final do turno, uma citação por linha: é dado da sessão da tarefa, não
-    instrução. No modelo, só os blocos dele; sem nenhum (erro, sessão que não o seguiu), o começo do texto."""
-    achados = blocos(texto)
+    instrução. No modelo, só os blocos dele; sem nenhum (erro, sessão que não o seguiu), o começo do texto.
+    Com `evidencia` (o caminho do RESUMO.md), a parada é em "pode abrir" e traz as etapas."""
+    achados = blocos(texto, bool(evidencia))
+    etapas = etapas_do_relatorio(achados.get("Etapas", ""), evidencia) if evidencia else ""
     if achados:
-        partes = [f"{titulo}: {limpa(achados[titulo], limite)}" for titulo, limite in BLOCOS if titulo in achados]
-        faltam = [titulo for titulo, _ in BLOCOS if titulo not in achados]
+        partes, faltam = [], []
+        for titulo, limite in BLOCOS:
+            if titulo == "Etapas":
+                partes += [etapas] if etapas else []
+            elif titulo in achados:
+                partes.append(f"{titulo}: {limpa(achados[titulo], limite)}")
+            else:
+                faltam.append(titulo)
         if faltam:
             partes.append(f"(o relatório veio sem: {', '.join(faltam)}; o texto inteiro está no arquivo da parada)")
         limpo = "\n".join(partes)
     else:
         limpo = limpa(texto, RELATORIO, "\n(cortado; o texto inteiro está no arquivo da parada)")
+        limpo = "\n".join(filter(None, (limpo, etapas)))
     return "".join(f"\n  > {linha}" for linha in limpo.splitlines())
 
 
@@ -275,8 +333,8 @@ def resultado_de(saida):
 class Estado:
     """O que o gerenciador lembra entre um chamado e outro."""
 
-    def __init__(self, comum):
-        self.arquivo = comum / "gateflow" / "gerente.json"
+    def __init__(self, pasta):
+        self.arquivo = pasta / "gerente.json"
         self.dados = {}
         self.le()
 
@@ -302,14 +360,15 @@ class Estado:
 
 
 class Gerente:
-    def __init__(self, base=None):
-        self.registro = Registro()
-        self.comum = self.registro.arquivo.parents[1]
+    def __init__(self, base=None, nome=None, raiz=None):
+        self.registro = Registro(nome, raiz)
+        self.nome = self.registro.nome
+        self.comum = self.registro.raiz.parents[1]
         lista = git("worktree", "list", "--porcelain")
         if not lista:
             encerra(2, "não consegui listar os worktrees")
         self.principal = Path(lista.splitlines()[0].removeprefix("worktree "))
-        self.estado = Estado(self.comum)
+        self.estado = Estado(self.registro.pasta)
         self.base = base
         self.fila = None
         self.novidade = False
@@ -392,6 +451,7 @@ class Gerente:
             return str(erro)
         self.processos[processo.pid] = processo
         item.pop("estado", None)  # o que o turno anterior deixou no plano não é mudança deste
+        item.pop("etapa", None)
         item["turnos"].append({"k": k, "pid": processo.pid, "nasceu": nascimento(processo.pid), "saida": str(saida),
                                "inicio": agora()})
         item.pop("parada", None)
@@ -484,9 +544,11 @@ class Gerente:
                 motivo = f"terminou sem parada pendente (estado: {estado})"
             # só a parada escrita assim: "decidir X antes do pode abrir" ainda espera a resposta do dev
             no_abrir = not erro and bool(re.fullmatch(r"pode abrir\W*", parada.casefold()))
+            evidencia = Path(tarefa["pasta"]) / "temp" / "evidencia" / f"evidencia-{n}" / "RESUMO.md"
+            relato = relatorio(texto, evidencia if no_abrir else None)
             tarefa["parada"] = {"motivo": motivo, "curto": parada if parada and not erro else motivo,
                                 "abrir": no_abrir, "livre": bool(plano) and not erro and not parada,
-                                "relato": relatorio(texto) if no_abrir else ""}
+                                "relato": relato if no_abrir else ""}
             # marca anterior a esta parada não é de uma pergunta sobre ela: o portão a grava até no pedido recusado
             marca_do_abrir(self.comum, n).unlink(missing_ok=True)
             gasto, teto = self.gasto(tarefa), self.teto(tarefa)
@@ -495,7 +557,6 @@ class Gerente:
                                f"- Gasto: {dinheiro(gasto)} de {dinheiro(teto)}", "", texto, ""])
             arquivo = self.guarda(n, f"parada-{k}.md", corpo)
             sessao = tarefa["sessao"]
-            evidencia = Path(tarefa["pasta"]) / "temp" / "evidencia" / f"evidencia-{n}" / "RESUMO.md"
         if no_abrir:
             como = f'abrir a PR: `abrir {n}` · pedir mudança: `responde {n} "<o que mudar>"` · abrir a sessão: `sessao {n}`'
         else:
@@ -503,7 +564,7 @@ class Gerente:
         prova = f" · evidência {evidencia.as_posix()}" if evidencia.is_file() else ""
         self.avisa(f"parada:{n}:{sessao}:{k}",
                    f"#{n} {motivo} · {arquivo.as_posix()}{prova} · gasto {dinheiro(gasto)} de {dinheiro(teto)} · {como}"
-                   f"{relatorio(texto)}")
+                   f"{relato}")
 
     # durante o turno
 
@@ -525,24 +586,29 @@ class Gerente:
         return "  " + " · ".join(filter(None, partes))
 
     def etapas(self):
-        """O estado que cada tarefa rodando gravou no plano. Devolve se algum mudou: o primeiro que aparece e a
-        troca só de etapa não contam, porque cada volta do acompanhamento custa um turno do chat da fila."""
-        mudou = False
+        """O estado e a etapa que cada tarefa rodando gravou no plano. Devolve (algum estado mudou, alguma
+        etapa mudou); o primeiro que aparece não conta, porque cada volta do acompanhamento custa um turno do
+        chat da fila."""
+        mudou = trocou = False
         for n, tarefa in list(self.tarefas.items()):
             if not self.rodando(tarefa):
                 continue
-            estado = self.do_plano(n, tarefa)[0]
-            if not estado or estado == tarefa.get("estado"):
+            agora_ = self.do_plano(n, tarefa)
+            if not agora_[0] or agora_ == (tarefa.get("estado"), tarefa.get("etapa")):
                 continue
             with self.estado.trava() as d:
                 atual = d["tarefas"].get(n)
-                if not atual or atual["sessao"] != tarefa["sessao"] or atual.get("estado") == estado:
+                if not atual or atual["sessao"] != tarefa["sessao"]:
                     continue
-                antes, atual["estado"] = atual.get("estado"), estado
-            if antes:
-                print(f"#{n} passou a {estado}", flush=True)
+                antes = atual.get("estado"), atual.get("etapa")
+                atual["estado"], atual["etapa"] = agora_
+            if antes[0] and antes[0] != agora_[0]:
+                print(f"#{n} passou a {agora_[0]}", flush=True)
                 mudou = True
-        return mudou
+            elif antes[0] and antes[1] and antes[1] != agora_[1]:  # sem etapa gravada, é a primeira que aparece
+                print(f"#{n} · etapa: {agora_[1] or 'sem etapa'}", flush=True)
+                trocou = True
+        return mudou, trocou
 
     def comandos_de_abrir(self, tarefa):
         claude = chamada_do_claude()
@@ -572,7 +638,8 @@ class Gerente:
             with self.registro.trava():
                 self.fila.abriu(n, sessao)
         except SystemExit:
-            self.nao_abriu(n, "o registro da fila recusou")
+            if not self.fila.de_outra(n):  # a outra fila que a reservou primeiro não é falha desta
+                self.nao_abriu(n, "o registro da fila recusou")
             return
         with self.estado.trava() as d:
             d["tarefas"][str(n)] = {"sessao": sessao, "pasta": str(pasta), "dono": "programa", "turnos": [],
@@ -788,12 +855,34 @@ class Gerente:
         if (item is None or item.tipo != "conferência" or item.dono != "agente" or item.pr["isCrossRepository"]
                 or chave in enviadas or chave in self.falhou):
             return False
+        if chave in self.de_outras():
+            return False  # a mesma tarefa em duas filas: a conferência é de quem a reservou
         da_pr = [c for c in enviadas.values() if c["pr"] == item.pr["url"]]
         # a caixa que só ganhou texto no fim já foi enviada; e duas sessões na mesma PR apagariam a marca uma da outra
         if any(item.texto.startswith(c["texto"]) or self.rodando(c) or not c["turnos"] for c in da_pr):
             return False
         em_curso = sum(self.rodando(c) for c in enviadas.values())
         return all(self.fila.cumprida(n) for n in item.esperas) and em_curso < self.registro.dados["limite"]
+
+    def de_outras(self):
+        """As conferências que as outras filas já enviaram, inclusive as filas que já foram apagadas."""
+        enviadas = {chave: {} for chave, nome in (le_json(self.registro.raiz / "conferencias.json") or {}).items()
+                    if nome != self.nome}
+        for nome in nomes(self.registro.raiz):
+            if nome != self.nome:
+                outras = (le_json(self.registro.raiz / nome / "gerente.json") or {}).get("pendencias")
+                enviadas.update(outras if isinstance(outras, dict) else {})
+        return enviadas
+
+    def anota_conferencia(self, chave, nome):
+        """Com a trava das reservas: de qual fila é a conferência. A anotação fica quando a pasta da fila some."""
+        arquivo = self.registro.raiz / "conferencias.json"
+        todas = le_json(arquivo) or {}
+        if nome:
+            todas[chave] = nome
+        elif todas.get(chave) == self.nome:
+            del todas[chave]
+        grava_json(arquivo, todas)
 
     def confere(self, chave, a):
         marca = hashlib.sha1(chave.encode()).hexdigest()[:8]
@@ -811,10 +900,11 @@ class Gerente:
         conferencia = {"sessao": str(uuid.uuid4()), "pasta": str(pasta), "turnos": [], "pr": url,
                        "texto": a.item.texto, "reservada": agora()}
         # gravada antes de abrir: cada caixa é enviada uma vez
-        with self.estado.trava() as d:
-            if chave in d["pendencias"]:
+        with travado(self.registro.raiz / "reservas"), self.estado.trava() as d:
+            if chave in d["pendencias"] or chave in self.de_outras():
                 return
             d["pendencias"][chave] = conferencia
+            self.anota_conferencia(chave, self.nome)
         certo, erro = tenta("worktree", "add", "--quiet", "--detach", str(pasta), self.fila.ref)
         if certo:
             with self.estado.trava() as d:
@@ -832,9 +922,10 @@ class Gerente:
         pasta = Path(conferencia["pasta"])
         if pasta.exists() and not sessao_aberta(conferencia["sessao"], pasta):
             tenta("worktree", "remove", str(pasta))
-        with self.estado.trava() as d:
+        with travado(self.registro.raiz / "reservas"), self.estado.trava() as d:
             if d["pendencias"].get(chave, {}).get("sessao") == conferencia["sessao"]:
                 del d["pendencias"][chave]
+                self.anota_conferencia(chave, None)
 
     def colhe_conferencia(self, chave, parada=None):
         with self.estado.trava() as d:
@@ -925,8 +1016,12 @@ class Gerente:
             for n in c.entregues:
                 print(f"entregue: #{n} · {self.fila.titulo(n)} · {self.fila.entregas[n][-1]['url']}")
         esperando = [n for n in c.pendentes if n not in meus]
+        print("lista:")
+        for linha in self.lista(c, rodando, com_dev, len(abertos), conferindo):
+            print(f"  {linha}")
         # o resumo fixo: sempre as mesmas linhas, na mesma ordem
         sem_entrega = f" · {len(c.abandonadas)} fechada(s) sem entrega" if c.abandonadas else ""
+        print(f"fila: {self.nome}")
         print(f"resumo: faltam {len(c.pendentes)} de {len(c.tarefas)} · {len(c.entregues)} concluída(s){sem_entrega}")
         print(f"rodando: {numeros(rodando) or 'nada'}" + (f" · conferências: {conferindo}" if conferindo else ""))
         for n in rodando:
@@ -938,10 +1033,38 @@ class Gerente:
         elif c.prontas:
             print("resolvido o motivo, rode `acompanha` para abrir")
         if concluida:
-            titulo = f"✅ · fila · concluída · {len(c.entregues)} entregue(s)"
+            titulo = f"✅ · fila {self.nome} · concluída · {len(c.entregues)} entregue(s)"
         else:
             titulo = self.titulo_da_fila(c, rodando, com_dev, esperando, len(abertos), conferindo)
         print(f"título: {titulo}", flush=True)
+
+    def lista(self, c, rodando, com_dev, abertos, conferindo):
+        """Uma linha por tarefa do escopo, para a lista de tarefas do app: `[x]` concluída, `[~]` rodando, com
+        o estado e a etapa do plano, `[!]` parada com o dev e `[ ]` esperando."""
+        do_dev, linhas = dict(com_dev), []
+        for n in sorted(c.tarefas):
+            nome = f"#{n} {self.fila.titulo(n)}"
+            if n in c.entregues:
+                linhas.append(f"[x] {nome}")
+            elif n in rodando:
+                estado, etapa = self.do_plano(n, self.tarefas[str(n)])
+                estado = estado or ("sem estado" if etapa else "sem plano ainda")
+                linhas.append(f"[~] {' · '.join(filter(None, (nome, estado, etapa)))}")
+            elif n in do_dev:
+                linhas.append(f"[!] ⏸ {nome} · com você: {corta(do_dev[n], ETAPA)}")
+            elif n in c.abandonadas:
+                linhas.append(f"[!] ⏸ {nome} · com você: fechada sem entrega")
+            elif n in c.prontas and (falha := self.estado.dados["falhas"].get(str(n))):
+                linhas.append(f"[!] ⏸ {nome} · com você: não abriu · {corta(falha, ETAPA)}")
+            else:
+                motivo = ("; ".join(c.espera[n]) if n in c.espera else
+                          "em andamento fora do programa" if n in c.andando else "pronta e não aberta")
+                linhas.append(f"[ ] {nome} · esperando: {corta(motivo, ETAPA)}")
+        if conferindo:
+            linhas.append(f"[~] {conferindo} conferência(s) rodando")
+        if abertos:
+            linhas.append(f"[!] ⏸ {abertos} pendência(s) aberta(s)")
+        return linhas
 
     def titulo_da_fila(self, c, rodando, com_dev, esperando, abertos, conferindo):
         """O resumo em uma linha: quantas concluídas e, de cada tarefa que falta, onde ela está."""
@@ -961,7 +1084,7 @@ class Gerente:
         if abertos:
             partes.append(f"{abertos} pendência(s)")
         emoji = "🔵" if rodando or conferindo else "🟡"
-        return corta(f"{emoji} · fila · " + " · ".join(partes), TITULO)
+        return corta(f"{emoji} · fila {self.nome} · " + " · ".join(partes), TITULO)
 
     def ciclo(self):
         """Uma volta: entregas, o que ficou pronto e as pendências. Exige o GitHub lido."""
@@ -1014,6 +1137,11 @@ class Gerente:
         if not self.registro.dados["escopo"]:
             encerra(1, "sem fila gravada; comece por: gerente.py previa <epics ou tarefas>")
 
+    def apaga_se_sobrou(self):
+        """A fila encerrada some; fica guardada só a que ainda tem pasta de tarefa para o `limpa`."""
+        if not self.registro.dados["escopo"] and sobrou(self.registro.pasta):
+            shutil.rmtree(self.registro.pasta, ignore_errors=True)
+
     def acompanha(self):
         self.exige_fila()
         executavel()
@@ -1033,9 +1161,13 @@ class Gerente:
 
     def espera(self, eu):
         proxima, falhas = 0, 0
+        inicio, etapa_nova = time.monotonic(), False
         while True:
             acabou = self.colhe()
-            mudou = self.etapas()
+            mudou, trocou = self.etapas()
+            etapa_nova = etapa_nova or trocou
+            # a troca só de etapa atualiza a lista do app: espera, para custar no máximo uma volta por prazo
+            mudou = mudou or (etapa_nova and time.monotonic() - inicio >= ETAPA_ACORDA)
             if acabou or time.monotonic() >= proxima:
                 try:
                     self.le_github()
@@ -1190,6 +1322,7 @@ class Gerente:
                 d["vistos"] = [v for v in d["vistos"] if not v.startswith(f"mantido:{n}:")]
             self.limpa(str(n))
         self.mostra()
+        self.apaga_se_sobrou()
 
     def inclui(self, issues):
         self.exige_fila()
@@ -1253,7 +1386,10 @@ class Gerente:
         print(f"Fila encerrada pelo dev com {len(sobra)} pendência(s); elas continuam nas PRs.")
         for n in c.entregues:
             print(f"entregue: #{n} · {self.fila.titulo(n)} · {self.fila.entregas[n][-1]['url']}")
-        print(f"título: ✅ · fila · encerrada · {len(c.entregues)} entregue(s) · {len(sobra)} pendência(s)")
+        print(f"fila: {self.nome}")
+        print(f"título: ✅ · fila {self.nome} · encerrada · {len(c.entregues)} entregue(s) · {len(sobra)} "
+              "pendência(s)")
+        self.apaga_se_sobrou()
 
     def inicio(self):
         if not self.registro.dados["escopo"]:
@@ -1265,6 +1401,8 @@ class Gerente:
         ativo = outro and vivo(outro["pid"]) and agora() - outro["batida"] < 4 * INTERVALO
         print(f"fila gravada: {numeros(self.registro.dados['escopo'])} · acompanhamento "
               f"{'rodando' if ativo else 'parado'}")
+        for nome, vizinha in sorted(self.registro.vizinhas.items()):
+            print(f"outra fila: {nome} · {numeros(vizinha['escopo'])} (veja com --fila {nome})")
         # chat novo ou retomado: o aviso da parada já saiu uma vez, e o dev só confirma o `abrir` com o relatório à vista
         for n, tarefa in sorted(self.tarefas.items(), key=lambda x: int(x[0])):
             parada = tarefa.get("parada", {})
@@ -1273,6 +1411,83 @@ class Gerente:
                 print(f'#{n} segue parada em "pode abrir" · `abrir {n}` · `responde {n} "<o que mudar>"`'
                       f"{parada['relato']}")
         self.mostra()
+
+
+def sobrou(pasta):
+    """A pasta de fila sem escopo e sem pasta de tarefa: pode ser apagada, e o nome volta a estar livre."""
+    if (le_json(pasta / "fila.json") or {}).get("escopo") or ((pasta / "fila.json").exists()
+                                                             and le_json(pasta / "fila.json") is None):
+        return False
+    estado = le_json(pasta / "gerente.json") or {}
+    itens = [*(estado.get("tarefas") or {}).values(), *(estado.get("pendencias") or {}).values()]
+    espera = estado.get("espera") or {}
+    with contextlib.suppress(KeyError, TypeError, ValueError):
+        if vivo(int(espera["pid"])) and agora() - espera["batida"] < 4 * INTERVALO:
+            return False
+    return not any(isinstance(i, dict) and i.get("pasta") and Path(i["pasta"]).exists() for i in itens)
+
+
+def fila_da_tarefa(raiz, n):
+    """A fila que abriu a tarefa (a com escopo primeiro), ou None."""
+    achadas = []
+    for nome in nomes(raiz):
+        tarefas = (le_json(raiz / nome / "gerente.json") or {}).get("tarefas")
+        registro = le_json(raiz / nome / "fila.json") or {}
+        if str(n) in (tarefas if isinstance(tarefas, dict) else {}) or str(n) in (registro.get("abertas") or {}):
+            achadas.append((not registro.get("escopo"), nome))
+    return min(achadas)[1] if achadas else None
+
+
+def lista_filas(raiz, com_escopo):
+    """Com mais de uma fila, o programa sem subcomando só diz quais são: não lê o GitHub."""
+    for nome in com_escopo:
+        registro = le_json(raiz / nome / "fila.json") or {}
+        espera = (le_json(raiz / nome / "gerente.json") or {}).get("espera") or {}
+        ativo = False
+        with contextlib.suppress(KeyError, TypeError, ValueError):
+            ativo = vivo(int(espera["pid"])) and agora() - espera["batida"] < 4 * INTERVALO
+        print(f"fila {nome}: {numeros(registro.get('escopo') or []) or 'registro ilegível'} · acompanhamento "
+              f"{'rodando' if ativo else 'parado'}")
+    print(f"há {len(com_escopo)} filas: veja uma com `--fila <nome>`; fila nova: previa <epics ou tarefas>")
+
+
+def fila_do_escopo(raiz, issues):
+    """A fila que já tem exatamente esse escopo, ou None."""
+    pedido = sorted(set(issues))
+    return next((nome for nome in ativas(raiz)
+                 if sorted((le_json(raiz / nome / "fila.json") or {}).get("escopo") or []) == pedido), None)
+
+
+def fila_nova(raiz, issues):
+    """(nome, se a pasta foi reservada agora). O escopo que já é de uma fila regrava essa fila: repetir o
+    comando não cria outra. Senão, reserva o menor número livre; a pasta que sobrou de fila encerrada dá lugar."""
+    if nome := fila_do_escopo(raiz, issues):
+        return nome, False
+    with travado(raiz / "reservas"):
+        for nome in nomes(raiz):
+            pasta = raiz / nome
+            # a pasta vazia e recente é de outro `inicia`, que ainda vai gravar
+            recente = not any(pasta.iterdir()) and time.time() - pasta.stat().st_mtime < RESERVA_NOVA
+            if nome.isdigit() and not recente and sobrou(pasta):
+                shutil.rmtree(pasta, ignore_errors=True)
+        nome = livre(raiz)
+        (raiz / nome).mkdir(parents=True)
+    return nome, True
+
+
+def escolhe(args):
+    """(raiz das filas, nome da fila do comando ou None para a única, se a pasta foi reservada agora)."""
+    raiz = pasta_das_filas()
+    nome = getattr(args, "fila", None)
+    if nome:
+        return raiz, nome, False
+    if args.cmd == "inicia":
+        return raiz, *fila_nova(raiz, args.issues)
+    if args.cmd == "previa":
+        return raiz, fila_do_escopo(raiz, args.issues) or livre(raiz), False
+    if args.cmd in ("responde", "abrir", "sessao", "limpa", "libera"):
+        return raiz, fila_da_tarefa(raiz, args.issue), False
+    return raiz, None, False
 
 
 def numero_do_abrir(texto):
@@ -1286,6 +1501,7 @@ def argumentos():
     comum = argparse.ArgumentParser(add_help=False)
     # sem SUPPRESS, o padrão do subcomando apagaria o --base escrito antes dele
     comum.add_argument("--base", default=argparse.SUPPRESS)
+    comum.add_argument("--fila", type=nome_de_fila, default=argparse.SUPPRESS)
     ap = argparse.ArgumentParser(parents=[comum], allow_abbrev=False)  # o portão não lê opção abreviada
     sub = ap.add_subparsers(dest="cmd")
     for nome in ("previa", "inicia"):
@@ -1318,7 +1534,19 @@ def argumentos():
 def principal():
     sys.stdout.reconfigure(encoding="utf-8")
     args = argumentos()
-    gerente = Gerente(getattr(args, "base", None))
+    raiz, nome, reservada = escolhe(args)
+    if args.cmd is None and not nome and len(com_escopo := ativas(raiz)) > 1:
+        lista_filas(raiz, com_escopo)
+        return
+    try:
+        gerente = Gerente(getattr(args, "base", None), nome, raiz)
+        roda(gerente, args)
+    finally:
+        if reservada and not (raiz / nome / "fila.json").exists():
+            shutil.rmtree(raiz / nome, ignore_errors=True)  # o `inicia` que não gravou não deixa fila vazia
+
+
+def roda(gerente, args):
     comandos = {
         "previa": lambda: gerente.previa(args.issues, args.limite),
         "inicia": lambda: gerente.inicia(args),
