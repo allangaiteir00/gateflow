@@ -16,7 +16,8 @@ import time
 from pathlib import Path
 
 # o cabeçalho é o da seção 2 de skills/implementation-workflow/SKILL.md
-CAMPOS = ("Branch", "Estado", "Parada pendente", "Próximo passo")
+# `Etapa` e `Etapas puladas` são da tarefa da fila: quem grava é o etapa.py
+CAMPOS = ("Branch", "Estado", "Etapa", "Etapas puladas", "Parada pendente", "Próximo passo")
 VALIDADE = 30 * 24 * 3600
 MAXIMO_DE_PLANOS = 3
 MAXIMO_POR_CAMPO = 200
