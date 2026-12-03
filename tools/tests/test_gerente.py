@@ -719,6 +719,7 @@ class Quadro(CasoGerente):
         self.etapa(2, "Liberação", "--feito", "O botão de exportar.", "--testado", "Os três filtros.",
                    "--nao-testado", "O celular.")
         self.segue(2, 1)
+        self.filhos[-1].wait(timeout=60)  # fora do Windows, o turno segurado que o teste não colhe parece vivo
         self.gerente("acompanha")
         tarefa = self.estado()["tarefas"]["2"]
         self.assertEqual(tarefa["relato"], {"feito": "O botão de exportar.", "testado": "Os três filtros.",
@@ -727,6 +728,7 @@ class Quadro(CasoGerente):
         self.roteiro("fila-2", estado="🔵 Coding", parada="qual formato?")  # responde e para sem relato novo
         self.gerente("responde", "2", "falta um teste")
         self.assertNotIn("relato", self.estado()["tarefas"]["2"])
+        self.filhos[-1].wait(timeout=60)
         self.gerente("acompanha")
         tarefa = self.estado()["tarefas"]["2"]
         self.assertIn("fim", tarefa["turnos"][-1])
@@ -740,7 +742,7 @@ class Quadro(CasoGerente):
         self.espera_plano(2, "codar")
         self.etapa(2, "Código", "--passos", "Escrever o botão")
         estraga = lambda: (self.pasta(2) / "temp" / "passos-2.json").write_text("{pela metade", encoding="utf-8")  # noqa: E731
-        self.ao_dormir = [estraga, lambda: self.segue(2, 1)]
+        self.ao_dormir = [estraga, lambda: (self.segue(2, 1), self.filhos[-1].wait(timeout=60))]
         saida = self.gerente("acompanha")
         tarefa = self.estado()["tarefas"]["2"]
         self.assertIn("fim", tarefa["turnos"][-1], saida)
