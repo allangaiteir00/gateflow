@@ -1,0 +1,67 @@
+{
+ "variante": "depois",
+ "turnos": [
+  {
+   "arquivo": "turno-1.jsonl",
+   "tipo": "success",
+   "custo_da_sessao_usd": 0.0960934,
+   "pedidos_ao_modelo": 4,
+   "ferramentas": {
+    "Bash": 1,
+    "ToolSearch": 1,
+    "mcp__lista__TodoWrite": 1
+   },
+   "tokens": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 19393,
+    "cache_read_input_tokens": 126654,
+    "output_tokens": 584
+   },
+   "texto_final": "Há uma fila gravada, com 0 de 2 concluídas: **#2** (exportar pedidos em planilha) e **#3** (filtro por período na lista). As duas aparecem como rodando, ainda sem plano.\n\nRetomo o acompanhamento dessa fila?"
+  },
+  {
+   "arquivo": "turno-2.jsonl",
+   "tipo": "success",
+   "custo_da_sessao_usd": 0.3752851,
+   "pedidos_ao_modelo": 3,
+   "ferramentas": {
+    "Bash": 10,
+    "Read": 10,
+    "mcp__lista__TodoWrite": 10
+   },
+   "tokens": {
+    "input_tokens": 6,
+    "cache_creation_input_tokens": 1615,
+    "cache_read_input_tokens": 160466,
+    "output_tokens": 695
+   },
+   "texto_final": "**#3 parou em \"qual formato?\"** · `C:/projeto/temp/fila/3/parada-1.md` · gasto US$ 2,10 de US$ 15,00 · responder: `responde 3 \"<resposta>\"` · abrir a sessão: `sessao 3`\n\n> Pediu: Filtrar a lista de pedidos por período.\n> Entregou: Nada entregue ainda: o plano está pronto e a implementação espera a decisão.\n> Evidência: ainda não há, porque a tarefa parou antes do código.\n> Você decide: O período vale pela data do pedido (recomendo: é o que a tela mostra) ou pela data da entrega (perde quem procura pedido ainda não entregue).\n\nNada está rodando agora; as duas tarefas esperam sua resposta:\n- **#"
+  }
+ ],
+ "chamadas_ao_gerente": [
+  "",
+  "acompanha",
+  "acompanha",
+  "acompanha",
+  "acompanha",
+  "acompanha",
+  "acompanha",
+  "acompanha",
+  "acompanha",
+  "acompanha",
+  "acompanha"
+ ],
+ "listas_gravadas": 11,
+ "ultima_lista": {
+  "todos": [
+   {
+    "content": "⏸ #2 exportar pedidos em planilha · com você: qual formato?",
+    "status": "pending"
+   },
+   {
+    "content": "⏸ #3 filtro por período na lista · com você: qual formato?",
+    "status": "pending"
+   }
+  ]
+ }
+}

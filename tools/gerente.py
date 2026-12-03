@@ -6,7 +6,8 @@ que foi entregue. Não chama modelo para decidir nada.
   python gerente.py inicia <n>... [--limite K] [--teto USD] [--modelo M] [--esforco E] [--plugin PASTA]
                                                    grava o escopo, abre o que está pronto e volta
   python gerente.py acompanha                      espera enquanto algo pode mudar sem o dev; sai com novidade
-                                                   (parada, entrega, pendência ou tarefa que mudou de estado)
+                                                   (parada, entrega, pendência ou tarefa que mudou de estado
+                                                   ou, depois de dois minutos, de etapa)
   python gerente.py responde <n> "texto" | -       a resposta do dev vai para a sessão da tarefa
   python gerente.py abrir <n> [--teto USD]         o "pode abrir": o portão pergunta ao dev e a sessão faz push e PR
   python gerente.py sessao <n> [--para]            a tarefa passa a ser do dev; mostra como abrir a sessão
@@ -23,8 +24,9 @@ demais pedem o nome. A tarefa pedida em duas filas é aberta só pela mais antig
 Cada turno é um `claude -p` em worktree próprio (docs/decisions/0008). O estado fica em
 <pasta comum do git>/gateflow/filas/<nome>/gerente.json, ao lado do registro de `fila.py`. O quadro (uma linha por tarefa
 rodando, com o estado e a etapa) sai do cabeçalho do plano da tarefa, lido do arquivo durante o turno. Toda
-saída termina com o resumo fixo (quantas faltam, o que roda, o que está com o dev, o que espera) e a linha
-`título:`; quando a fila termina, diz o que foi entregue.
+saída termina com o bloco `lista:` (uma linha por tarefa, para a lista de tarefas do app), o resumo fixo
+(quantas faltam, o que roda, o que está com o dev, o que espera) e a linha `título:`; quando a fila termina,
+diz o que foi entregue.
 Código de saída 1: pedido recusado. 2: não deu para ler.
 """
 
@@ -86,6 +88,7 @@ RESULTADO = 100  # caracteres do resultado de cada etapa
 LINHA_DE_ETAPA = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)?([^:(–—]+?)\s*(?:\([^)]*\))?[*_\s]*(?::|\s[-–—]\s)(.*)")
 TITULO_DE_BLOCO = re.compile(r"\s*(#{1,6})\s+[*_]*(.*?)[\s:*_#?.]*")
 ETAPA = 80  # caracteres do próximo passo que o quadro mostra
+ETAPA_ACORDA = 120  # segundos de acompanhamento antes de a troca só de etapa acordar o chat da fila
 NO_TITULO = 30  # caracteres da etapa de cada tarefa no título da sessão da fila
 TITULO = 200  # caracteres do título inteiro
 SIMBOLO_DO_ESTADO = re.compile(r"^[\W_]+")  # o emoji que abre o estado do plano
@@ -448,6 +451,7 @@ class Gerente:
             return str(erro)
         self.processos[processo.pid] = processo
         item.pop("estado", None)  # o que o turno anterior deixou no plano não é mudança deste
+        item.pop("etapa", None)
         item["turnos"].append({"k": k, "pid": processo.pid, "nasceu": nascimento(processo.pid), "saida": str(saida),
                                "inicio": agora()})
         item.pop("parada", None)
@@ -582,24 +586,29 @@ class Gerente:
         return "  " + " · ".join(filter(None, partes))
 
     def etapas(self):
-        """O estado que cada tarefa rodando gravou no plano. Devolve se algum mudou: o primeiro que aparece e a
-        troca só de etapa não contam, porque cada volta do acompanhamento custa um turno do chat da fila."""
-        mudou = False
+        """O estado e a etapa que cada tarefa rodando gravou no plano. Devolve (algum estado mudou, alguma
+        etapa mudou); o primeiro que aparece não conta, porque cada volta do acompanhamento custa um turno do
+        chat da fila."""
+        mudou = trocou = False
         for n, tarefa in list(self.tarefas.items()):
             if not self.rodando(tarefa):
                 continue
-            estado = self.do_plano(n, tarefa)[0]
-            if not estado or estado == tarefa.get("estado"):
+            agora_ = self.do_plano(n, tarefa)
+            if not agora_[0] or agora_ == (tarefa.get("estado"), tarefa.get("etapa")):
                 continue
             with self.estado.trava() as d:
                 atual = d["tarefas"].get(n)
-                if not atual or atual["sessao"] != tarefa["sessao"] or atual.get("estado") == estado:
+                if not atual or atual["sessao"] != tarefa["sessao"]:
                     continue
-                antes, atual["estado"] = atual.get("estado"), estado
-            if antes:
-                print(f"#{n} passou a {estado}", flush=True)
+                antes = atual.get("estado"), atual.get("etapa")
+                atual["estado"], atual["etapa"] = agora_
+            if antes[0] and antes[0] != agora_[0]:
+                print(f"#{n} passou a {agora_[0]}", flush=True)
                 mudou = True
-        return mudou
+            elif antes[0] and antes[1] and antes[1] != agora_[1]:  # sem etapa gravada, é a primeira que aparece
+                print(f"#{n} · etapa: {agora_[1] or 'sem etapa'}", flush=True)
+                trocou = True
+        return mudou, trocou
 
     def comandos_de_abrir(self, tarefa):
         claude = chamada_do_claude()
@@ -1007,6 +1016,9 @@ class Gerente:
             for n in c.entregues:
                 print(f"entregue: #{n} · {self.fila.titulo(n)} · {self.fila.entregas[n][-1]['url']}")
         esperando = [n for n in c.pendentes if n not in meus]
+        print("lista:")
+        for linha in self.lista(c, rodando, com_dev, len(abertos), conferindo):
+            print(f"  {linha}")
         # o resumo fixo: sempre as mesmas linhas, na mesma ordem
         sem_entrega = f" · {len(c.abandonadas)} fechada(s) sem entrega" if c.abandonadas else ""
         print(f"fila: {self.nome}")
@@ -1025,6 +1037,34 @@ class Gerente:
         else:
             titulo = self.titulo_da_fila(c, rodando, com_dev, esperando, len(abertos), conferindo)
         print(f"título: {titulo}", flush=True)
+
+    def lista(self, c, rodando, com_dev, abertos, conferindo):
+        """Uma linha por tarefa do escopo, para a lista de tarefas do app: `[x]` concluída, `[~]` rodando, com
+        o estado e a etapa do plano, `[!]` parada com o dev e `[ ]` esperando."""
+        do_dev, linhas = dict(com_dev), []
+        for n in sorted(c.tarefas):
+            nome = f"#{n} {self.fila.titulo(n)}"
+            if n in c.entregues:
+                linhas.append(f"[x] {nome}")
+            elif n in rodando:
+                estado, etapa = self.do_plano(n, self.tarefas[str(n)])
+                estado = estado or ("sem estado" if etapa else "sem plano ainda")
+                linhas.append(f"[~] {' · '.join(filter(None, (nome, estado, etapa)))}")
+            elif n in do_dev:
+                linhas.append(f"[!] ⏸ {nome} · com você: {corta(do_dev[n], ETAPA)}")
+            elif n in c.abandonadas:
+                linhas.append(f"[!] ⏸ {nome} · com você: fechada sem entrega")
+            elif n in c.prontas and (falha := self.estado.dados["falhas"].get(str(n))):
+                linhas.append(f"[!] ⏸ {nome} · com você: não abriu · {corta(falha, ETAPA)}")
+            else:
+                motivo = ("; ".join(c.espera[n]) if n in c.espera else
+                          "em andamento fora do programa" if n in c.andando else "pronta e não aberta")
+                linhas.append(f"[ ] {nome} · esperando: {corta(motivo, ETAPA)}")
+        if conferindo:
+            linhas.append(f"[~] {conferindo} conferência(s) rodando")
+        if abertos:
+            linhas.append(f"[!] ⏸ {abertos} pendência(s) aberta(s)")
+        return linhas
 
     def titulo_da_fila(self, c, rodando, com_dev, esperando, abertos, conferindo):
         """O resumo em uma linha: quantas concluídas e, de cada tarefa que falta, onde ela está."""
@@ -1121,9 +1161,13 @@ class Gerente:
 
     def espera(self, eu):
         proxima, falhas = 0, 0
+        inicio, etapa_nova = time.monotonic(), False
         while True:
             acabou = self.colhe()
-            mudou = self.etapas()
+            mudou, trocou = self.etapas()
+            etapa_nova = etapa_nova or trocou
+            # a troca só de etapa atualiza a lista do app: espera, para custar no máximo uma volta por prazo
+            mudou = mudou or (etapa_nova and time.monotonic() - inicio >= ETAPA_ACORDA)
             if acabou or time.monotonic() >= proxima:
                 try:
                     self.le_github()
