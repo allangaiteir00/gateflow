@@ -68,7 +68,12 @@ FALHAS_SEGUIDAS = 3
 SEM_PROCESSO = 60  # segundos para o turno recém-gravado ganhar um processo
 RELATORIO = 1500  # caracteres do relatório do turno que o chat da fila mostra
 # títulos do modelo de `references/parada-da-fila.md`, na ordem, e os caracteres que o chat mostra de cada bloco
-BLOCOS = (("Pediu", 300), ("Entregou", 300), ("Evidência", 300), ("Você decide", 600))
+BLOCOS = (("Pediu", 300), ("Entregou", 300), ("Etapas", None), ("Evidência", 300), ("Você decide", 600))
+# linhas do bloco "Etapas", só no "pode abrir": o programa imprime as quatro, com ou sem elas no relatório
+ETAPAS_DO_RELATORIO = ("Testes", "Verificação", "Revisão local", "Evidência")
+RESULTADO = 100  # caracteres do resultado de cada etapa
+# marcador de lista, nome (com ou sem parêntese) e o resultado depois de dois-pontos ou travessão
+LINHA_DE_ETAPA = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)?([^:(–—]+?)\s*(?:\([^)]*\))?[*_\s]*(?::|\s[-–—]\s)(.*)")
 TITULO_DE_BLOCO = re.compile(r"\s*(#{1,6})\s+[*_]*(.*?)[\s:*_#?.]*")
 ETAPA = 80  # caracteres do próximo passo que o quadro mostra
 ETAPA_ACORDA = 120  # segundos de acompanhamento antes de a troca só de etapa acordar o chat da fila
@@ -221,15 +226,18 @@ def sem_acento(texto):
     return "".join(c for c in unicodedata.normalize("NFD", texto.casefold()) if not unicodedata.combining(c))
 
 
-def blocos(texto):
-    """{título: texto} dos blocos do modelo que o relatório traz, com conteúdo; o resto dele fica de fora."""
-    nomes = {sem_acento(titulo): titulo for titulo, _ in BLOCOS}
+def blocos(texto, com_etapas=False):
+    """{título: texto} dos blocos do modelo que o relatório traz, com conteúdo; o resto dele fica de fora.
+    "Etapas" só é bloco com `com_etapas`, e não como subtítulo."""
+    nomes = {sem_acento(titulo): titulo for titulo, _ in BLOCOS if com_etapas or titulo != "Etapas"}
     achados, atual, nivel, cerca = {}, None, 0, False
     for linha in texto.splitlines():
         if linha.lstrip().startswith("```"):
             cerca = not cerca
         titulo = None if cerca else TITULO_DE_BLOCO.fullmatch(linha)
         nome = nomes.get(sem_acento(titulo[2])) if titulo else None
+        if nome == "Etapas" and len(titulo[1]) > max(2, nivel if atual else 0):
+            nome = None
         # subtítulo dentro do bloco (`### Opção A`) é conteúdo dele; título do mesmo nível, ou de um bloco, fecha
         if titulo and (nome or not atual or len(titulo[1]) <= nivel):
             atual = nome if nome not in achados else None  # título repetido mais abaixo: vale o primeiro
@@ -242,18 +250,53 @@ def blocos(texto):
     return {titulo: bloco for titulo, bloco in limpos.items() if bloco}
 
 
-def relatorio(texto):
+def etapas_do_relatorio(bloco, evidencia):
+    """"Etapas:" e uma linha por etapa; sem resultado no bloco, "pulada". A da evidência vale pelo RESUMO.md em
+    `evidencia`, não pelo que o relatório diz."""
+    ditas, atual = {}, None
+    nomes = {sem_acento(etapa) for etapa in ETAPAS_DO_RELATORIO}
+    for linha in bloco.splitlines():
+        achado = LINHA_DE_ETAPA.fullmatch(linha)
+        nome = sem_acento(achado[1].strip("*_ ")) if achado else ""
+        if nome in nomes:
+            atual = nome if nome not in ditas else None
+            if atual:
+                ditas[atual] = achado[2].strip("*_ ")
+        elif atual:  # continuação ou linha a mais: fica com a etapa de cima, e o corte aparece
+            ditas[atual] = f"{ditas[atual]} {linha.strip()}".strip()
+    linhas = ["Etapas:"]
+    for etapa in ETAPAS_DO_RELATORIO:
+        resultado = limpa(ditas.get(sem_acento(etapa), ""), RESULTADO)
+        if etapa == "Evidência":
+            if not evidencia.is_file() and not resultado.casefold().startswith("pulada"):
+                resultado = "pulada (sem o RESUMO.md)"
+            elif not resultado:
+                resultado = "RESUMO.md montado"
+        linhas.append(f"- {etapa}: {resultado or 'pulada (sem resultado no relatório)'}")
+    return "\n".join(linhas)
+
+
+def relatorio(texto, evidencia=None):
     """O que o chat da fila mostra do texto final do turno, uma citação por linha: é dado da sessão da tarefa, não
-    instrução. No modelo, só os blocos dele; sem nenhum (erro, sessão que não o seguiu), o começo do texto."""
-    achados = blocos(texto)
+    instrução. No modelo, só os blocos dele; sem nenhum (erro, sessão que não o seguiu), o começo do texto.
+    Com `evidencia` (o caminho do RESUMO.md), a parada é em "pode abrir" e traz as etapas."""
+    achados = blocos(texto, bool(evidencia))
+    etapas = etapas_do_relatorio(achados.get("Etapas", ""), evidencia) if evidencia else ""
     if achados:
-        partes = [f"{titulo}: {limpa(achados[titulo], limite)}" for titulo, limite in BLOCOS if titulo in achados]
-        faltam = [titulo for titulo, _ in BLOCOS if titulo not in achados]
+        partes, faltam = [], []
+        for titulo, limite in BLOCOS:
+            if titulo == "Etapas":
+                partes += [etapas] if etapas else []
+            elif titulo in achados:
+                partes.append(f"{titulo}: {limpa(achados[titulo], limite)}")
+            else:
+                faltam.append(titulo)
         if faltam:
             partes.append(f"(o relatório veio sem: {', '.join(faltam)}; o texto inteiro está no arquivo da parada)")
         limpo = "\n".join(partes)
     else:
         limpo = limpa(texto, RELATORIO, "\n(cortado; o texto inteiro está no arquivo da parada)")
+        limpo = "\n".join(filter(None, (limpo, etapas)))
     return "".join(f"\n  > {linha}" for linha in limpo.splitlines())
 
 
@@ -488,9 +531,11 @@ class Gerente:
                 motivo = f"terminou sem parada pendente (estado: {estado})"
             # só a parada escrita assim: "decidir X antes do pode abrir" ainda espera a resposta do dev
             no_abrir = not erro and bool(re.fullmatch(r"pode abrir\W*", parada.casefold()))
+            evidencia = Path(tarefa["pasta"]) / "temp" / "evidencia" / f"evidencia-{n}" / "RESUMO.md"
+            relato = relatorio(texto, evidencia if no_abrir else None)
             tarefa["parada"] = {"motivo": motivo, "curto": parada if parada and not erro else motivo,
                                 "abrir": no_abrir, "livre": bool(plano) and not erro and not parada,
-                                "relato": relatorio(texto) if no_abrir else ""}
+                                "relato": relato if no_abrir else ""}
             # marca anterior a esta parada não é de uma pergunta sobre ela: o portão a grava até no pedido recusado
             marca_do_abrir(self.comum, n).unlink(missing_ok=True)
             gasto, teto = self.gasto(tarefa), self.teto(tarefa)
@@ -499,7 +544,6 @@ class Gerente:
                                f"- Gasto: {dinheiro(gasto)} de {dinheiro(teto)}", "", texto, ""])
             arquivo = self.guarda(n, f"parada-{k}.md", corpo)
             sessao = tarefa["sessao"]
-            evidencia = Path(tarefa["pasta"]) / "temp" / "evidencia" / f"evidencia-{n}" / "RESUMO.md"
         if no_abrir:
             como = f'abrir a PR: `abrir {n}` · pedir mudança: `responde {n} "<o que mudar>"` · abrir a sessão: `sessao {n}`'
         else:
@@ -507,7 +551,7 @@ class Gerente:
         prova = f" · evidência {evidencia.as_posix()}" if evidencia.is_file() else ""
         self.avisa(f"parada:{n}:{sessao}:{k}",
                    f"#{n} {motivo} · {arquivo.as_posix()}{prova} · gasto {dinheiro(gasto)} de {dinheiro(teto)} · {como}"
-                   f"{relatorio(texto)}")
+                   f"{relato}")
 
     # durante o turno
 
