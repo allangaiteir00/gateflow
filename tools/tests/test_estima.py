@@ -131,6 +131,24 @@ class Base(Estima):
         r = self.estima()
         self.assertIn("| 6.00 (2.00 a 12.00) | 30 (10 a 60) | 2 tarefa(s): tudo o que há (poucos casos) |", r.saida)
         self.assertIn("Poucos casos parecidos em 1 tarefa(s) (menos de 5): a faixa foi alargada", r.saida)
+        # os poucos casos são deste projeto e do mesmo modelo: não há aviso de base alheia
+        self.assertNotIn("erro tende a ser maior", r.saida)
+
+    def test_poucos_casos_de_outro_projeto_e_modelo_avisam_os_dois(self):
+        self.tarefa(4, 20, projeto="/outro/projeto", modelos=SONNET)
+        self.tarefa(8, 40)
+        r = self.estima()
+        self.assertIn("Sem histórico próprio deste projeto que sirva em 1 tarefa(s)", r.saida)
+        self.assertIn("Sem tarefas do modelo fable-5-2 que sirvam em 1 tarefa(s)", r.saida)
+
+    def test_linha_do_historico_com_formato_estranho_fica_de_fora(self):
+        for _ in range(5):
+            self.tarefa(5, 20)
+        self.tarefa(50, 200, datas=[])
+        self.tarefa(50, 200, tamanho="grande")
+        r = self.estima()
+        self.assertIn("| 5.00 (5.00 a 5.00) | 20 (20 a 20) | 5 tarefa(s): projeto, modelo, tipo e tamanho |", r.saida)
+        self.assertIn("base: 6 tarefa(s) entregue(s) com consumo medido (1 do histórico de fora", r.saida)
 
     def test_projeto_sem_historico_proprio_usa_o_que_ha_e_avisa(self):
         for _ in range(5):
@@ -191,6 +209,9 @@ class Guarda(Estima):
         self.assertIn("tarefa 1: informe `tamanho` (P, M ou G) ou `linhas`", r.saida)
         self.assertIn("tarefa 2: falta `titulo`", r.saida)
         self.assertIn("tarefa 3: `tamanho` é P, M ou G", r.saida)
+        r = self.estima([{"titulo": "X", "tamanho": "M", "tipo": 5}], codigo=1)
+        self.assertIn("tarefa 1: `tipo` é um texto", r.saida)
+        self.assertIn("`modelo` é um texto", self.estima(modelo=["x"], codigo=1).saida)
         self.assertEqual(self.gravadas(), [])
 
 

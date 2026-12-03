@@ -70,7 +70,8 @@ def numero(valor):
 
 def caso(linha):
     """A tarefa do histórico como base de estimativa, ou None se não foi entregue ou não tem consumo medido."""
-    quando = instante((linha.get("datas") or {}).get("merge"))
+    datas = linha.get("datas")
+    quando = instante(datas.get("merge")) if isinstance(datas, dict) else None
     if not (quando and numero(linha.get("usd")) and numero(linha.get("ativo_min"))):
         return None
     medido, branch = linha.get("tamanho"), str(linha.get("branch") or "")
@@ -102,14 +103,14 @@ def faixa(valores):
 
 
 def base_de(alvo, casos):
-    """(casos, descrição, campos) do grupo mais parecido com pelo menos MINIMO casos; sem ele, tudo o que há."""
+    """(casos, descrição) do grupo mais parecido com pelo menos MINIMO casos; sem ele, tudo o que há."""
     for campos, descricao in NIVEIS:
         if any(alvo[c] is None for c in campos):
             continue
         grupo = [x for x in casos if all(x[c] == alvo[c] for c in campos)]
         if len(grupo) >= MINIMO or not campos:
-            return grupo, descricao, campos
-    return [], NIVEIS[-1][1], ()
+            return grupo, descricao
+    return [], NIVEIS[-1][1]
 
 
 def le_divisao(caminho):
@@ -121,6 +122,8 @@ def le_divisao(caminho):
     erros = []
     if not (isinstance(d, dict) and isinstance(d.get("nome"), str) and d["nome"].strip()):
         sys.exit("divisão inválida: falta `nome`")
+    if not isinstance(d.get("modelo"), (str, type(None))):
+        sys.exit("divisão inválida: `modelo` é um texto")
     tarefas = d.get("tarefas")
     if not (isinstance(tarefas, list) and tarefas):
         sys.exit("divisão inválida: `tarefas` precisa ter pelo menos uma tarefa")
@@ -129,6 +132,8 @@ def le_divisao(caminho):
             erros.append(f"tarefa {i}: falta `titulo`")
             continue
         linhas, tamanho = t.get("linhas"), t.get("tamanho")
+        if not isinstance(t.get("tipo"), (str, type(None))):
+            erros.append(f"tarefa {i}: `tipo` é um texto (feat, fix, docs ou chore)")
         if linhas is not None and not (numero(linhas) and linhas >= 0):
             erros.append(f"tarefa {i}: `linhas` precisa ser um número")
         elif tamanho is None and linhas is None:
@@ -148,12 +153,13 @@ def estima(divisao, casos, nome_do_projeto):
         linhas = t.get("linhas")
         alvo = {"projeto": nome_do_projeto, "modelo": modelo, "tipo": t.get("tipo") or None,
                 "tamanho": t.get("tamanho") or tamanho_de(linhas)}
-        grupo, descricao, campos = base_de(alvo, casos)
+        grupo, descricao = base_de(alvo, casos)
         tarefas.append({
             "titulo": t["titulo"].strip(), "issue": t.get("issue"), "tamanho": alvo["tamanho"], "tipo": alvo["tipo"],
             "linhas": linhas,
             "base": {"casos": len(grupo), "grupo": descricao, "poucos": 0 < len(grupo) < MINIMO,
-                     "do_projeto": "projeto" in campos, "do_modelo": "modelo" in campos},
+                     "do_projeto": all(x["projeto"] == nome_do_projeto for x in grupo),
+                     "do_modelo": all(x["modelo"] == modelo for x in grupo)},
             **{c: faixa([x[c] for x in grupo if x[c] is not None]) for c in CAMPOS}})
     total = {c: ({k: round(sum(t[c][k] for t in tarefas), 2) for k in ("mediana", "de", "ate")}
                  if all(t[c] for t in tarefas) else None) for c in CAMPOS}
