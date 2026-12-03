@@ -1551,3 +1551,175 @@ class VariasFilas(CasoGerente):
         self.gerente("acompanha", "--fila", "2")
         self.espera_turnos()
         self.assertEqual(len(self.chamadas("fila-conf-*")), 1)
+
+
+class Situacao(CasoGerente):
+    """`situacao --json`: todas as filas, só do que está gravado."""
+
+    ESTADOS = {"rodando", "esperando", "perguntou", "liberar", "parou", "pr_aberta", "sua", "entregue"}
+    CAMPOS = {"numero", "titulo", "estado", "etapa", "etapas_puladas", "motivo", "gasto", "teto", "minutos",
+              "ultima_fala", "passos", "relato", "pr"}
+
+    def da_fila(self, nome):
+        return self.raiz / ".git" / "gateflow" / "filas" / nome
+
+    def situacao(self, *args):
+        """A saída lida como JSON; a chamada não consulta o GitHub nem muda arquivo de fila nenhuma."""
+        pastas = sorted(p for p in self.da_fila("1").parent.iterdir() if p.is_dir())
+        antes = {a: a.read_bytes() for p in pastas for a in sorted(p.iterdir())}
+        consultas, chamadas = len(self.chamadas_gh), len(self.chamadas())
+        dados = json.loads(self.gerente("situacao", "--json", *args))
+        self.assertEqual(len(self.chamadas_gh), consultas)
+        self.assertEqual(len(self.chamadas()), chamadas)
+        self.assertEqual({a: a.read_bytes() for p in pastas for a in sorted(p.iterdir())}, antes)
+        for fila in dados["filas"]:
+            for tarefa in fila["tarefas"]:
+                self.assertEqual(set(tarefa), self.CAMPOS)
+                self.assertIn(tarefa["estado"], self.ESTADOS)
+                self.assertEqual((tarefa["passos"], tarefa["relato"]), ({}, None))
+        return dados
+
+    def tarefa(self, n, dados=None, fila=0):
+        return next(t for t in (dados or self.situacao())["filas"][fila]["tarefas"] if t["numero"] == n)
+
+    def test_todas_as_filas_com_limite_teto_acompanhamento_e_a_hora_da_leitura(self):
+        self.epic(1, 2)
+        self.epic(10, 11)
+        self.gerente("inicia", "1", "--limite", "2", "--teto", "9")
+        self.espera_turnos()
+        self.gerente()
+        self.gerente("inicia", "10")
+        self.espera_turnos()
+        self.gerente("acompanha", "--fila", "2")
+        dados = self.situacao()
+        self.assertEqual((dados["versao"], dados["ilegiveis"]), (1, []))
+        um, dois = dados["filas"]
+        self.assertEqual({c: um[c] for c in ("nome", "limite", "teto", "acompanhando", "pode_encerrar")},
+                         {"nome": "1", "limite": 2, "teto": 9.0, "acompanhando": False, "pode_encerrar": False})
+        self.assertEqual((dois["nome"], dois["limite"], dois["teto"]), ("2", 5, 15.0))
+        self.assertRegex(um["leitura"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(um["tarefas"], [{
+            "numero": 2, "titulo": "tarefa 2", "estado": "perguntou", "etapa": None, "etapas_puladas": [],
+            "motivo": "implemento?", "gasto": 0.25, "teto": 9.0, "minutos": 0, "ultima_fala": None, "passos": {},
+            "relato": None, "pr": None}])
+        self.assertEqual([t["numero"] for t in dois["tarefas"]], [11])
+        self.assertEqual([f["nome"] for f in self.situacao("--fila", "2")["filas"]], ["2"])
+
+    def test_sem_o_json_o_comando_e_recusado(self):
+        self.gerente("situacao", codigo=2)
+
+    def test_sem_fila_gravada_sai_vazio_e_nada_e_criado(self):
+        self.assertEqual(json.loads(self.gerente("situacao", "--json")), {"versao": 1, "filas": [], "ilegiveis": []})
+        self.assertFalse((self.raiz / ".git" / "gateflow").exists())
+
+    def test_tarefa_rodando_traz_a_etapa_do_plano_a_ultima_fala_e_o_acompanhamento(self):
+        self.segura(2, ["🔵 Coding", "rodar os testes", "- Etapa: Testes\n- Etapas puladas: Código\n"])
+        self.epic(1, 2, 3)
+        self.issue(3, "- **Bloqueada por:** #2.")
+        self.gerente("inicia", "1")
+        self.espera_plano(2, "rodar os testes")
+        estado = self.estado()
+        saida = estado["tarefas"]["2"]["turnos"][-1]["saida"]
+        falas = [{"type": "assistant", "message": {"content": [{"type": "text", "text": "Vou  começar.\n"}]}},
+                 {"type": "assistant", "message": {"content": [{"type": "text", "text": "Estou testando.\x07"},
+                                                               {"type": "tool_use", "name": "Bash"}]}},
+                 {"type": "assistant", "parent_tool_use_id": "t1",
+                  "message": {"content": [{"type": "text", "text": "fala de subagente"}]}},
+                 {"type": "user", "message": {"content": [{"type": "tool_result", "content": "saída"}]}}]
+        with open(saida, "a", encoding="utf-8") as arquivo:
+            arquivo.write("".join(json.dumps(f) + "\n" for f in falas) + '{"type": "assistant", "mess')
+        estado["espera"] = {"pid": os.getpid(), "batida": time.time()}
+        self.grava_estado(estado)
+        dados = self.situacao()
+        fila = dados["filas"][0]
+        self.assertEqual((fila["acompanhando"], fila["pode_encerrar"]), (True, False))
+        rodando = self.tarefa(2, dados)
+        self.assertEqual({c: rodando[c] for c in ("estado", "etapa", "etapas_puladas", "motivo", "ultima_fala")},
+                         {"estado": "rodando", "etapa": "Testes", "etapas_puladas": ["Código"], "motivo": None,
+                          "ultima_fala": "Estou testando."})
+        espera = self.tarefa(3, dados)
+        self.assertEqual((espera["estado"], espera["gasto"], espera["minutos"]), ("esperando", 0, 0))
+        self.assertIn("#2", espera["motivo"])
+
+    def test_parada_em_pode_abrir_e_liberar_e_erro_do_turno_e_parou(self):
+        self.roteiro("fila-2", parada="pode abrir", estado="🔵 Coding", cabecalho="- Etapa: Liberação\n")
+        self.roteiro("fila-3", tipo="error_max_budget_usd", custo=15)
+        self.abre(2, 3)
+        dados = self.situacao()
+        libera, parou = self.tarefa(2, dados), self.tarefa(3, dados)
+        self.assertEqual((libera["estado"], libera["etapa"], libera["motivo"]),
+                         ("liberar", "Liberação", "Esperando você liberar"))
+        self.assertEqual((parou["estado"], parou["motivo"], parou["gasto"]), ("parou", "o teto de gasto acabou", 15))
+
+    def test_sessao_do_dev_e_sua_e_com_pr_aberta_passa_a_pr_aberta(self):
+        self.roteiro("fila-3", parada="nenhuma", estado="🟡 Human Review")
+        self.abre(2, 3)
+        self.gerente("sessao", "2")
+        sua = self.tarefa(2)
+        self.assertEqual((sua["estado"], sua["motivo"]), ("sua", "Sessão com você"))
+        self.assertEqual(self.tarefa(3)["estado"], "parou")
+        self.pr(70, "Closes #3", estado="OPEN", cabeca="feat/3-algo")
+        self.assertIsNone(self.tarefa(3)["pr"])  # o que o GitHub diz só muda quando um comando o lê
+        self.gerente()
+        com_pr = self.tarefa(3)
+        self.assertEqual((com_pr["estado"], com_pr["motivo"], com_pr["pr"]),
+                         ("pr_aberta", "PR aberta; o merge é seu", {"numero": 70, "url": f"{URL}/pull/70"}))
+
+    def test_entregue_traz_a_pr_e_a_fila_concluida_pode_encerrar(self):
+        self.abre(2)
+        self.entrega(2, "## Pendências\n\nNenhuma")
+        self.assertIn("Fila concluída", self.gerente("acompanha"))
+        dados = self.situacao()
+        feita = self.tarefa(2, dados)
+        self.assertEqual((feita["estado"], feita["motivo"], feita["pr"]),
+                         ("entregue", None, {"numero": 52, "url": f"{URL}/pull/52"}))
+        self.assertEqual((feita["titulo"], feita["gasto"]), ("tarefa 2", 0.25))
+        self.assertIs(dados["filas"][0]["pode_encerrar"], True)
+        (self.da_fila("1") / "leitura.json").unlink()  # sem a leitura, vale a entrega que o gerenciador gravou
+        sem = self.situacao()
+        self.assertEqual((self.tarefa(2, sem)["estado"], sem["filas"][0]["pode_encerrar"]), ("entregue", None))
+
+    def test_sem_leitura_gravada_o_que_vem_do_github_sai_vazio(self):
+        self.abre(2)
+        (self.da_fila("1") / "leitura.json").unlink()
+        dados = self.situacao()
+        fila = dados["filas"][0]
+        self.assertEqual((fila["leitura"], fila["pode_encerrar"], fila["limite"]), (None, None, 5))
+        tarefa = self.tarefa(2, dados)
+        self.assertEqual((tarefa["titulo"], tarefa["pr"], tarefa["estado"]), (None, None, "perguntou"))
+
+    def test_fila_com_arquivo_ilegivel_e_dita_e_nao_derruba_as_outras(self):
+        self.epic(1, 2)
+        self.epic(10, 11)
+        self.gerente("inicia", "1")
+        self.espera_turnos()
+        self.gerente()
+        self.gerente("inicia", "10")
+        self.espera_turnos()
+        (self.da_fila("1") / "gerente.json").write_text("{", encoding="utf-8")
+        dados = self.situacao()
+        self.assertEqual((dados["ilegiveis"], [f["nome"] for f in dados["filas"]]), (["1"], ["2"]))
+
+    def test_fila_unica_da_versao_anterior_e_lida_sem_ser_migrada(self):
+        self.abre(2)
+        pasta = self.da_fila("1")
+        for nome in ("fila.json", "gerente.json"):
+            os.replace(pasta / nome, pasta.parents[1] / nome)
+        shutil.rmtree(pasta.parent)
+        dados = json.loads(self.gerente("situacao", "--json"))
+        self.assertEqual([(f["nome"], f["leitura"]) for f in dados["filas"]], [("1", None)])
+        self.assertEqual(self.tarefa(2, dados)["estado"], "perguntou")
+        self.assertFalse(pasta.parent.exists())
+
+    def test_acompanhamento_grava_a_leitura_a_cada_volta(self):
+        self.segura(2, ["🔵 Coding", "codar"])
+        self.epic(1, 2)
+        self.gerente("inicia", "1")
+        self.espera_plano(2, "codar")
+        leitura = self.da_fila("1") / "leitura.json"
+        leitura.unlink()
+        vistas = []
+        self.ao_dormir = [lambda: vistas.append(leitura.exists()), lambda: self.segue(2, 1)]
+        self.segurados = False
+        self.gerente("acompanha")
+        self.assertEqual(vistas, [True])
