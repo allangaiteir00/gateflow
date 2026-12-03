@@ -573,7 +573,7 @@ class Quadro(CasoGerente):
                     ["🔵 Coding", "testes que falham"])
         self.inicia(2)
         self.espera_plano(2, "auditar a issue")
-        # a troca só de etapa não acorda o chat: o acompanhamento dorme de novo e vê a de estado
+        # a troca só de etapa não acorda na hora: o acompanhamento dorme de novo e vê a de estado
         self.ao_dormir = [lambda: self.segue(2, 1, "escrever o plano"), lambda: self.segue(2, 2, "testes que falham")]
         saida = self.gerente("acompanha")
         self.assertEqual(self.ao_dormir, [])
@@ -583,6 +583,31 @@ class Quadro(CasoGerente):
         self.assertIn("continuar: rode `acompanha`", saida)
         self.assertNotIn("fim", self.estado()["tarefas"]["2"]["turnos"][-1])
         self.assertEqual(len(self.chamadas()), 1)
+
+    def test_troca_so_de_etapa_acorda_depois_da_espera_e_a_lista_traz_a_etapa_nova(self):
+        self.segura(2, ["🔵 Coding", "codar"], ["🔵 Coding", "rodar os testes"])
+        self.inicia(2)
+        self.espera_plano(2, "codar")
+        self.ao_dormir = [lambda: self.segue(2, 1, "rodar os testes")]
+        antes = self.adiante
+        saida = self.gerente("acompanha")
+        self.assertEqual(self.ao_dormir, [])
+        self.assertGreaterEqual(self.adiante - antes, 120)  # uma volta dessas a cada dois minutos, no máximo
+        self.assertIn("#2 · etapa: rodar os testes", saida)
+        self.assertNotIn("passou a", saida)
+        self.assertRegex(saida, r"(?m)^  \[~\] #2 tarefa 2 · 🔵 Coding · rodar os testes$")
+        self.assertIn("continuar: rode `acompanha`", saida)
+        self.assertEqual(self.estado()["tarefas"]["2"]["etapa"], "rodar os testes")
+        self.assertEqual(len(self.chamadas()), 1)
+
+    def test_etapa_que_o_acompanhamento_ve_pela_primeira_vez_nao_acorda(self):
+        self.segura(2, ["🔵 Coding", "codar"])
+        self.inicia(2)
+        self.espera_plano(2, "codar")
+        self.ao_dormir = [lambda: None] * 30 + [lambda: self.segue(2, 1)]
+        saida = self.gerente("acompanha")  # só volta com o fim do turno
+        self.assertEqual(self.ao_dormir, [])
+        self.assertNotIn("· etapa:", saida)
 
     def test_sessao_para_o_turno_que_roda_e_entrega_a_tarefa_ao_dev(self):
         self.segura(2, ["🔵 Coding", "codar"])
@@ -627,6 +652,13 @@ class Resumo(CasoGerente):
                                 r"título: 🔵 · fila · 1/4 concluída\(s\) · rodando #2 Coding · "
                                 r"com você #3 \(implemento\?\) · esperando #4\n\Z")
         self.assertNotIn("entregue: #5", saida)  # a lista das entregas é do fim da fila
+        # a lista do app: uma linha por tarefa, e a parada com o dev não se confunde com a que roda
+        self.assertRegex(saida, r"(?m)^lista:\n"
+                                r"  \[~\] #2 tarefa 2 · 🔵 Coding · rodar os testes\n"
+                                r"  \[!\] ⏸ #3 tarefa 3 · com você: implemento\?\n"
+                                r"  \[ \] #4 tarefa 4 · esperando: .*#2.*\n"
+                                r"  \[x\] #5 tarefa 5\n"
+                                r"resumo: ")
 
     def test_categoria_vazia_sai_como_nada_no_resumo_e_some_do_titulo(self):
         saida = self.abre(2)
@@ -658,6 +690,7 @@ class Resumo(CasoGerente):
         self.assertRegex(saida, r"(?m)^Fila concluída: 2 entregue\(s\), nada pendente\.\n"
                                 rf"entregue: #2 · tarefa 2 · {re.escape(URL)}/pull/52\n"
                                 rf"entregue: #3 · tarefa 3 · {re.escape(URL)}/pull/53\n"
+                                r"lista:\n  \[x\] #2 tarefa 2\n  \[x\] #3 tarefa 3\n"
                                 r"resumo: faltam 0 de 2 · 2 concluída\(s\)\n"
                                 r"rodando: nada\ncom você: nada\nesperando: nada\n"
                                 r"título: ✅ · fila · concluída · 2 entregue\(s\)\n\Z")
@@ -670,6 +703,7 @@ class Resumo(CasoGerente):
         self.assertNotIn("Fila concluída", saida)
         self.assertIn(f"entregue: #2 · tarefa 2 · {URL}/pull/52", saida)
         self.assertIn("título: 🟡 · fila · 1/1 concluída(s) · 1 pendência(s)", saida)
+        self.assertIn("lista:\n  [x] #2 tarefa 2\n  [!] ⏸ 1 pendência(s) aberta(s)\nresumo:", saida)
         saida = self.gerente("encerra")
         self.assertIn(f"entregue: #2 · tarefa 2 · {URL}/pull/52", saida)
         self.assertIn("título: ✅ · fila · encerrada · 1 entregue(s) · 1 pendência(s)", saida)
