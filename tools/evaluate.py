@@ -59,22 +59,12 @@ from datetime import datetime
 from pathlib import Path
 
 from context import primeiro_pedido
-from historico import grava_registro, registra, resumo
+from historico import PRECO, SEM_OUTRA_VERSAO, grava_registro, registra, resumo
 from registro import repositorio
 from sinais import CATALOGO, mede
 
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
-# US$ por milhão de tokens: entrada, saída, cache 5 min, cache 1 h, cache lido. Atualize quando mudar.
-# A chave é o modelo e a versão: depois dela só cabe data ou sufixo, nunca outro número de versão.
-PRECO = {"opus-5-5": (4, 20, 5, 8, 0.2),
-         **dict.fromkeys(("opus-5", "opus-4-8", "opus-4-7", "opus-4-6", "opus-4-5"), (5, 25, 6.25, 10, 0.5)),
-         **dict.fromkeys(("opus-4-1", "opus-4"), (15, 75, 18.75, 30, 1.5)),
-         "sonnet-5-5": (2, 10, 2.5, 4, 0.1), "sonnet-5": (2, 10, 2.5, 4, 0.2),
-         **dict.fromkeys(("sonnet-4-6", "sonnet-4-5", "sonnet-4"), (3, 15, 3.75, 6, 0.3)),
-         "haiku-5-5": (0.1, 0.5, 0.125, 0.2, 0.01), "haiku-4-5": (1, 5, 1.25, 2, 0.1),
-         "fable-5-2": (8, 40, 10, 16, 0.2), "fable-5-1": (10, 50, 12.5, 20, 0.25), "fable-5": (10, 50, 12.5, 20, 1)}
-SEM_OUTRA_VERSAO = r"(?!\d)(?!-\d{1,2}(?!\d))"
 # pedido com prompt (entrada + cache escrito + cache lido) acima do limite paga inteiro a outra faixa
 FAIXA = {"haiku-5-5": (100_000, (0.5, 2.5, 0.625, 1, 0.05))}
 EMOJIS = "⚪🔵🟣🟡🟠🟢✅🔴"

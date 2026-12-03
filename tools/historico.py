@@ -48,6 +48,16 @@ EPIC = "query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name
 # os campos de cada grupo que pode ficar sem medida
 GRUPOS = {"tamanho": ("tamanho", "datas", "prs"), "epic": ("epic",),
           "consumo": ("ativo_min", "espera_dev_min", "corrido_min", "usd", "modelos", "versoes_plugin", "avaliado_em")}
+# US$ por milhão de tokens: entrada, saída, cache 5 min, cache 1 h, cache lido. Atualize quando mudar.
+# A chave é o modelo e a versão: depois dela só cabe data ou sufixo, nunca outro número de versão.
+PRECO = {"opus-5-5": (4, 20, 5, 8, 0.2),
+         **dict.fromkeys(("opus-5", "opus-4-8", "opus-4-7", "opus-4-6", "opus-4-5"), (5, 25, 6.25, 10, 0.5)),
+         **dict.fromkeys(("opus-4-1", "opus-4"), (15, 75, 18.75, 30, 1.5)),
+         "sonnet-5-5": (2, 10, 2.5, 4, 0.1), "sonnet-5": (2, 10, 2.5, 4, 0.2),
+         **dict.fromkeys(("sonnet-4-6", "sonnet-4-5", "sonnet-4"), (3, 15, 3.75, 6, 0.3)),
+         "haiku-5-5": (0.1, 0.5, 0.125, 0.2, 0.01), "haiku-4-5": (1, 5, 1.25, 2, 0.1),
+         "fable-5-2": (8, 40, 10, 16, 0.2), "fable-5-1": (10, 50, 12.5, 20, 0.25), "fable-5": (10, 50, 12.5, 20, 1)}
+SEM_OUTRA_VERSAO = r"(?!\d)(?!-\d{1,2}(?!\d))"
 # segundos de cada avaliação que o preenchimento roda
 PRAZO = 300
 FORA = ("Fora do recorte por branch: a coordenação da fila (a conversa que abriu as tarefas; meça com "
@@ -73,6 +83,17 @@ def projeto(pasta):
     """A pasta como o evaluate.py a escreve na chave do registro (`pasta`, lá)."""
     c = re.sub(r"/\.claude/worktrees/.*$", "", str(pasta).replace("\\", "/")).rstrip("/")
     return c.casefold() if re.match(r"[A-Za-z]:", c) else c
+
+
+def familia(modelo):
+    """A chave do modelo na tabela de preço, ou None sem preço conhecido."""
+    return next((k for k in PRECO if re.search(k + SEM_OUTRA_VERSAO, str(modelo))), None)
+
+
+def modelo_principal(modelos):
+    """O modelo que conduziu a tarefa: o de maior preço de saída entre os dela (os outros são de subagente)."""
+    conhecidas = sorted({f for f in map(familia, modelos or []) if f}, key=lambda f: (-PRECO[f][1], f))
+    return conhecidas[0] if conhecidas else None
 
 
 def le_linhas(destino):
