@@ -3,7 +3,7 @@
 - Issue: #123, "Estimativa: previsto contra realizado ao terminar o epic"
 - Branch: `feat/123-previsto-contra-realizado`, saída da `develop`
 - Commits: `345d51b` (a comparação) e `bdbedf8` (achados da revisão local)
-- Estado: **PR NÃO ABERTA**
+- Estado: PR #134 aberta contra a `develop`
 
 ## O que falta você decidir
 
