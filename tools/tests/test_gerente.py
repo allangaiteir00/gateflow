@@ -1639,7 +1639,6 @@ class Situacao(CasoGerente):
             for tarefa in fila["tarefas"]:
                 self.assertEqual(set(tarefa), self.CAMPOS)
                 self.assertIn(tarefa["estado"], self.ESTADOS)
-                self.assertEqual((tarefa["passos"], tarefa["relato"]), ({}, None))
         return dados
 
     def tarefa(self, n, dados=None, fila=0):
@@ -1703,6 +1702,27 @@ class Situacao(CasoGerente):
         espera = self.tarefa(3, dados)
         self.assertEqual((espera["estado"], espera["gasto"], espera["minutos"]), ("esperando", 0, 0))
         self.assertIn("#2", espera["motivo"])
+
+    def test_passos_sao_lidos_na_hora_com_a_tarefa_rodando_e_o_relato_sai_depois_da_parada(self):
+        self.segura(2, ["🔵 Coding", "codar"], estado="🔵 Coding", parada="pode abrir")
+        self.epic(1, 2)
+        self.gerente("inicia", "1")
+        self.espera_plano(2, "codar")
+        plano = self.pasta(2) / "temp" / "plano-2.md"
+        for args in (("Código", "--passos", "Escrever o botão"),
+                     ("Liberação", "--feito", "O botão.", "--testado", "Os filtros.", "--nao-testado", "O celular.")):
+            r = self.roda("etapa.py", *args, "--plano", plano, cwd=self.pasta(2))
+            self.assertEqual(r.codigo, 0, r.saida)
+        passos = {"Código": [{"texto": "Escrever o botão", "situacao": "feito"}]}
+        rodando = self.tarefa(2)
+        self.assertEqual((rodando["estado"], rodando["passos"], rodando["relato"]), ("rodando", passos, None))
+        self.segue(2, 1)
+        self.filhos[-1].wait(timeout=60)  # fora do Windows, o turno segurado que o teste não colhe parece vivo
+        self.gerente("acompanha")
+        parada = self.tarefa(2)
+        self.assertEqual((parada["estado"], parada["passos"]), ("liberar", passos))
+        self.assertEqual(parada["relato"], {"feito": "O botão.", "testado": "Os filtros.",
+                                            "nao_testado": "O celular.", "prova": ""})
 
     def test_parada_em_pode_abrir_e_liberar_e_erro_do_turno_e_parou(self):
         self.roteiro("fila-2", parada="pode abrir", estado="🔵 Coding", cabecalho="- Etapa: Liberação\n")
