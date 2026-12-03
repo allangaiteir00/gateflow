@@ -158,11 +158,9 @@ class Contrato(unittest.TestCase):
         self.assertIsNotNone(frase, "o fluxo não lista as etapas")
         self.assertEqual(tuple(re.split(r", | e ", frase[1])), ETAPAS)
 
-    def test_o_modelo_do_plano_comeca_na_primeira_etapa(self):
+    def test_o_modelo_do_plano_nao_traz_a_etapa_que_so_o_comando_grava(self):
         fluxo = (REPOSITORIO / "skills/implementation-workflow/SKILL.md").read_text(encoding="utf-8")
-        modelo = re.search(r"```markdown\n(# Plano.*?)```", fluxo, re.S)[1]
-        etapa_de = runpy.run_path(str(TOOLS / "etapa.py"))["etapa_de"]
-        self.assertEqual(etapa_de(re.search(r"(?m)^- Etapa: (.*)$", modelo)[1]), "Plano")
+        self.assertNotIn("- Etapa", re.search(r"```markdown\n(# Plano.*?)```", fluxo, re.S)[1])
 
 
 if __name__ == "__main__":

@@ -89,7 +89,7 @@ RESULTADO = 100  # caracteres do resultado de cada etapa
 # marcador de lista, nome (com ou sem parêntese) e o resultado depois de dois-pontos ou travessão
 LINHA_DE_ETAPA = re.compile(r"\s*(?:(?:[-*+]|\d+[.)])\s+)?([^:(–—]+?)\s*(?:\([^)]*\))?[*_\s]*(?::|\s[-–—]\s)(.*)")
 TITULO_DE_BLOCO = re.compile(r"\s*(#{1,6})\s+[*_]*(.*?)[\s:*_#?.]*")
-ETAPA = 80  # caracteres do andamento (etapa e próximo passo) que o quadro mostra
+ETAPA = 80  # caracteres do próximo passo que o quadro mostra
 ETAPA_ACORDA = 120  # segundos de acompanhamento antes de a troca só de etapa acordar o chat da fila
 NO_TITULO = 30  # caracteres da etapa de cada tarefa no título da sessão da fila
 TITULO = 200  # caracteres do título inteiro
@@ -587,8 +587,10 @@ class Gerente:
             return "", "", "", []
         etapa, puladas = self.etapa_do_plano(campos)
         pulou = f"(pulou: {', '.join(puladas)})" if puladas else ""
-        andamento = " · ".join(filter(None, (" ".join(filter(None, (etapa, pulou))), campos.get("Próximo passo", ""))))
-        return corta(campos.get("Estado", ""), ETAPA), corta(andamento, ETAPA), etapa, puladas
+        # só o próximo passo é cortado: a etapa e as puladas, de lista fixa, saem inteiras
+        passo = corta(campos.get("Próximo passo", ""), ETAPA)
+        andamento = " · ".join(filter(None, (" ".join(filter(None, (etapa, pulou))), passo)))
+        return corta(campos.get("Estado", ""), ETAPA), andamento, etapa, puladas
 
     def no_quadro(self, n):
         tarefa = self.tarefas[str(n)]

@@ -638,6 +638,13 @@ class Quadro(CasoGerente):
         self.assertEqual((tarefa["etapa"], tarefa["puladas"], tarefa["passo"]),
                          ("Verificação", ["Testes"], "Verificação (pulou: Testes) · rodar o lint"))
 
+    def test_muitas_puladas_nao_tiram_o_proximo_passo_do_quadro(self):
+        puladas = "Código, Testes, Verificação, Revisão, Evidência"
+        self.segura(2, ["🔵 Coding", "p" * 79 + "FIM", f"- Etapa: Liberação\n- Etapas puladas: {puladas}\n"])
+        self.inicia(2)
+        self.espera_plano(2, "FIM")
+        self.assertIn(f"🔵 Coding · Liberação (pulou: {puladas}) · {'p' * 79}… · há", self.gerente())
+
     def test_nome_fora_da_lista_no_plano_nao_vira_etapa(self):
         self.segura(2, ["⚪ Planning", "planejar"], ["🔵 Coding", "codar", "- Etapa: programando\n- Etapas puladas: almoço, Plano\n"])
         self.inicia(2)

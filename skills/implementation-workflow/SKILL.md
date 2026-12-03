@@ -42,7 +42,7 @@ quantidade de código. Três regras valem do início ao fim:
   atualize o cabeçalho e as decisões do plano (seção 2); com o gate verde, anote nele o que rodou.
   Na tarefa da fila, ao entrar em cada etapa (Plano, Código, Testes, Verificação, Revisão, Evidência e
   Liberação, que é a parada em "pode abrir") rode `python <RAIZ>/tools/etapa.py <nome>` e mude o
-  `Próximo passo`: a fila mostra o `Estado` e os dois enquanto a tarefa roda. O comando grava a `Etapa`
+  `Próximo passo`: a fila mostra o `Estado` e os dois enquanto a tarefa roda. O comando põe a `Etapa`
   no cabeçalho, recusa nome de fora da lista e marca como pulada a etapa que ficou para trás; não
   escreva esses campos à mão.
   **Retomada** (sessão nova ou depois de um resumo): leia o plano, confira branch, git e PR contra
@@ -113,7 +113,6 @@ sessão lê para apontar a tarefa e o portão do push e da PR, para saber que a 
 - Branch: <branch da tarefa>
 - Modo: fila (só na tarefa da fila: `rules.md`, "Paradas")
 - Estado: <estado do título>
-- Etapa: Plano (só na tarefa da fila; quem muda é o `tools/etapa.py`: seção 0)
 - Parada pendente: <"implemento?", "pode abrir" ou nenhuma>
 - Próximo passo: <uma frase>
 - Objetivo: <o que a tarefa entrega>
