@@ -26,6 +26,7 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))  # o -I tira a pasta do script do caminho de importação
 
 import retomada  # noqa: E402
+from historico import projeto  # noqa: E402
 from retomada import VALIDADE, branch_do, concluido, le, raizes, vivo  # noqa: E402
 
 # tarefas por início de sessão, vezes que uma é tentada e segundos de cada avaliação
@@ -46,12 +47,6 @@ def git(pasta, *args):
         return retomada.git(pasta, *args)
     except (OSError, subprocess.SubprocessError):
         return ""
-
-
-def projeto(principal):
-    """A pasta como o evaluate.py a escreve na chave do registro (`pasta`, lá)."""
-    c = re.sub(r"/\.claude/worktrees/.*$", "", str(principal).replace("\\", "/")).rstrip("/")
-    return c.casefold() if re.match(r"[A-Za-z]:", c) else c
 
 
 def avaliadas(registro):

@@ -40,9 +40,10 @@ seguidas vezes, na conversa ou no mesmo subagente: o acerto dela zera a conta, r
 resultado sem a chamada gravada não entra. Troca de título é toda chamada de set_session_title, no formato ou não. Conversa de tarefa é a que carregou o comando
 start ou a skill implement-issue.
 --salva grava o texto em ~/.gateflow/evaluations.md e uma linha JSON em ~/.gateflow/evaluations.jsonl;
-reavaliar o mesmo recorte do mesmo projeto substitui a linha. Com sinal disparado e o registro ligado
+reavaliar o mesmo recorte do mesmo projeto substitui a linha. De branch, num projeto só e sem --ate, grava também a
+linha da tarefa no histórico de tamanho, tempo e custo (historico.py). Com sinal disparado e o registro ligado
 (~/.gateflow/registro.json, só de quem mantém o plugin), imprime a linha `Registro de sinais:` com o comando do
-registro.py para esse recorte; sem a configuração, a saída não muda.
+registro.py para esse recorte; sem a configuração, essa linha não sai.
 """
 
 import argparse
@@ -58,6 +59,7 @@ from datetime import datetime
 from pathlib import Path
 
 from context import primeiro_pedido
+from historico import grava_registro, registra, resumo
 from registro import repositorio
 from sinais import CATALOGO, mede
 
@@ -1080,22 +1082,6 @@ def medidas(s):
     return {**consumo(s), **tempos(s)}
 
 
-def grava_registro(destino, registro):
-    """Uma linha por recorte: a mesma chave substitui a anterior; linha ilegível é mantida."""
-    def chave(x):
-        try:
-            return json.loads(x).get("chave")
-        except (ValueError, AttributeError):
-            return None
-
-    antigas = destino.read_text(encoding="utf-8").split("\n") if destino.is_file() else []
-    novas = [x for x in antigas if x.strip() and chave(x) != registro["chave"]]
-    novas.append(json.dumps(registro, ensure_ascii=False))
-    temporario = destino.with_name(f"{destino.name}.{os.getpid()}.tmp")
-    temporario.write_text("\n".join(novas) + "\n", encoding="utf-8")
-    os.replace(temporario, destino)
-
-
 if a.salva:
     destino = Path.home() / ".gateflow/evaluations.md"
     destino.parent.mkdir(parents=True, exist_ok=True)
@@ -1108,7 +1094,7 @@ if a.salva:
     # onda e corte só entram na chave quando usados: as linhas antigas continuam sendo substituídas
     extras = [f"{nome}={valor}" for nome, valor in (("onda", GERENCIADOR), ("ate", corte)) if valor]
     avaliado_em = datetime.now().astimezone().isoformat(timespec="seconds")
-    grava_registro(historico, {
+    registro = {
         "formato": 3,
         "chave": "|".join((a.branch or "", a.dia or "", sessoes, filtro, *extras)),
         "tipo": "branch" if a.branch else "dia" if a.dia else "onda" if a.onda else "sessao",
@@ -1142,8 +1128,17 @@ if a.salva:
         "agentes": dict(agentes),
         "barrados": total["barrados"],
         "sinais": sinais,
-    })
+    }
+    grava_registro(historico, registro)
     print(f"\nsalvo em {destino} e {historico}")
+    # a tarefa é a branch inteira num projeto só: o recorte cortado ou somado não é o tamanho dela
+    if a.branch and len(PROJETOS) == 1 and not corte:
+        try:
+            print("Histórico da tarefa (~/.gateflow/historico.jsonl): "
+                  + resumo(registra(PROJETOS[0], a.branch, registro)))
+        except (OSError, ValueError, KeyError, TypeError) as erro:
+            # a avaliação já foi salva: a falha do histórico não a derruba
+            print(f"Histórico da tarefa: não gravado ({type(erro).__name__}: {erro})")
     if disparados and repositorio():
         print(f'Registro de sinais: python "{Path(__file__).with_name("registro.py").as_posix()}" '
               f"--recorte {avaliado_em}")
