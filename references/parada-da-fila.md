@@ -36,6 +36,7 @@
 - **Evidência:** o que o resultado prova e o que não foi testado, sem repetir as contagens de "Etapas". O caminho do `RESUMO.md` o programa já mostra. Sem evidência ainda: "ainda não há", com o motivo.
 - **Você decide:** em "pode abrir", "abrir a PR ou pedir mudança". Nas outras paradas, a pergunta inteira (`rules.md`, "Decisões"). Lição proposta entra aqui, com o texto.
 - Consumo, tabela, log e lista de arquivos só em "Detalhes".
+- **Antes do relatório, grave o relato**, que o painel mostra, em palavras simples e até 300 caracteres por parte: `python <RAIZ>/tools/etapa.py relato --feito "<o que fez>" --testado "<o que testou>" --nao-testado "<o que não testou>"`. Em "pode abrir", as mesmas opções vão na chamada da etapa (`etapa.py Liberação --feito …`). A prova é o `RESUMO.md` da evidência, que o comando acha; outra, com `--prova <caminho>`.
 
 ## Exemplo
 ```markdown

@@ -44,7 +44,10 @@ quantidade de código. Três regras valem do início ao fim:
   Liberação, que é a parada em "pode abrir") rode `python <RAIZ>/tools/etapa.py <nome>` e mude o
   `Próximo passo`: a fila mostra o `Estado` e os dois enquanto a tarefa roda. O comando põe a `Etapa`
   no cabeçalho, recusa nome de fora da lista e marca como pulada a etapa que ficou para trás; não
-  escreva esses campos à mão.
+  escreva esses campos à mão. Diga junto os passos da etapa, de 2 a 5, em palavras simples (frase
+  curta, sem sigla nem nome de arquivo): `etapa.py <nome> --passos "a; b; c"`. Ao fechar um passo,
+  `python <RAIZ>/tools/etapa.py passo`, na mesma chamada do comando que você já ia rodar: é o que o
+  painel mostra como feito, fazendo e falta.
   **Retomada** (sessão nova ou depois de um resumo): leia o plano, confira branch, git e PR contra
   ele (divergiu, vale o repositório) e siga da fase registrada, sem refazer o plano; parada pendente
   continua pendente. Plano em outro worktree: trabalhe naquela pasta. O ciclo de revisão, a fase mais

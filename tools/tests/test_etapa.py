@@ -150,7 +150,172 @@ class Plano(CasoEtapa):
         self.assertIn("- Etapa: Testes\n- Etapas puladas: Código\n", aviso)
 
 
+class CasoPassos(CasoEtapa):
+    def gravado(self):
+        return json.loads((self.raiz / "temp/passos-7.json").read_text(encoding="utf-8"))
+
+    def passos(self, etapa):
+        return [(p["texto"], p["situacao"]) for p in self.gravado()["passos"].get(etapa, [])]
+
+
+class Passos(CasoPassos):
+    def test_sem_passos_nem_relato_o_arquivo_nao_e_criado(self):
+        self.etapa("Plano")
+        self.etapa("Testes")
+        self.assertFalse((self.raiz / "temp/passos-7.json").exists())
+
+    def test_passos_da_etapa_comecam_com_o_primeiro_fazendo_e_o_resto_em_falta(self):
+        saida = self.etapa("Testes", "--passos", "Escrever o teste que falha;  Fazer passar ; ;Rodar tudo")
+        self.assertEqual(saida.strip(), "etapa: Testes · passos: 3")
+        self.assertEqual(self.passos("Testes"), [("Escrever o teste que falha", "fazendo"), ("Fazer passar", "falta"),
+                                                 ("Rodar tudo", "falta")])
+        self.assertIsNone(self.gravado()["relato"])
+        self.assertIn("- Etapa: Testes\n", self.texto())
+
+    def test_passo_fecha_o_atual_e_comeca_o_seguinte_ate_todos_feitos(self):
+        self.etapa("Testes", "--passos", "a; b; c")
+        self.assertEqual(self.etapa("passo").strip(), "passo 2 de 3: b")
+        self.assertEqual(self.passos("Testes"), [("a", "feito"), ("b", "fazendo"), ("c", "falta")])
+        self.etapa("passo")
+        self.assertEqual(self.etapa("passo").strip(), "passos de Testes: todos feitos")
+        self.assertEqual(self.passos("Testes"), [("a", "feito"), ("b", "feito"), ("c", "feito")])
+        self.assertEqual(self.etapa("passo").strip(), "passos de Testes: todos feitos")
+
+    def test_passo_com_numero_vai_direto_a_ele_e_pode_voltar(self):
+        self.etapa("Testes", "--passos", "a; b; c")
+        self.assertEqual(self.etapa("passo", "3").strip(), "passo 3 de 3: c")
+        self.assertEqual(self.passos("Testes"), [("a", "feito"), ("b", "feito"), ("c", "fazendo")])
+        self.etapa("passo", "1")
+        self.assertEqual(self.passos("Testes"), [("a", "fazendo"), ("b", "falta"), ("c", "falta")])
+
+    def test_passo_que_nao_existe_ou_etapa_sem_passos_recusa_e_nao_muda_nada(self):
+        self.etapa("Código")
+        self.assertIn("BLOQUEIO: a etapa Código não tem passos gravados", self.etapa("passo", codigo=1))
+        self.etapa("Testes", "--passos", "a; b")
+        antes = self.gravado()
+        for ruim, aviso in (("5", "não existe o 5"), ("0", "não existe o 0"), ("dois", '"dois" não é número de passo')):
+            with self.subTest(ruim):
+                self.assertIn(aviso, self.etapa("passo", ruim, codigo=1))
+                self.assertEqual(self.gravado(), antes)
+        self.assertIn("só `passo` aceita número", self.etapa("Testes", "2", codigo=1))
+        self.assertIn("`passo` só aceita o número", self.etapa("passo", "--passos", "x", codigo=1))
+
+    def test_passos_demais_ou_vazios_sao_recusados_e_nem_a_etapa_e_gravada(self):
+        self.etapa("Código")
+        for ruim in ("; ;", ";".join("abcdefghi")):
+            with self.subTest(ruim):
+                self.assertIn("pede de 1 a 8 passos", self.etapa("Testes", "--passos", ruim, codigo=1))
+                self.assertIn("- Etapa: Código\n", self.texto())
+        self.assertFalse((self.raiz / "temp/passos-7.json").exists())
+
+    def test_passo_longo_ou_com_quebra_e_gravado_em_uma_linha_cortada(self):
+        self.etapa("Testes", "--passos", "primeira\nlinha\x1b[2J;" + "x" * 200)
+        (primeiro, _), (segundo, _) = self.passos("Testes")
+        self.assertEqual(primeiro, "primeira linha [2J")
+        self.assertEqual((len(segundo), segundo[-1]), (120, "…"))
+
+    def test_trocar_de_etapa_fecha_o_que_estava_fazendo_e_avisa_do_que_ficou_em_falta(self):
+        self.etapa("Código", "--passos", "a; b; c")
+        self.etapa("passo")
+        saida = self.etapa("Testes", "--passos", "t")
+        self.assertIn("aviso: 1 passo(s) de Código ficaram em falta", saida)
+        self.assertEqual(self.passos("Código"), [("a", "feito"), ("b", "feito"), ("c", "falta")])
+        self.assertEqual(self.passos("Testes"), [("t", "fazendo")])
+        self.assertNotIn("aviso", self.etapa("Verificação"))
+        self.assertEqual(self.passos("Testes"), [("t", "feito")])
+
+    def test_repetir_a_etapa_sem_passos_nao_mexe_neles_e_com_passos_troca(self):
+        self.etapa("Testes", "--passos", "a; b")
+        self.etapa("Testes")
+        self.assertEqual(self.passos("Testes"), [("a", "fazendo"), ("b", "falta")])
+        self.etapa("Testes", "--passos", "c")
+        self.assertEqual(self.passos("Testes"), [("c", "fazendo")])
+
+    def test_voltar_a_uma_etapa_apaga_os_passos_dela_e_das_seguintes(self):
+        self.etapa("Plano", "--passos", "p")
+        self.etapa("Código", "--passos", "c")
+        self.etapa("Testes", "--passos", "t")
+        self.etapa("Verificação", "--passos", "v")
+        self.etapa("Código")
+        self.assertEqual(self.gravado()["passos"], {"Plano": [{"texto": "p", "situacao": "feito"}]})
+        self.etapa("Testes")
+        self.etapa("Código", "--passos", "de novo")
+        self.assertEqual(self.passos("Código"), [("de novo", "fazendo")])
+
+    def test_se_os_passos_nao_gravam_a_etapa_do_plano_nao_muda(self):
+        self.etapa("Código")
+        (self.raiz / "temp/passos-7.json").mkdir()
+        self.assertIn("BLOQUEIO: não deu para gravar", self.etapa("Testes", "--passos", "a", codigo=1))
+        self.assertIn("- Etapa: Código\n", self.texto())
+
+    def test_arquivo_estragado_e_trocado_e_o_que_esta_fora_do_formato_nao_e_lido(self):
+        arquivo = self.raiz / "temp/passos-7.json"
+        arquivo.write_text("{não é json", encoding="utf-8")
+        self.etapa("Testes", "--passos", "a")
+        self.assertEqual(self.passos("Testes"), [("a", "fazendo")])
+        arquivo.write_text(json.dumps({"passos": {"Almoço": [{"texto": "x", "situacao": "feito"}], "Testes": [
+            {"texto": "bom", "situacao": "feito"}, {"texto": "ruim", "situacao": "quase"}, "solto"]},
+            "relato": {"feito": "só isto"}}), encoding="utf-8")
+        self.etapa("Verificação", "--passos", "v")
+        self.assertEqual(self.gravado(), {"relato": None, "passos": {
+            "Testes": [{"texto": "bom", "situacao": "feito"}], "Verificação": [{"texto": "v", "situacao": "fazendo"}]}})
+
+
+class Relato(CasoPassos):
+    PARTES = ("--feito", "Botão de exportar na lista.", "--testado", "Os três filtros.", "--nao-testado", "O celular.")
+
+    def test_relato_grava_as_tres_partes_a_hora_e_a_prova_que_ja_existe(self):
+        self.assertEqual(self.etapa("relato", *self.PARTES).strip(), "relato gravado · sem prova")
+        relato = self.gravado()["relato"]
+        self.assertGreater(relato.pop("quando"), 0)
+        self.assertEqual(relato, {"feito": "Botão de exportar na lista.", "testado": "Os três filtros.",
+                                  "nao_testado": "O celular.", "prova": ""})
+        resumo = self.escreve(self.raiz, "temp/evidencia/evidencia-7/RESUMO.md", "# Evidência\n")
+        self.assertIn(f"prova: {resumo.resolve().as_posix()}", self.etapa("relato", *self.PARTES))
+        self.assertEqual(self.gravado()["relato"]["prova"], resumo.resolve().as_posix())
+        longo = "docs/" + "p" * 400 + ".md"
+        self.etapa("relato", *self.PARTES, "--prova", longo)  # caminho inteiro, sem corte, a partir da pasta
+        self.assertEqual(self.gravado()["relato"]["prova"], (self.raiz / longo).resolve().as_posix())
+        self.etapa("relato", *self.PARTES, "--prova", "https://exemplo.test/pr/1")
+        self.assertEqual(self.gravado()["relato"]["prova"], "https://exemplo.test/pr/1")
+
+    def test_relato_junto_da_etapa_grava_os_dois_e_mantem_os_passos(self):
+        self.etapa("Evidência", "--passos", "Montar o resumo")
+        saida = self.etapa("Liberação", *self.PARTES)
+        self.assertEqual(saida.splitlines(), ["etapa: Liberação", "relato gravado · sem prova"])
+        self.assertIn("- Etapa: Liberação\n", self.texto())
+        self.assertEqual(self.passos("Evidência"), [("Montar o resumo", "feito")])
+        self.assertEqual(self.gravado()["relato"]["nao_testado"], "O celular.")
+
+    def test_relato_incompleto_e_recusado_e_nada_e_gravado(self):
+        self.etapa("Evidência")
+        saida = self.etapa("Liberação", "--feito", "algo", "--testado", " ", codigo=1)
+        self.assertIn("BLOQUEIO: o relato pede", saida)
+        self.assertIn("faltou --testado, --nao-testado", saida)
+        self.assertIn("faltou --feito, --testado, --nao-testado", self.etapa("relato", codigo=1))
+        self.assertIn("- Etapa: Evidência\n", self.texto())
+        self.assertFalse((self.raiz / "temp/passos-7.json").exists())
+        self.assertIn("`--passos` vai junto do nome da etapa", self.etapa("relato", *self.PARTES, "--passos", "a", codigo=1))
+
+    def test_parte_longa_do_relato_e_cortada(self):
+        self.etapa("relato", "--feito", "f" * 400, "--testado", "t", "--nao-testado", "n")
+        feito = self.gravado()["relato"]["feito"]
+        self.assertEqual((len(feito), feito[-1]), (300, "…"))
+
+
 class Contrato(unittest.TestCase):
+    def test_o_fluxo_manda_gravar_os_passos_e_o_relato_pelo_comando(self):
+        fluxo = (REPOSITORIO / "skills/implementation-workflow/SKILL.md").read_text(encoding="utf-8")
+        parada = (REPOSITORIO / "references/parada-da-fila.md").read_text(encoding="utf-8")
+        for trecho in ("--passos", "etapa.py passo"):
+            self.assertIn(trecho, fluxo)
+        for trecho in ("tools/etapa.py relato", "--feito", "--testado", "--nao-testado"):
+            self.assertIn(trecho, parada)
+        situacoes = runpy.run_path(str(TOOLS / "etapa.py"))["SITUACOES"]
+        arquitetura = (REPOSITORIO / "docs/architecture.md").read_text(encoding="utf-8")
+        for situacao in situacoes:
+            self.assertIn(f"`{situacao}`", arquitetura)
+
     def test_o_fluxo_cita_o_comando_e_todas_as_etapas_na_ordem(self):
         fluxo = (REPOSITORIO / "skills/implementation-workflow/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("tools/etapa.py", fluxo)
