@@ -101,7 +101,7 @@ Para um repositório com issues e PRs no GitHub, com a dependência escrita nas 
 
 Sem argumento, ele mostra os epics com pendência e pergunta quais; com uma fila já gravada, pergunta se retoma. Antes de abrir, mostra o que começa e o que espera, com o motivo, e pede um sim só.
 
-O mesmo projeto pode ter **várias filas ao mesmo tempo**, uma por chat: escopo novo abre uma fila nova (numerada, ou com o nome do `--fila`) e não mexe nas que existem. Cada uma tem escopo, estado, acompanhamento, título e resumo próprios, e parada, falha, resposta ou encerramento de uma não muda as outras. A tarefa pedida em duas filas é aberta por uma só, a mais antiga; na outra ela aparece esperando, depois em andamento, e conta como entregue nas duas. O limite de tarefas em andamento é de cada fila: conta as tarefas do escopo dela, abertas por quem for, e com duas filas rodam até a soma dos limites. A fila da versão anterior vira a fila `1` sozinha.
+O mesmo projeto pode ter **várias filas ao mesmo tempo**, uma por chat: escopo novo abre uma fila nova (numerada, ou com o nome do `--fila`) e nada do que acontece numa muda as outras. A tarefa pedida em duas filas é aberta por uma só, a mais antiga, e conta como entregue nas duas. O limite de tarefas em andamento é de cada fila.
 
 Quem coordena é um programa (`tools/gerente.py`), sem modelo: o chat só gasta quando você o chama ou quando o programa o acorda. Cada tarefa é uma sessão `claude -p`, em modo de permissão `auto`, no worktree `.claude/worktrees/fila-<n>`, com teto de **US$ 15 por tarefa** a preço de API (`--teto` muda; na assinatura, o uso conta no limite do plano) e até 5 em andamento (`--limite`). `--modelo` e `--esforco` valem para as tarefas; sem eles, o seu padrão.
 

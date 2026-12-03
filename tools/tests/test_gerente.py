@@ -1361,3 +1361,22 @@ class VariasFilas(CasoGerente):
         self.gerente("responde", "2", "sim")
         self.espera_turnos()
         self.assertEqual(len(self.estado()["tarefas"]["2"]["turnos"]), 2)
+
+    def test_conferencia_da_mesma_pr_roda_numa_fila_so(self):
+        self.abre(2, 3)
+        self.gerente("inicia", "2")
+        self.entrega(2, "## Pendências\n\n- [ ] conferência · agente · conferir a página no ar")
+        self.gerente("acompanha", "--fila", "1")
+        self.espera_turnos()
+        self.gerente("acompanha", "--fila", "1")
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 1)
+        saida = self.gerente("acompanha", "--fila", "2")
+        self.assertEqual(len(self.pendencias(saida)), 1, saida)  # a pendência aparece, a conferência não repete
+        self.assertEqual(self.estado_de("2")["pendencias"], {})
+        # a anotação vale mesmo quando o estado da fila que conferiu já não existe
+        dados = self.estado_de("1")
+        dados["pendencias"] = {}
+        (self.da_fila("1") / "gerente.json").write_text(json.dumps(dados), encoding="utf-8")
+        self.gerente("acompanha", "--fila", "2")
+        self.espera_turnos()
+        self.assertEqual(len(self.chamadas("fila-conf-*")), 1)

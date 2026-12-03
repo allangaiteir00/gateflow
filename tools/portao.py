@@ -408,7 +408,7 @@ def estado_da_tarefa(comum, n):
     """(tarefa no estado do gerente, pasta da fila) da fila que abriu `n`: a com escopo primeiro. None sem
     fila no repositório; KeyError quando nenhuma fila abriu a tarefa."""
     pastas = sorted(p.parent for p in (Path(comum) / "gateflow" / "filas").glob("*/gerente.json"))
-    if (Path(comum) / "gateflow" / "gerente.json").is_file():
+    if not pastas and (Path(comum) / "gateflow" / "gerente.json").is_file():
         pastas.append(Path(comum) / "gateflow")  # a fila única da versão anterior, ainda não migrada
     if not pastas:
         return None

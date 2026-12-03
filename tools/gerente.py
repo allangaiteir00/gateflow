@@ -585,7 +585,8 @@ class Gerente:
             with self.registro.trava():
                 self.fila.abriu(n, sessao)
         except SystemExit:
-            self.nao_abriu(n, "o registro da fila recusou")
+            if not self.fila.de_outra(n):  # a outra fila que a reservou primeiro não é falha desta
+                self.nao_abriu(n, "o registro da fila recusou")
             return
         with self.estado.trava() as d:
             d["tarefas"][str(n)] = {"sessao": sessao, "pasta": str(pasta), "dono": "programa", "turnos": [],
@@ -811,13 +812,24 @@ class Gerente:
         return all(self.fila.cumprida(n) for n in item.esperas) and em_curso < self.registro.dados["limite"]
 
     def de_outras(self):
-        """As conferências que as outras filas já enviaram."""
-        enviadas = {}
+        """As conferências que as outras filas já enviaram, inclusive as filas que já foram apagadas."""
+        enviadas = {chave: {} for chave, nome in (le_json(self.registro.raiz / "conferencias.json") or {}).items()
+                    if nome != self.nome}
         for nome in nomes(self.registro.raiz):
             if nome != self.nome:
                 outras = (le_json(self.registro.raiz / nome / "gerente.json") or {}).get("pendencias")
                 enviadas.update(outras if isinstance(outras, dict) else {})
         return enviadas
+
+    def anota_conferencia(self, chave, nome):
+        """Com a trava das reservas: de qual fila é a conferência. A anotação fica quando a pasta da fila some."""
+        arquivo = self.registro.raiz / "conferencias.json"
+        todas = le_json(arquivo) or {}
+        if nome:
+            todas[chave] = nome
+        elif todas.get(chave) == self.nome:
+            del todas[chave]
+        grava_json(arquivo, todas)
 
     def confere(self, chave, a):
         marca = hashlib.sha1(chave.encode()).hexdigest()[:8]
@@ -839,6 +851,7 @@ class Gerente:
             if chave in d["pendencias"] or chave in self.de_outras():
                 return
             d["pendencias"][chave] = conferencia
+            self.anota_conferencia(chave, self.nome)
         certo, erro = tenta("worktree", "add", "--quiet", "--detach", str(pasta), self.fila.ref)
         if certo:
             with self.estado.trava() as d:
@@ -856,9 +869,10 @@ class Gerente:
         pasta = Path(conferencia["pasta"])
         if pasta.exists() and not sessao_aberta(conferencia["sessao"], pasta):
             tenta("worktree", "remove", str(pasta))
-        with self.estado.trava() as d:
+        with travado(self.registro.raiz / "reservas"), self.estado.trava() as d:
             if d["pendencias"].get(chave, {}).get("sessao") == conferencia["sessao"]:
                 del d["pendencias"][chave]
+                self.anota_conferencia(chave, None)
 
     def colhe_conferencia(self, chave, parada=None):
         with self.estado.trava() as d:
