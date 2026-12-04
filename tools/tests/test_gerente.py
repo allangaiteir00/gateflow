@@ -1268,7 +1268,7 @@ class DepoisDoMerge(CasoGerente):
 
         self.mergeia(ramo)
         self.prs.clear()
-        self.pr(52, "Closes #2", estado="OPEN", cabeca=ramo, ponta=sha)
+        self.pr(52, "Closes #2", cabeca=ramo, ponta=sha)
         saida = self.gerente("acompanha")
         self.assertIn("#2 entregue", saida)
         self.assertEqual([c["pasta"] for c in self.chamadas()], ["fila-2", "fila-2", "fila-3"])

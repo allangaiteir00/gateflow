@@ -13,13 +13,14 @@ O texto vai pela entrada padrão e chega à tarefa sem mudança. `--teto USD` au
 | assumida pelo dev, com a sessão aberta em outro lugar | recusa e diz o motivo; nada é guardado | 1 |
 | não aberta pelo programa, já entregue, sem worktree ou com o teto no fim | recusa e diz o motivo; nada é guardado | 1 |
 | texto vazio | recusa | 1 |
-| o turno não pôde ser aberto (erro ao chamar o `claude`) | a mensagem fica guardada | 2 |
+| o turno não pôde ser aberto (erro ao chamar o `claude`, ou a sessão foi aberta no instante do envio) | a mensagem fica guardada e aparece em `esperando`: não envie de novo | 2 |
 
 Regras da entrega:
 - **Uma mensagem por turno, na ordem de envio.** Os textos não são juntados. A segunda espera o turno da primeira acabar.
 - **Guardada em disco antes de qualquer entrega**, no `gerente.json` da fila: fechar o programa não perde a mensagem.
 - **Quem entrega a mensagem guardada** é o `acompanha` (a cada volta), o `inicia` e o próximo `mensagem`. Sem nenhum deles rodando, ela espera.
 - A que não pôde ser entregue (teto no fim, sessão aberta em outro lugar, worktree removido) continua guardada, com um aviso na saída, e as seguintes esperam atrás dela. Resolvido o motivo, a próxima volta entrega.
+- A mensagem guardada com o turno rodando continua guardada se o dev assumir a tarefa e abrir a sessão antes da entrega: ela chega quando a sessão fechar. Ainda não há como cancelar uma mensagem em espera.
 - A parada de um turno que tem mensagem na espera aparece na saída, mas não acorda o chat da fila: a mensagem seguinte já responde.
 
 ### A mensagem não libera a PR

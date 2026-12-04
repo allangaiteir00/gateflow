@@ -18,6 +18,8 @@ fechar a sessão e depois não poder mais falar com ela pelo painel obrigaria a 
   da tarefa.
 - **Com a sessão aberta, recusa e diz o motivo.** A mensagem não é guardada: o dev responde na sessão, ou a fecha e
   envia de novo.
+- **A mensagem que já estava guardada não se perde.** Enviada com o turno rodando, ela espera mesmo que o dev assuma
+  a tarefa e abra a sessão antes da entrega, e chega quando a sessão fechar. O `conversa` a mostra em `esperando`.
 - **A tarefa continua sendo do dev.** A mensagem não devolve a tarefa ao programa: o `responde`, o `abrir` e as
   retomadas automáticas (atualizar a branch, conferências) seguem recusando a tarefa assumida.
 - **Só a mensagem do dev faz isso.** Quem escreve o texto é ele; o programa só entrega.
@@ -29,10 +31,12 @@ fechar a sessão e depois não poder mais falar com ela pelo painel obrigaria a 
 - **Manter a regra da 0008 e recusar sempre:** o painel não serviria para a tarefa que o dev abriu uma vez.
 - **Devolver a tarefa ao programa na primeira mensagem:** o dev perderia, sem pedir, o que ganhou ao assumir (o
   programa voltaria a retomar a sessão por conta própria).
-- **Guardar a mensagem enquanto a sessão está aberta:** ela chegaria depois, fora de hora, numa conversa que o dev já
+- **Aceitar e guardar a mensagem enviada com a sessão já aberta:** ela chegaria depois, fora de hora, numa conversa que o dev já
   levou adiante na sessão.
 
 ## Limites
 - O registro de sessão viva não é contrato publicado do Claude Code (`docs/architecture.md`). Registro ilegível não
   segura a retomada: nesse caso a mensagem pode abrir um turno com a sessão aberta.
-- Entre a conferência e a abertura do turno há um intervalo curto em que o dev pode abrir a sessão.
+- Entre a conferência e a abertura do turno há um intervalo curto em que o dev pode abrir a sessão. Se a segunda
+  conferência a vir aberta, a mensagem fica guardada e o comando sai com 2.
+- A mensagem guardada pode chegar depois de o dev ter levado a conversa adiante na sessão; não há como cancelá-la.
