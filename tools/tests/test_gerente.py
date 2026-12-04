@@ -16,6 +16,9 @@ from unittest import mock
 from apoio import TOOLS
 from test_fila import URL, CasoFila
 
+sys.path.insert(0, str(TOOLS))
+import hello  # noqa: E402  (para trocar a janela do Windows Hello por uma resposta de ensaio)
+
 POPEN_REAL = subprocess.Popen
 WHICH_REAL = shutil.which
 FALSO = "claude-falso"
@@ -1164,6 +1167,188 @@ class PodeAbrir(CasoGerente):
         self.marca(2)
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_EXECPATH": str(self.tmp / "nao-existe")}):
             self.recusa_o_abrir("não consegui retomar #2", codigo=2)
+
+
+class AbrirComHello(PodeAbrir):
+    """O `abrir-hello <n>` do painel: quem confirma é o dev, na janela do Windows Hello."""
+
+    def setUp(self):
+        super().setUp()
+        self.pedidos = []  # o texto de cada janela aberta
+        self.durante = None  # o que acontece com a janela aberta
+        self.troca_hello("confirma", self._confirma)
+        self.troca_hello("no_windows", lambda: True)
+        self.resposta = hello.CONFIRMADO
+
+    def troca_hello(self, nome, falso):
+        troca = mock.patch.object(hello, nome, falso)
+        troca.start()
+        self.addCleanup(troca.stop)
+
+    def _confirma(self, mensagem, *prazo):
+        self.pedidos.append(mensagem)
+        if self.durante:
+            self.durante()
+        return self.resposta
+
+    def parada(self, *tarefas, evidencia=True):
+        saida = super().parada(*tarefas)
+        if evidencia:
+            for n in tarefas or (2,):
+                self.escreve(self.pasta(n), f"temp/evidencia/evidencia-{n}/RESUMO.md", "ok")
+        return saida
+
+    def recusa(self, *trechos, codigo=1, janelas=0, args=("abrir-hello", "2")):
+        chamadas = len(self.chamadas())
+        saida = self.gerente(*args, codigo=codigo)
+        for trecho in trechos:
+            self.assertIn(trecho, saida)
+        self.assertEqual(len(self.chamadas()), chamadas, "a sessão da tarefa foi retomada")
+        self.assertNotIn("envio", self.estado()["tarefas"]["2"])
+        self.assertEqual(len(self.pedidos), janelas)
+        self.pedidos.clear()
+        return saida
+
+    def test_confirmado_libera_como_o_abrir_e_sem_a_marca_do_portao(self):
+        self.parada()
+        self.roteiro("fila-2", parada="Nenhuma", estado="🔵 Coding")
+        saida = self.gerente("abrir-hello", "2")
+        self.espera_turnos()
+        self.assertIn("#2 liberada pelo Windows Hello para abrir a PR da branch feat/2-algo", saida)
+        (janela,) = self.pedidos
+        for trecho in ("tarefa #2", "branch feat/2-algo", "PR contra develop"):
+            self.assertIn(trecho, janela)
+        primeira, segunda = self.chamadas("fila-2")
+        self.assertEqual((primeira["envio"], segunda["envio"]), (None, "2:feat/2-algo:develop"))
+        self.assertEqual(segunda["sessao"], primeira["sessao"])
+        self.assertIn("--resume", segunda["args"])
+        proibidos = segunda["args"][segunda["args"].index("--disallowedTools") + 1:]
+        self.assertEqual(proibidos, ["Bash(gh pr merge:*)", "PowerShell(gh pr merge:*)"])
+        # o mesmo pedido que o `abrir` do chat faz à sessão
+        self.gerente("responde", "2", "volte à parada")
+        self.espera_turnos()
+        self.roteiro("fila-2", parada="pode abrir", estado="🔵 Coding")
+        self.gerente("responde", "2", "pare de novo")
+        self.espera_turnos()
+        self.gerente("acompanha")
+        self.libera_o_envio()
+        self.assertEqual(self.chamadas("fila-2")[-1]["pedido"], segunda["pedido"])
+
+    def test_sem_a_confirmacao_nada_e_liberado(self):
+        self.parada()
+        for resposta in (hello.CANCELADO, hello.INDISPONIVEL, hello.SEM_RESPOSTA, hello.ERRO, "", None, True,
+                         "Confirmado"):
+            with self.subTest(resposta):
+                self.resposta = resposta
+                self.recusa("o Windows Hello não confirmou", "#2 não foi liberada", janelas=1)
+
+    def test_nenhuma_variavel_opcao_ou_arquivo_vale_pela_confirmacao(self):
+        self.parada()
+        self.resposta = hello.CANCELADO
+        tarefa = self.estado()["tarefas"]["2"]
+        visto = {"sessao": tarefa["sessao"], "turno": tarefa["turnos"][-1]["k"], "ramo": "feat/2-algo"}
+        ambiente = {"GATEFLOW_ENVIO": "2:feat/2-algo:develop", "GATEFLOW_PORTOES": "0", "GATEFLOW_HELLO": "confirmado"}
+        with mock.patch.dict(os.environ, ambiente):
+            self.marca(2)
+            for nome in ("hello-2.json", "abrir-hello-2.json", "confirmado-2.json"):
+                self.escreve(self.raiz, f".git/gateflow/{nome}", json.dumps({**visto, "resultado": "confirmado"}))
+            self.recusa("o Windows Hello não confirmou", janelas=1)
+        for opcao in ("--confirmado", "--sim", "--sem-hello", "--hello=confirmado"):
+            with self.subTest(opcao):
+                self.recusa(codigo=2, args=("abrir-hello", "2", opcao))
+
+    def test_cada_confirmacao_vale_uma_vez(self):
+        self.parada()
+        self.roteiro("fila-2", parada="pode abrir", estado="🔵 Coding")
+        self.gerente("abrir-hello", "2")
+        self.espera_turnos()
+        self.gerente("acompanha")
+        self.assertEqual(len(self.pedidos), 1)
+        self.resposta = hello.CANCELADO
+        chamadas = len(self.chamadas())
+        self.assertIn("o Windows Hello não confirmou", self.gerente("abrir-hello", "2", codigo=1))
+        self.assertEqual((len(self.pedidos), len(self.chamadas())), (2, chamadas))
+
+    def test_tarefa_que_andou_com_a_janela_aberta_e_recusada(self):
+        """O dev confirma uma janela antiga: a tarefa já recebeu outra resposta e parou de novo, em outro turno."""
+        self.parada()
+
+        def anda():
+            self.durante = None
+            self.roteiro("fila-2", parada="pode abrir", estado="🔵 Coding")
+            self.gerente("responde", "2", "mude o nome antes")
+            self.espera_turnos()
+            self.gerente("acompanha")
+            self.assertTrue(self.estado()["tarefas"]["2"]["parada"]["abrir"])
+
+        self.durante = anda
+        saida = self.gerente("abrir-hello", "2", codigo=1)
+        self.assertIn("#2 andou enquanto a janela estava aberta", saida)
+        self.assertEqual([c["envio"] for c in self.chamadas("fila-2")], [None, None])
+        self.assertNotIn("envio", self.estado()["tarefas"]["2"])
+
+    def test_branch_trocada_com_a_janela_aberta_e_recusada(self):
+        self.parada()
+        plano = self.pasta(2) / "temp" / "plano-2.md"
+
+        def troca():
+            plano.write_text(plano.read_text(encoding="utf-8").replace("feat/2-algo", "feat/2-outra"),
+                             encoding="utf-8")
+
+        self.durante = troca
+        self.recusa("#2 andou enquanto a janela estava aberta", janelas=1)
+
+    def test_turno_rodando_com_a_janela_aberta_e_recusado(self):
+        self.parada()
+
+        def responde():
+            self.roteiro("fila-2", dorme=5)
+            self.gerente("responde", "2", "mude")
+
+        self.durante = responde
+        self.assertIn("turno rodando", self.gerente("abrir-hello", "2", codigo=1))
+        self.assertIsNone(self.chamadas("fila-2")[-1]["envio"])
+
+    def test_bloqueio_do_portao_recusa_antes_da_janela(self):
+        self.parada(evidencia=False)
+        self.recusa("abrir da tarefa 2 (branch feat/2-algo) barrado", "falta a evidência", "#2 não foi liberada")
+
+    def test_sem_conseguir_conferir_os_bloqueios_recusa(self):
+        self.parada()
+        plano = self.pasta(2) / "temp" / "plano-2.md"
+        plano.write_text(plano.read_text(encoding="utf-8").replace("feat/2-algo", "-x"), encoding="utf-8")
+        self.recusa("não consegui conferir os bloqueios de #2 (RuntimeError)", "nada foi liberado", codigo=2)
+
+    def test_fora_do_windows_recusa_sem_janela(self):
+        self.parada()
+        self.troca_hello("no_windows", lambda: False)
+        self.recusa("só existe no Windows", "`abrir 2`")
+
+    def test_recusa_o_que_o_abrir_recusa(self):
+        self.abre(2)  # parada em "implemento?"
+        self.recusa('não está parada em "pode abrir"')
+        self.roteiro("fila-2", parada="pode abrir?", estado="🔵 Coding")
+        self.gerente("responde", "2", "siga")
+        self.espera_turnos()
+        self.gerente("acompanha")
+        self.escreve(self.pasta(2), "temp/evidencia/evidencia-2/RESUMO.md", "ok")
+        for args in (("abrir-hello", "2", "--base", "main"), ("--base", "main", "abrir-hello", "2")):
+            with self.subTest(args):
+                self.recusa("usa a base da fila", args=args)
+        for numero in ("+2", "0_2", " 2"):
+            with self.subTest(numero):
+                self.recusa(codigo=2, args=("abrir-hello", numero))
+        arquivo = self.sessao_viva(pasta=self.pasta(2))
+        self.recusa("está aberta em outro lugar")
+        arquivo.unlink()
+        self.gerente("sessao", "2")
+        self.recusa("é sua")
+
+    def test_o_abrir_do_chat_nao_abre_janela(self):
+        self.parada()
+        self.libera_o_envio()
+        self.assertEqual(self.pedidos, [])
+        self.assertEqual(self.chamadas("fila-2")[-1]["envio"], "2:feat/2-algo:develop")
 
 
 class DepoisDoMerge(CasoGerente):

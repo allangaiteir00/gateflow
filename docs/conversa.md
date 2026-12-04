@@ -24,7 +24,7 @@ Regras da entrega:
 - A parada de um turno que tem mensagem na espera aparece na saída, mas não acorda o chat da fila: a mensagem seguinte já responde.
 
 ### A mensagem não libera a PR
-Texto como "pode abrir" é só texto. O envio continua sendo liberado apenas pelo `abrir <n>`, com a pergunta do portão ([decisão 0009](decisions/0009-uma-confirmacao-para-abrir-a-pr-na-fila.md)). O turno aberto por mensagem não leva a liberação e roda com `git push`, `gh pr create` e `gh pr merge` proibidos. Como no `responde`, a mensagem enviada antes de a PR existir retira a liberação que um `abrir` anterior deu. Com a PR da tarefa já aberta, a liberação é mantida, para o ajuste pedido chegar à PR.
+Texto como "pode abrir" é só texto. O envio continua sendo liberado apenas pelo `abrir <n>`, com a pergunta do portão ([decisão 0009](decisions/0009-uma-confirmacao-para-abrir-a-pr-na-fila.md)), ou pelo `abrir-hello <n>`, com a confirmação do dev no Windows Hello ([decisão 0013](decisions/0013-liberar-pelo-painel-com-windows-hello.md)). O turno aberto por mensagem não leva a liberação e roda com `git push`, `gh pr create` e `gh pr merge` proibidos. Como no `responde`, a mensagem enviada antes de a PR existir retira a liberação que um `abrir` anterior deu. Com a PR da tarefa já aberta, a liberação é mantida, para o ajuste pedido chegar à PR.
 
 ## Ler: `conversa <n> --json`
 Só lê arquivos do disco: não consulta o GitHub, não chama modelo e não grava nada. Pode ser chamado a cada poucos segundos. Com `--fila <nome>`, procura só nela. Sem o `--json`, saída 2. Tarefa que o programa não abriu: saída 1. Registro ilegível: saída 2.

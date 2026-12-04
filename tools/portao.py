@@ -9,6 +9,8 @@ Na fila, o `gerente.py abrir <n>` é conferido do mesmo jeito: a confirmação d
 sessão que o programa retoma leva GATEFLOW_ENVIO=<n>:<branch>:<base>. Com ela o portão se cala quando tudo
 na linha é `git push -u origin <branch>:<branch>`, sem forçar, ou a PR dessa branch contra essa base, e nada
 tem bloqueio.
+O `gerente.py abrir-hello <n>` é do painel, fora do Claude Code: vindo de uma sessão, é negado, para a IA não
+abrir a janela do Windows Hello diante do dev (docs/decisions/0013).
 GATEFLOW_PORTOES=0 desliga. Trava contra descuido, não contra quem quer passar: alias, script e
 `bash -c` não são lidos.
 """
@@ -276,8 +278,8 @@ def so_a_branch(acao, ramo, base):
     return [r.removeprefix("refs/heads/") for r in simples.split(":")] == [ramo, ramo]
 
 
-def pedido_de_abrir(nome, args):
-    """O número da tarefa num `gerente.py abrir <n>`, ou None."""
+def pedido_ao_gerente(nome, args):
+    """Os argumentos soltos de uma chamada do `gerente.py`, ou None."""
     if nome != "gerente.py":
         if not re.fullmatch(r"py(thon)?[\d.]*", nome):
             return None
@@ -285,7 +287,11 @@ def pedido_de_abrir(nome, args):
         if i is None:
             return None
         args = args[i + 1:]
-    soltos = opcoes(args, {"--base", "--teto"})[1]
+    return opcoes(args, {"--base", "--teto"})[1]
+
+
+def pedido_de_abrir(soltos):
+    """O número da tarefa num `gerente.py abrir <n>`, ou None."""
     achado = re.fullmatch(r"#?(\d+)", soltos[1]) if soltos[:1] == ["abrir"] and soltos[1:] else None
     return str(int(achado[1])) if achado else None
 
@@ -338,8 +344,11 @@ def acoes(comando, ps, pasta):
             achadas.append({"tipo": "gh pr create", "pasta": pasta, "ramos": [ramo or None], "base": base,
                             "corpo": marcas.get("--body-file"),
                             "simples": None if outro else cabeca})
-        elif tarefa := pedido_de_abrir(nome, args):
-            achadas.append({"tipo": "abrir", "pasta": pasta, "tarefa": tarefa})
+        elif (soltos := pedido_ao_gerente(nome, args)) is not None:
+            if "abrir-hello" in soltos[:2]:  # o segundo é o subcomando quando o valor do `--fila` vem antes
+                achadas.append({"tipo": "abrir-hello", "pasta": pasta})
+            elif tarefa := pedido_de_abrir(soltos):
+                achadas.append({"tipo": "abrir", "pasta": pasta, "tarefa": tarefa})
     return achadas
 
 
@@ -470,6 +479,11 @@ def decide(entrada):
     achadas = acoes(comando, ferramenta == "PowerShell", pasta)
     passam = 0  # envios que são o liberado e não têm bloqueio
     for acao in achadas:
+        if acao["tipo"] == "abrir-hello":
+            respostas.setdefault("deny", []).append(
+                "o `abrir-hello` é do painel, fora do Claude Code: aqui a janela do Windows Hello seria aberta "
+                "pela IA. No chat da fila, o \"pode abrir\" é o `abrir <n>`.")
+            continue
         if acao["tipo"] == "abrir":
             if conferido := confere_abrir(acao, limite):
                 decisao, texto, anotar = conferido
