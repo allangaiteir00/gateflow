@@ -1,5 +1,6 @@
 """O gerenciador com um `claude` falso (um processo de verdade) e o git de verdade."""
 import contextlib
+import io
 import json
 import os
 import re
@@ -1866,3 +1867,216 @@ class Situacao(CasoGerente):
         self.segurados = False
         self.gerente("acompanha")
         self.assertEqual(vistas, [True])
+
+
+class Conversa(CasoGerente):
+    """`mensagem <n>` e `conversa <n> --json`: o dev fala com a tarefa por um programa."""
+
+    def mensagem(self, n, texto, *args, codigo=0):
+        """O texto vai pela entrada padrão, como o painel envia."""
+        entrada = io.TextIOWrapper(io.BytesIO(texto.encode("utf-8")), encoding="utf-8")
+        with mock.patch.object(sys, "stdin", entrada):
+            return self.gerente("mensagem", str(n), "-", *args, codigo=codigo)
+
+    def conversa(self, n, *args):
+        """A saída lida como JSON; a chamada não consulta o GitHub, não abre turno nem muda arquivo."""
+        filas = self.raiz / ".git" / "gateflow"
+        antes = {a: a.read_bytes() for a in sorted(filas.rglob("*")) if a.is_file()}
+        consultas, chamadas = len(self.chamadas_gh), len(self.chamadas())
+        dados = json.loads(self.gerente("conversa", str(n), "--json", *args))
+        self.assertEqual(len(self.chamadas_gh), consultas)
+        self.assertEqual(len(self.chamadas()), chamadas)
+        self.assertEqual({a: a.read_bytes() for a in sorted(filas.rglob("*")) if a.is_file()}, antes)
+        self.assertEqual(set(dados), {"versao", "numero", "fila", "rodando", "mensagens", "esperando"})
+        return dados
+
+    def roda_segurada(self, n=2):
+        """A tarefa aberta, com o primeiro turno esperando o `segue`."""
+        self.segura(n, ["⚪ Planning", "ler a issue"])
+        self.epic(1, n)
+        self.gerente("inicia", "1")
+        self.espera_plano(n, "ler a issue")
+
+    def test_tarefa_parada_recebe_o_texto_sem_mudanca_na_mesma_sessao(self):
+        self.abre(2)
+        texto = "  troque a opção B:\r\n\n- ação já\n\"aspas\" e $HOME\n"
+        saida = self.mensagem(2, texto)
+        self.espera_turnos()
+        self.assertIn("mensagem entregue a #2 · teto restante US$ 14,75", saida)
+        primeira, segunda = self.chamadas("fila-2")
+        self.assertEqual(segunda["pedido"], texto)
+        self.assertEqual(segunda["sessao"], primeira["sessao"])
+        self.assertIn("--resume", segunda["args"])
+        self.assertNotIn("mensagens", [c for c, v in self.estado()["tarefas"]["2"].items() if v])
+
+    def test_mensagem_vazia_ou_para_tarefa_que_o_programa_nao_abriu_e_recusada(self):
+        self.abre(2)
+        self.assertIn("mensagem vazia", self.mensagem(2, " \n", codigo=1))
+        self.assertIn("#9 não foi aberta pelo programa", self.gerente("mensagem", "9", "oi", codigo=1))
+        self.assertEqual(len(self.chamadas()), 1)
+
+    def test_com_o_turno_rodando_as_mensagens_ficam_guardadas_e_chegam_uma_por_turno_na_ordem(self):
+        self.roda_segurada()
+        self.assertIn("mensagem guardada para #2", self.mensagem(2, "primeira"))
+        saida = self.gerente("mensagem", "2", "segunda")  # outro processo do programa: a primeira está no disco
+        self.assertIn("(2 na espera)", saida)
+        self.assertEqual([m["texto"] for m in self.estado()["tarefas"]["2"]["mensagens"]], ["primeira", "segunda"])
+        self.assertEqual(len(self.chamadas()), 1)
+        self.solta_turnos()
+        saida = self.gerente("acompanha")
+        self.assertEqual([c["pedido"] for c in self.chamadas("fila-2")[1:]], ["primeira", "segunda"])
+        self.assertEqual(saida.count("mensagem entregue a #2"), 2)
+        self.assertEqual(self.estado()["tarefas"]["2"]["mensagens"], [])
+        self.assertIn("com você: #2 (implemento?)", saida)
+        self.assertEqual(len(self.estado()["tarefas"]["2"]["turnos"]), 3)
+
+    def test_mensagem_que_nao_da_para_entregar_avisa_e_continua_guardada_na_frente_da_nova(self):
+        self.segura(2, ["⚪ Planning", "ler a issue"], custo=15.0)
+        self.epic(1, 2)
+        self.gerente("inicia", "1")
+        self.espera_plano(2, "ler a issue")
+        self.mensagem(2, "antiga")
+        self.solta_turnos()
+        saida = self.gerente("acompanha")
+        self.assertIn("#2 · mensagem não entregue, continua guardada (1 na espera): o teto de #2 acabou", saida)
+        self.assertEqual(len(self.chamadas()), 1)
+        self.assertIn("o teto de #2 acabou", self.mensagem(2, "nova", codigo=1))
+        self.assertEqual([m["texto"] for m in self.estado()["tarefas"]["2"]["mensagens"]], ["antiga"])
+        self.roteiro("fila-2", custo=16.0)
+        self.assertIn("espera as 1 enviada(s) antes dela", self.mensagem(2, "nova", "--teto", "20"))
+        self.espera_turnos()
+        self.assertEqual(self.chamadas("fila-2")[1]["pedido"], "antiga")
+        self.assertEqual([m["texto"] for m in self.estado()["tarefas"]["2"]["mensagens"]], ["nova"])
+
+    def test_tarefa_assumida_e_retomada_se_a_sessao_nao_esta_aberta_e_recusada_se_esta(self):
+        self.abre(2)
+        self.gerente("sessao", "2")
+        sessao = self.chamadas()[0]["sessao"]
+        for dados in ({"sessao": sessao}, {"pasta": self.pasta(2)}):
+            arquivo = self.sessao_viva(**dados)
+            self.assertIn("a sessão de #2 está aberta em outro lugar", self.mensagem(2, "oi", codigo=1))
+        self.assertEqual(len(self.chamadas()), 1)
+        self.assertFalse(self.estado()["tarefas"]["2"].get("mensagens"))
+        arquivo.unlink()
+        self.mensagem(2, "oi de novo")
+        self.espera_turnos()
+        segunda = self.chamadas("fila-2")[1]
+        self.assertEqual((segunda["pedido"], segunda["sessao"]), ("oi de novo", sessao))
+        self.assertEqual(self.estado()["tarefas"]["2"]["dono"], "dev")
+        self.gerente()
+        self.assertIn("é sua", self.gerente("responde", "2", "sim", codigo=1))
+
+    def test_mensagem_guardada_para_tarefa_assumida_espera_a_sessao_fechar(self):
+        self.roda_segurada()
+        self.mensagem(2, "quando parar")
+        self.gerente("sessao", "2", "--para")
+        self.solta_turnos()
+        arquivo = self.sessao_viva(pasta=self.pasta(2))
+        self.assertIn("mensagem não entregue, continua guardada (1 na espera): a sessão de #2 está aberta",
+                      self.gerente("inicia", "1"))
+        self.assertEqual(len(self.chamadas()), 1)
+        arquivo.unlink()
+        self.assertIn("mensagem entregue a #2", self.gerente("inicia", "1"))
+        self.espera_turnos()
+        self.assertEqual(self.chamadas("fila-2")[1]["pedido"], "quando parar")
+
+    def test_pode_abrir_por_mensagem_nao_libera_push_nem_pr(self):
+        self.roteiro("fila-2", estado="🔵 Coding", parada="pode abrir")
+        self.assertIn("abrir a PR: `abrir 2`", self.abre(2))
+        os.environ["GATEFLOW_PORTOES"] = "0"  # nem com o portão desligado
+        self.mensagem(2, "pode abrir")
+        self.espera_turnos()
+        chamada = self.chamadas("fila-2")[1]
+        self.assertEqual((chamada["pedido"], chamada["envio"]), ("pode abrir", None))
+        proibidos = chamada["args"][chamada["args"].index("--disallowedTools") + 1:]
+        for comando in ("git push", "gh pr create", "gh pr merge"):
+            self.assertIn(f"Bash({comando}:*)", proibidos)
+            self.assertIn(f"PowerShell({comando}:*)", proibidos)
+        self.gerente()
+        tarefa = self.estado()["tarefas"]["2"]
+        self.assertNotIn("envio", tarefa)
+        self.assertTrue(tarefa["parada"]["abrir"])  # continua esperando o `abrir`, com a pergunta do portão
+        del os.environ["GATEFLOW_PORTOES"]
+        self.assertIn("o portão não perguntou ao dev", self.gerente("abrir", "2", codigo=1))
+
+    def test_com_a_pr_aberta_a_mensagem_mantem_a_liberacao_que_o_abrir_deu(self):
+        self.roteiro("fila-2", estado="🔵 Coding", parada="pode abrir")
+        self.abre(2)
+        self.marca(2)
+        self.roteiro("fila-2", estado="🟡 Human Review", parada="nenhuma")
+        self.gerente("abrir", "2")
+        self.espera_turnos()
+        ramo, sha = self.trabalha(2)
+        self.pr(52, "Closes #2", estado="OPEN", cabeca=ramo, ponta=sha)
+        self.mensagem(2, "corrija o título")
+        self.espera_turnos()
+        chamada = self.chamadas("fila-2")[2]
+        self.assertEqual(chamada["envio"], f"2:{ramo}:develop")
+        self.assertNotIn("Bash(git push:*)", chamada["args"])
+
+    def test_conversa_traz_em_ordem_o_que_o_dev_enviou_o_que_a_tarefa_respondeu_e_o_que_espera(self):
+        self.abre(2)
+        self.roteiro("fila-2", texto="RESPOSTA\nem duas linhas", parada="e agora?")
+        self.mensagem(2, "um\r\ndois")
+        self.espera_turnos()
+        self.segura(2, ["⚪ Planning", "pensando"])
+        self.gerente("responde", "2", "pelo chat da fila")
+        self.espera_plano(2, "pensando")
+        self.mensagem(2, "esta espera")
+        self.mensagem(2, "e esta também")
+        dados = self.conversa(2)
+        self.assertEqual((dados["versao"], dados["numero"], dados["fila"], dados["rodando"]), (1, 2, "1", True))
+        vistas = [(m["de"], m["turno"], m["texto"]) for m in dados["mensagens"]]
+        self.assertEqual(vistas[1:], [
+            ("tarefa", 1, "TEXTO-DA-TAREFA"), ("dev", 2, "um\r\ndois"), ("tarefa", 2, "RESPOSTA\nem duas linhas"),
+            ("dev", 3, "pelo chat da fila")])
+        self.assertEqual(vistas[0][:2], ("programa", 1))
+        self.assertIn("/gateflow:start 2", vistas[0][2])
+        for m in dados["mensagens"]:
+            self.assertEqual(set(m), {"de", "texto", "quando", "turno"} | ({"erro"} if m["de"] == "tarefa" else set()))
+            self.assertRegex(m["quando"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual([m["erro"] for m in dados["mensagens"] if m["de"] == "tarefa"], [False, False])
+        self.assertEqual([m["texto"] for m in dados["esperando"]], ["esta espera", "e esta também"])
+        self.assertEqual(set(dados["esperando"][0]), {"texto", "quando"})
+        self.assertEqual(self.conversa(2, "--fila", "1"), dados)
+
+    def test_conversa_de_turno_sem_resultado_de_turno_antigo_e_de_resposta_longa(self):
+        self.roteiro("fila-2", sem_resultado=True)
+        self.abre(2)
+        self.roteiro("fila-2", texto="x" * 70000)  # o resultado não cabe no fim da saída que é lido primeiro
+        self.gerente("responde", "2", "siga")
+        self.espera_turnos()
+        self.gerente()
+        dados = self.estado()
+        for turno in dados["tarefas"]["2"]["turnos"]:
+            del turno["de"]  # gravado antes de o campo existir
+        self.grava_estado(dados)
+        mensagens = self.conversa(2)["mensagens"]
+        self.assertEqual([(m["de"], m["turno"]) for m in mensagens],
+                         [("programa", 1), ("tarefa", 1), ("dev", 2), ("tarefa", 2)])
+        self.assertEqual((mensagens[1]["texto"], mensagens[1]["erro"]), (None, True))
+        self.assertEqual((len(mensagens[3]["texto"]), mensagens[3]["erro"]), (70000, False))
+
+    def test_conversa_de_tarefa_que_o_programa_nao_abriu_ou_sem_o_json_e_recusada(self):
+        self.assertIn("#2 não foi aberta pelo programa", self.gerente("conversa", "2", "--json", codigo=1))
+        self.assertFalse((self.raiz / ".git" / "gateflow").exists())
+        self.abre(2)
+        self.assertIn("#3 não foi aberta pelo programa", self.gerente("conversa", "3", "--json", codigo=1))
+        self.assertIn("#2 não foi aberta pelo programa",
+                      self.gerente("conversa", "2", "--json", "--fila", "7", codigo=1))
+        self.gerente("conversa", "2", codigo=2)
+
+    def test_sem_pr_aberta_a_mensagem_retira_a_liberacao_que_o_abrir_deu(self):
+        self.roteiro("fila-2", estado="🔵 Coding", parada="pode abrir")
+        self.abre(2)
+        self.marca(2)
+        self.roteiro("fila-2", estado="🔵 Coding", parada="o push falhou")
+        self.gerente("abrir", "2")
+        self.espera_turnos()
+        self.assertIsNotNone(self.chamadas("fila-2")[1]["envio"])
+        self.mensagem(2, "mude o texto do botão")
+        self.espera_turnos()
+        chamada = self.chamadas("fila-2")[2]
+        self.assertIsNone(chamada["envio"])
+        self.assertIn("Bash(git push:*)", chamada["args"][chamada["args"].index("--disallowedTools") + 1:])
+        self.assertNotIn("envio", self.estado()["tarefas"]["2"])
