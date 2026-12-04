@@ -154,6 +154,8 @@ Um hook do plugin (`tools/portao.py`) age sobre `git push` e `gh pr create` pedi
 
 Na fila, ele lê também o `gerente.py abrir <tarefa>`: com bloqueio, nega; sem bloqueio, pede a sua confirmação, que vale pelo "pode abrir". Autorizado, o programa retoma a sessão da tarefa com `GATEFLOW_ENVIO=<tarefa>:<branch>:<base>`, e ali o portão fica calado quando tudo na linha é `git push -u origin <branch>:<branch>`, sem forçar, ou `gh pr create --head <branch> --base <base>`, sem bloqueio; os envios de correção da mesma PR passam do mesmo jeito, e o `gh pr merge` fica fora dessa sessão. Quem puser a variável à mão desliga a pergunta para aquela tarefa e branch ([decisão 0009](docs/decisions/0009-uma-confirmacao-para-abrir-a-pr-na-fila.md)).
 
+Fora do chat, um programa (o painel) libera a mesma parada com `gerente.py abrir-hello <tarefa>`: os bloqueios são os mesmos, e a confirmação é sua, na janela do Windows Hello, que diz a tarefa e a branch. Sem ela nada é liberado; só existe no Windows, e dentro de uma sessão do Claude Code o portão nega esse comando ([decisão 0013](docs/decisions/0013-liberar-pelo-painel-com-windows-hello.md)).
+
 Para desligar, ponha `"env": {"GATEFLOW_PORTOES": "0"}` no `.claude/settings.json` do projeto ou do usuário (`.claude/settings.local.json` vale só para você naquele projeto).
 
 ## Desenvolver o plugin

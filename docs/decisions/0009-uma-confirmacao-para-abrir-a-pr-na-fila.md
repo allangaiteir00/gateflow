@@ -1,6 +1,6 @@
 # 0009. Na fila, a confirmação do `abrir` vale pelo "pode abrir"
 
-Status: aceita · 2026-11-30
+Status: aceita · 2026-11-30 · substituída em parte pela [0013](0013-liberar-pelo-painel-com-windows-hello.md)
 
 Substitui em parte a [0008](0008-como-a-fila-abre-tarefas.md): quem responde o "pode abrir" na fila, e a alternativa
 "o portão aceitar uma aprovação gravada", que ela deixava para o caso de o dev pedir. Muda o que o portão fazia (#15).
