@@ -155,10 +155,18 @@ def tenta(*cmd, prazo=600):
 
 # processos
 
+def claude_do_usuario():
+    """Onde o instalador do Claude Code põe o executável; a pasta pode não estar no PATH."""
+    return Path.home() / ".local" / "bin" / ("claude.exe" if os.name == "nt" else "claude")
+
+
 def executavel():
     exe = os.environ.get("CLAUDE_CODE_EXECPATH") or shutil.which("claude")
     if not exe:
-        encerra(2, "não achei o `claude`: defina CLAUDE_CODE_EXECPATH ou ponha o executável no PATH")
+        local = claude_do_usuario()
+        if not local.is_file():
+            encerra(2, f"não achei o `claude`: procurei em CLAUDE_CODE_EXECPATH, no PATH e em {local}")
+        exe = str(local)
     if exe.lower().endswith((".cmd", ".bat")):
         # o `cmd.exe` reinterpreta os argumentos de um .cmd
         encerra(2, f"o `claude` achado é um script ({exe}); aponte CLAUDE_CODE_EXECPATH para o executável")
@@ -167,8 +175,11 @@ def executavel():
 
 def chamada_do_claude():
     """Como o dev chama o `claude` no PowerShell; no app ele pode não estar no PATH."""
-    exe = os.environ.get("CLAUDE_CODE_EXECPATH")
-    return "claude" if shutil.which("claude") or not exe else f'& "{exe}"'
+    if shutil.which("claude"):
+        return "claude"
+    local = claude_do_usuario()
+    exe = os.environ.get("CLAUDE_CODE_EXECPATH") or (str(local) if local.is_file() else "")
+    return f'& "{exe}"' if exe else "claude"
 
 
 def ambiente():

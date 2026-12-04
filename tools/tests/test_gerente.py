@@ -83,6 +83,8 @@ class CasoGerente(CasoFila):
         self.segurados = False
         self.adiante = 0
         self.claude_no_path = "claude"
+        self.falsos = {FALSO}
+        self.chamados = []
         monotonico, relogio = time.monotonic, time.time
         for alvo, falso in (("subprocess.Popen", self._popen), ("time.sleep", self._dorme),
                             ("shutil.which", self._which),
@@ -94,8 +96,9 @@ class CasoGerente(CasoFila):
         self.addCleanup(self.espera_turnos)
 
     def _popen(self, cmd, *args, **kwargs):
-        if cmd[0] != FALSO:
+        if cmd[0] not in self.falsos:
             return POPEN_REAL(cmd, *args, **kwargs)
+        self.chamados.append(cmd[0])
         processo = POPEN_REAL([sys.executable, str(self.falso / "claude.py"), *cmd[1:]], *args, **kwargs)
         self.filhos.append(processo)
         return processo
@@ -485,6 +488,43 @@ class Paradas(CasoGerente):
         self.abre(2)
         sessao = self.chamadas()[0]["sessao"]
         self.assertIn(f'& "{FALSO}" --resume {sessao}', self.gerente("sessao", "2"))
+
+    def claude_na_pasta_do_usuario(self):
+        local = self.escreve(self.casa, ".local/bin/claude.exe" if os.name == "nt" else ".local/bin/claude")
+        self.falsos.add(str(local))
+        return str(local)
+
+    def test_a_variavel_vale_antes_do_path_e_o_path_antes_da_pasta_do_usuario(self):
+        self.claude_no_path = "claude-do-path"
+        self.falsos.add(self.claude_no_path)
+        self.claude_na_pasta_do_usuario()
+        for com_variavel, esperado in ((True, FALSO), (False, "claude-do-path")):
+            if not com_variavel:
+                del os.environ["CLAUDE_CODE_EXECPATH"]
+            self.assertEqual(runpy.run_path(str(TOOLS / "gerente.py"))["executavel"](), esperado)
+        self.abre(2)
+        self.assertEqual(self.chamados, ["claude-do-path"])
+        self.assertIn('"; claude --resume ', self.gerente("sessao", "2"))
+
+    def test_claude_so_na_pasta_do_usuario_abre_a_tarefa_e_sai_no_comando_da_sessao(self):
+        del os.environ["CLAUDE_CODE_EXECPATH"]
+        self.claude_no_path = None
+        local = self.claude_na_pasta_do_usuario()
+        self.abre(2)
+        self.assertEqual(self.chamados, [local])
+        sessao = self.chamadas()[0]["sessao"]
+        saida = self.gerente("sessao", "2")
+        self.assertIn(f'"; & "{local}" --resume {sessao}\n', saida)
+        self.assertIn(f'"; & "{local}" --desktop --resume {sessao}\n', saida)
+
+    def test_sem_claude_em_lugar_nenhum_o_erro_diz_onde_procurou(self):
+        del os.environ["CLAUDE_CODE_EXECPATH"]
+        self.claude_no_path = None
+        self.epic(1, 2)
+        saida = self.gerente("inicia", "1", codigo=2)
+        self.assertIn("não achei o `claude`: procurei em CLAUDE_CODE_EXECPATH, no PATH e em "
+                      f"{self.casa / '.local' / 'bin' / 'claude'}", saida)
+        self.assertEqual(self.chamados, [])
 
     def test_numero_de_processo_reaproveitado_nao_e_o_turno(self):
         self.abre(2)
