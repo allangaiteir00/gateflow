@@ -1,6 +1,6 @@
 # Situação das filas em JSON
 
-`python tools/gerente.py situacao --json` imprime a situação de todas as filas com escopo do projeto. Com `--fila <nome>`, só a dela. É o que o painel lê.
+`python tools/gerente.py situacao --json` imprime a situação de todas as filas com escopo do projeto. Com `--fila <nome>`, só a dela. É o que o painel lê. Para falar com uma tarefa e ler o que ela respondeu, veja [`conversa.md`](conversa.md).
 
 O comando só lê arquivos do disco: não consulta o GitHub, não chama modelo e não grava nada. Pode ser chamado a cada 5 segundos.
 

@@ -9,6 +9,10 @@ que foi entregue. Não chama modelo para decidir nada.
                                                    (parada, entrega, pendência ou tarefa que mudou de estado
                                                    ou, depois de dois minutos, de etapa)
   python gerente.py responde <n> "texto" | -       a resposta do dev vai para a sessão da tarefa
+  python gerente.py mensagem <n> "texto" | -       a mensagem do dev para a tarefa, de um programa (o painel): com a
+                                                   tarefa parada, retoma a sessão, mesmo a que o dev assumiu, se
+                                                   ela não estiver aberta em outro lugar; rodando, fica guardada e
+                                                   é entregue quando o turno acaba, uma por turno, na ordem
   python gerente.py abrir <n> [--teto USD]         o "pode abrir": o portão pergunta ao dev e a sessão faz push e PR
   python gerente.py sessao <n> [--para]            a tarefa passa a ser do dev; mostra como abrir a sessão
                                                    (`--para` interrompe o turno que estiver rodando)
@@ -18,6 +22,8 @@ que foi entregue. Não chama modelo para decidir nada.
   python gerente.py encerra                        fecha a fila entregue; as pendências continuam registradas
   python gerente.py situacao --json                a situação de todas as filas, para o painel (docs/situacao.md):
                                                    só lê o que está gravado, sem GitHub, sem modelo e sem alterar
+  python gerente.py conversa <n> --json            as mensagens do dev, as respostas da tarefa e as mensagens que
+                                                   esperam entrega (docs/conversa.md); só lê, como o `situacao`
 Aceita --base e --fila <nome>. O projeto tem quantas filas o dev quiser, cada uma com escopo, estado,
 acompanhamento, título e resumo próprios: o `inicia` sem `--fila` cria uma fila nova (o nome é o menor número
 livre) e com `--fila <nome>` grava o escopo daquela. Sem `--fila`, o comando com número de tarefa vai para a fila
@@ -103,6 +109,7 @@ TITULO = 200  # caracteres do título inteiro
 SIMBOLO_DO_ESTADO = re.compile(r"^[\W_]+")  # o emoji que abre o estado do plano
 # vai no pedido que o programa monta: é o que separa a tarefa da fila da que o dev abre
 VERSAO_DA_SITUACAO = 1  # do formato de `situacao --json` (docs/situacao.md)
+VERSAO_DA_CONVERSA = 1  # do formato de `conversa --json` (docs/conversa.md)
 ESTADOS = ("rodando", "esperando", "perguntou", "liberar", "parou", "pr_aberta", "sua", "entregue")
 MERGE_DO_DEV = "PR aberta; o merge é seu"
 FALA = 300  # caracteres da última fala da tarefa
@@ -119,6 +126,8 @@ def proibidos(*comandos):
 
 PROIBIDO_NA_CONFERENCIA = proibidos("git push", "gh pr merge")
 PROIBIDO_NO_ENVIO = proibidos("gh pr merge")  # o "pode abrir" libera o push e a PR; o merge é do dev
+# a mensagem não libera envio, nem com o portão desligado: quem libera é o `abrir`
+PROIBIDO_NA_MENSAGEM = proibidos("git push", "gh pr create", "gh pr merge")
 # ignorado pelo git que se refaz sozinho: não segura o worktree
 REFAZ = {"__pycache__", "node_modules", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".cache"}
 # com `--plugin`, o instalado de mesmo nome sai de cena: sem isto é ele que a sessão carrega
@@ -447,8 +456,9 @@ class Gerente:
         """O último turno da tarefa ou da conferência ainda não foi colhido."""
         return bool(item["turnos"]) and "fim" not in item["turnos"][-1]
 
-    def inicia_turno(self, nome, item, pedido, teto, retoma=False, extra=()):
-        """Chamado com a trava do estado. Devolve o erro, ou None quando o processo abriu."""
+    def inicia_turno(self, nome, item, pedido, teto, retoma=False, extra=(), de="programa", enviada=None):
+        """Chamado com a trava do estado. Devolve o erro, ou None quando o processo abriu. `de` diz quem escreveu
+        o pedido (o programa ou o dev) e `enviada`, quando a mensagem que esperou o turno anterior foi enviada."""
         k = len(item["turnos"]) + 1
         pasta_dos_turnos = self.comum / "gateflow" / "turnos"
         pasta_dos_turnos.mkdir(parents=True, exist_ok=True)
@@ -481,7 +491,7 @@ class Gerente:
         item.pop("passo", None)  # a etapa fica: a tarefa parada continua na etapa em que parou
         item.pop("relato", None)  # o relato é da parada que a resposta acabou de encerrar
         item["turnos"].append({"k": k, "pid": processo.pid, "nasceu": nascimento(processo.pid), "saida": str(saida),
-                               "inicio": agora()})
+                               "inicio": agora(), "de": de, **({"enviada": enviada} if enviada else {})})
         item.pop("parada", None)
         return None
 
@@ -591,6 +601,7 @@ class Gerente:
                                f"- Gasto: {dinheiro(gasto)} de {dinheiro(teto)}", "", texto, ""])
             arquivo = self.guarda(n, f"parada-{k}.md", corpo)
             sessao = tarefa["sessao"]
+            responde_sozinha = bool(tarefa.get("mensagens"))  # a mensagem em espera já vai retomar a sessão
         if no_abrir:
             como = f'abrir a PR: `abrir {n}` · pedir mudança: `responde {n} "<o que mudar>"` · abrir a sessão: `sessao {n}`'
         else:
@@ -598,7 +609,7 @@ class Gerente:
         prova = f" · evidência {evidencia.as_posix()}" if evidencia.is_file() else ""
         self.avisa(f"parada:{n}:{sessao}:{k}",
                    f"#{n} {motivo} · {arquivo.as_posix()}{prova} · gasto {dinheiro(gasto)} de {dinheiro(teto)} · {como}"
-                   f"{relato}")
+                   f"{relato}", acorda=not responde_sozinha)
 
     # durante o turno
 
@@ -1172,6 +1183,7 @@ class Gerente:
     def ciclo(self):
         """Uma volta: entregas, o que ficou pronto e as pendências. Exige o GitHub lido."""
         self.entregas()
+        self.entrega_mensagens()
         self.abre_prontas()
         self.prs()
         self.pendencias()
@@ -1277,10 +1289,7 @@ class Gerente:
 
     def responde(self, n, texto, teto):
         self.exige_fila()
-        if texto == "-":
-            texto = sys.stdin.buffer.read().decode("utf-8-sig", "replace")
-        if not texto.strip():
-            encerra(1, "resposta vazia")
+        texto = texto_do_dev(texto, "resposta vazia")
         self.le_github()
         self.colhe()
         with self.estado.trava() as d:
@@ -1288,35 +1297,100 @@ class Gerente:
             # sem PR aberta, o que mudar daqui em diante o dev ainda não viu: o envio volta a ser perguntado
             if not self.fila.pr_da_branch(tarefa.get("envio")):
                 tarefa.pop("envio", None)
-            if erro := self.inicia_turno(str(n), tarefa, texto, resta, retoma=True):
+            if erro := self.inicia_turno(str(n), tarefa, texto, resta, retoma=True, de="dev"):
                 encerra(2, f"não consegui retomar #{n}: {erro}")
         print(f"resposta enviada para #{n} · teto restante {dinheiro(resta)}")
         self.mostra()
 
+    def mensagem(self, n, texto, teto):
+        """A mensagem é gravada antes de qualquer entrega: fechar o programa não a perde. Com a tarefa parada, a
+        primeira da espera retoma a sessão agora; rodando, todas esperam o fim do turno."""
+        self.exige_fila()
+        texto = texto_do_dev(texto, "mensagem vazia")
+        self.le_github()
+        self.colhe()
+        chave = str(n)
+        with self.estado.trava() as d:
+            tarefa = d["tarefas"].get(chave)
+            rodando = bool(tarefa) and bool(tarefa["turnos"]) and self.rodando(tarefa)
+            if rodando and teto:
+                tarefa["teto"] = teto
+            elif not rodando and (motivo := self.recusa(n, tarefa, teto, do_dev=True)):
+                encerra(1, motivo)
+            tarefa.setdefault("mensagens", []).append({"texto": texto, "quando": agora()})
+            na_espera = len(tarefa["mensagens"])
+        if rodando:
+            print(f"mensagem guardada para #{n}: será entregue quando o turno acabar, na ordem de envio "
+                  f"({na_espera} na espera)")
+        elif chave not in self.entrega_mensagens():
+            encerra(2, f"a mensagem para #{n} ficou guardada e não foi entregue agora")
+        elif na_espera > 1:
+            print(f"a mensagem nova de #{n} espera as {na_espera - 1} enviada(s) antes dela")
+        self.mostra()
+
+    def entrega_mensagens(self):
+        """A tarefa parada com mensagem em espera recebe a primeira, que retoma a sessão; as outras esperam o
+        turno dela. Exige o GitHub lido. Devolve as tarefas que receberam."""
+        self.estado.le()
+        entregues = set()
+        for n, tarefa in list(self.tarefas.items()):
+            if not tarefa.get("mensagens") or self.rodando(tarefa):
+                continue
+            with self.estado.trava() as d:
+                atual = d["tarefas"].get(n)
+                if not atual or not atual.get("mensagens") or self.rodando(atual):
+                    continue
+                motivo = self.recusa(int(n), atual, do_dev=True)
+                if not motivo:
+                    # como no `responde`: sem PR aberta, a liberação anterior não vale para o que vier agora
+                    if not self.fila.pr_da_branch(atual.get("envio")):
+                        atual.pop("envio", None)
+                    primeira = atual["mensagens"][0]
+                    resta = self.teto(atual) - self.gasto(atual)
+                    motivo = self.inicia_turno(n, atual, primeira["texto"], resta, retoma=True, de="dev",
+                                               extra=() if atual.get("envio") else PROIBIDO_NA_MENSAGEM,
+                                               enviada=primeira["quando"])
+                if not motivo:
+                    del atual["mensagens"][0]
+                faltam, sessao, k = len(atual["mensagens"]), atual["sessao"], len(atual["turnos"])
+            if motivo:
+                self.avisa(f"mensagem:{n}:{sessao}:{k}:{motivo}",
+                           f"#{n} · mensagem não entregue, continua guardada ({faltam} na espera): {corta(motivo, 200)}")
+            else:
+                entregues.add(n)
+                print(f"mensagem entregue a #{n} · teto restante {dinheiro(resta)}"
+                      + (f" · {faltam} na espera" if faltam else ""), flush=True)
+        return entregues
+
+    def recusa(self, n, tarefa, teto=None, do_dev=False):
+        """Por que o programa não retoma a sessão da tarefa, ou None. Só a mensagem (`do_dev`) retoma a sessão
+        que o dev assumiu. Chamado com a trava do estado."""
+        if not tarefa:
+            return f"#{n} não foi aberta pelo programa"
+        if self.fila.entregue(n):
+            return f"#{n} já foi entregue"
+        if tarefa["dono"] == "dev" and not do_dev:
+            return f"#{n} é sua desde que a sessão foi para você; responda nela: {self.comandos_de_abrir(tarefa)}"
+        if not tarefa["turnos"]:
+            return f"#{n} não chegou a abrir; não há sessão para responder"
+        if self.rodando(tarefa):
+            return f"#{n} está com um turno rodando; espere a próxima parada"
+        if sessao_aberta(tarefa["sessao"], tarefa["pasta"]):
+            return f"a sessão de #{n} está aberta em outro lugar; responda nela ou feche-a"
+        if not Path(tarefa["pasta"]).is_dir():
+            return f"o worktree de #{n} não existe mais: {tarefa['pasta']}"
+        if teto:
+            tarefa["teto"] = teto
+        if self.teto(tarefa) - self.gasto(tarefa) < SEM_SALDO:
+            return f"o teto de #{n} acabou ({dinheiro(self.gasto(tarefa))}); aumente com --teto"
+        return None
+
     def retomavel(self, d, n, teto):
         """(a tarefa que o programa pode retomar, o teto que resta). Chamado com a trava do estado."""
         tarefa = d["tarefas"].get(str(n))
-        if not tarefa:
-            encerra(1, f"#{n} não foi aberta pelo programa")
-        if self.fila.entregue(n):
-            encerra(1, f"#{n} já foi entregue")
-        if tarefa["dono"] == "dev":
-            encerra(1, f"#{n} é sua desde que a sessão foi para você; responda nela: "
-                       f"{self.comandos_de_abrir(tarefa)}")
-        if not tarefa["turnos"]:
-            encerra(1, f"#{n} não chegou a abrir; não há sessão para responder")
-        if self.rodando(tarefa):
-            encerra(1, f"#{n} está com um turno rodando; espere a próxima parada")
-        if sessao_aberta(tarefa["sessao"], tarefa["pasta"]):
-            encerra(1, f"a sessão de #{n} está aberta em outro lugar; responda nela ou feche-a")
-        if not Path(tarefa["pasta"]).is_dir():
-            encerra(1, f"o worktree de #{n} não existe mais: {tarefa['pasta']}")
-        if teto:
-            tarefa["teto"] = teto
-        resta = self.teto(tarefa) - self.gasto(tarefa)
-        if resta < SEM_SALDO:
-            encerra(1, f"o teto de #{n} acabou ({dinheiro(self.gasto(tarefa))}); aumente com --teto")
-        return tarefa, resta
+        if motivo := self.recusa(n, tarefa, teto):
+            encerra(1, motivo)
+        return tarefa, self.teto(tarefa) - self.gasto(tarefa)
 
     def pode_abrir(self, n, teto):
         """O "pode abrir" é o clique do dev na pergunta que o portão faz para este comando; sem a marca de que ela
@@ -1498,6 +1572,15 @@ class Gerente:
         self.mostra()
 
 
+def texto_do_dev(texto, vazio):
+    """O texto como o dev escreveu; com `-`, o da entrada padrão."""
+    if texto == "-":
+        texto = sys.stdin.buffer.read().decode("utf-8-sig", "replace")
+    if not texto.strip():
+        encerra(1, vazio)
+    return texto
+
+
 def acompanhada(estado):
     """O acompanhamento da fila está rodando: o processo existe e deu sinal há pouco."""
     espera = estado.get("espera") or {}
@@ -1573,7 +1656,7 @@ def escolhe(args):
         return raiz, *fila_nova(raiz, args.issues)
     if args.cmd == "previa":
         return raiz, fila_do_escopo(raiz, args.issues) or livre(raiz), False
-    if args.cmd in ("responde", "abrir", "sessao", "limpa", "libera"):
+    if args.cmd in ("responde", "mensagem", "abrir", "sessao", "limpa", "libera"):
         return raiz, fila_da_tarefa(raiz, args.issue), False
     return raiz, None, False
 
@@ -1684,6 +1767,58 @@ def situacao_das_filas(raiz, so=None):
     return {"versao": VERSAO_DA_SITUACAO, "filas": filas, "ilegiveis": ilegiveis}
 
 
+def resultado_do_fim(saida):
+    """O evento `result` do turno, procurado no fim da saída; sem ele ali, na saída inteira. None se não há."""
+    try:
+        with open(saida, "rb") as arquivo:
+            arquivo.seek(0, os.SEEK_END)
+            arquivo.seek(max(0, arquivo.tell() - FIM_DA_SAIDA))
+            linhas = arquivo.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    for linha in reversed(linhas):
+        with contextlib.suppress(ValueError):
+            evento = json.loads(linha)
+            if isinstance(evento, dict) and evento.get("type") == "result":
+                return evento
+    return resultado_de(saida)[0]
+
+
+def conversa_da_tarefa(raiz, n, so=None):
+    """A conversa no formato de `conversa --json`, do que está gravado: o pedido e o resultado de cada turno, em
+    ordem, e as mensagens que esperam entrega. Não consulta o GitHub nem grava nada. None se nenhuma fila (ou a
+    pedida) abriu a tarefa."""
+    nome = so or fila_da_tarefa(raiz, n)
+    pasta = raiz / nome if nome else None
+    if not nome and str(n) in ((le_json(raiz.parent / "gerente.json") or {}).get("tarefas") or {}):
+        nome, pasta = "1", raiz.parent  # a fila única da versão anterior, que só outro comando migra
+    estado = le_firme(pasta / "gerente.json") if pasta else {}
+    if estado is None:
+        encerra(2, f"estado do gerenciador ilegível: {pasta / 'gerente.json'}")
+    tarefa = (estado.get("tarefas") or {}).get(str(n))
+    if not isinstance(tarefa, dict):
+        return None
+    turnos, mensagens = tarefa.get("turnos") or [], []
+    for i, turno in enumerate(turnos):
+        k, saida = turno.get("k", i + 1), Path(turno.get("saida") or "")
+        try:  # em bytes: o texto sai como entrou, sem troca de fim de linha
+            pedido = saida.with_suffix(".pedido").read_bytes().decode("utf-8", errors="replace")
+        except OSError:
+            pedido = None
+        # turno de antes deste campo: o primeiro é o pedido do programa e os outros, respostas do dev
+        de = turno.get("de") or ("programa" if i == 0 else "dev")
+        mensagens.append({"de": de, "texto": pedido, "quando": hora(turno.get("enviada") or turno["inicio"]),
+                          "turno": k})
+        if "fim" in turno:
+            fim = resultado_do_fim(saida)
+            mensagens.append({"de": "tarefa", "texto": str(fim.get("result") or "") if fim else None,
+                              "quando": hora(turno["fim"]), "turno": k,
+                              "erro": not fim or bool(fim.get("is_error")) or fim.get("subtype") != "success"})
+    esperando = [{"texto": m["texto"], "quando": hora(m["quando"])} for m in tarefa.get("mensagens") or []]
+    return {"versao": VERSAO_DA_CONVERSA, "numero": n, "fila": nome,
+            "rodando": bool(turnos) and "fim" not in turnos[-1], "mensagens": mensagens, "esperando": esperando}
+
+
 def numero_do_abrir(texto):
     """O número escrito como o portão o lê; com `+5` ou `5_0` ele não saberia de qual tarefa perguntar."""
     if not re.fullmatch(r"#?\d+", texto):
@@ -1708,10 +1843,11 @@ def argumentos():
             p.add_argument("--esforco")
             p.add_argument("--plugin")
     sub.add_parser("inclui", parents=[comum]).add_argument("issues", nargs="+", type=numero)
-    p = sub.add_parser("responde", parents=[comum])
-    p.add_argument("issue", type=numero)
-    p.add_argument("texto")
-    p.add_argument("--teto", type=valor_em_dolar)
+    for nome in ("responde", "mensagem"):
+        p = sub.add_parser(nome, parents=[comum])
+        p.add_argument("issue", type=numero)
+        p.add_argument("texto")
+        p.add_argument("--teto", type=valor_em_dolar)
     p = sub.add_parser("abrir", parents=[comum], allow_abbrev=False)
     p.add_argument("issue", type=numero_do_abrir)
     p.add_argument("--teto", type=valor_em_dolar)
@@ -1723,17 +1859,29 @@ def argumentos():
     for nome in ("acompanha", "encerra"):
         sub.add_parser(nome, parents=[comum])
     sub.add_parser("situacao", parents=[comum]).add_argument("--json", action="store_true", required=True)
+    p = sub.add_parser("conversa", parents=[comum])
+    p.add_argument("issue", type=numero)
+    p.add_argument("--json", action="store_true", required=True)
     return ap.parse_args()
 
 
 def principal():
     sys.stdout.reconfigure(encoding="utf-8")
     args = argumentos()
-    if args.cmd == "situacao":  # antes de escolher a fila: nem a migração da fila antiga é feita daqui
+    if args.cmd in ("situacao", "conversa"):  # antes de escolher a fila: nem a migração da fila antiga é feita daqui
         comum = git("rev-parse", "--path-format=absolute", "--git-common-dir")
         if not comum:
             encerra(2, "rode dentro do repositório da tarefa")
-        dados = situacao_das_filas(Path(comum) / "gateflow" / "filas", getattr(args, "fila", None))
+        filas, so = Path(comum) / "gateflow" / "filas", getattr(args, "fila", None)
+        if args.cmd == "situacao":
+            dados = situacao_das_filas(filas, so)
+        else:
+            try:
+                dados = conversa_da_tarefa(filas, args.issue, so)
+            except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as erro:
+                encerra(2, f"não consegui ler a conversa de #{args.issue}: {erro!r}")
+            if dados is None:
+                encerra(1, f"#{args.issue} não foi aberta pelo programa")
         print(json.dumps(dados, ensure_ascii=False, indent=1))
         return
     raiz, nome, reservada = escolhe(args)
@@ -1754,6 +1902,7 @@ def roda(gerente, args):
         "inicia": lambda: gerente.inicia(args),
         "acompanha": gerente.acompanha,
         "responde": lambda: gerente.responde(args.issue, args.texto, args.teto),
+        "mensagem": lambda: gerente.mensagem(args.issue, args.texto, args.teto),
         "abrir": lambda: gerente.pode_abrir(args.issue, args.teto),
         "sessao": lambda: gerente.sessao(args.issue, args.para),
         "limpa": lambda: gerente.limpa_uma(args.issue),
