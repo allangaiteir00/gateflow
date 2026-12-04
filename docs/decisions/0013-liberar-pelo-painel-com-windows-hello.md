@@ -19,11 +19,14 @@ programa liberaria com um clique, e qualquer processo, inclusive uma tarefa, pod
 - Só a resposta "verificado" libera. Cancelado, sem Windows Hello configurado, sem resposta em 120 s, saída fora do
   formato ou falha do processo: nada é liberado. Fora do Windows o comando recusa.
 - A confirmação vale uma vez, para a sessão, o turno e a branch lidos antes da janela. Depois da resposta o programa
-  lê tudo de novo, com a trava do estado: se algo mudou, recusa e pede outra.
+  lê de novo o GitHub, os bloqueios e, com a trava do estado, a parada: se algo mudou ou há bloqueio, recusa.
+- A branch vem do plano, que a tarefa escreve. Na janela só entra nome de branch (letras, números e `. / # + -`, até
+  120 caracteres), e o texto que passa de 400 caracteres não é cortado: o comando recusa.
 - Nada substitui a janela: o comando não tem opção para isso, não lê variável nem arquivo de confirmação, e a marca
   do `abrir` não vale aqui. O PowerShell é o da pasta do sistema, achada pelo Windows, não o do `PATH`.
 - Liberada, a tarefa fica como no `abrir`: mesmo pedido à sessão, mesma variável, mesmo `gh pr merge` proibido.
-- Numa sessão do Claude Code o portão nega o `abrir-hello`: ali quem abriria a janela é a IA. No chat, vale o `abrir`.
+- Numa sessão do Claude Code o portão nega o `abrir-hello`, em qualquer posição entre os argumentos do `gerente.py`:
+  ali quem abriria a janela é a IA. No chat, vale o `abrir`.
 
 ## Como foi medido
 03/12/2026, Windows 11 Pro 10.0.26300, PowerShell 5.1, Python 3.11, conta com PIN do Hello.
@@ -53,6 +56,9 @@ programa liberaria com um clique, e qualquer processo, inclusive uma tarefa, pod
 - macOS e Linux: o comando recusa. Windows sem PIN, digital ou rosto: também.
 - A sessão do Claude que roda com o portão desligado (`GATEFLOW_PORTOES=0`) chega a abrir a janela; ainda é o dev
   quem tem de confirmar.
+- O portão não lê alias, script nem comando montado em variável (README, "Limites"): por esses caminhos a sessão
+  também chega à janela.
+- Issue fechada com a tarefa parada não segura a liberação, como no `abrir`; o programa só avisa.
 - O merge, que continua do dev, e o botão na tela, que é do painel.
 
 ## Consequências

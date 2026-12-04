@@ -16,7 +16,7 @@ import subprocess
 CONFIRMADO, CANCELADO, INDISPONIVEL, SEM_RESPOSTA, ERRO = "confirmado", "cancelado", "indisponível", "sem resposta", "erro"
 PRAZO = 120  # segundos que a janela espera o dev
 FOLGA = 30  # segundos a mais para o PowerShell abrir e fechar
-TEXTO = 400  # caracteres da mensagem
+TEXTO = 400  # caracteres da mensagem; a maior não é cortada, é recusada
 
 # o texto (em base64) e o prazo chegam pela entrada padrão, uma linha cada: nada do pedido entra no código do script
 SCRIPT = r"""
@@ -85,7 +85,9 @@ def confirma(mensagem, prazo=PRAZO):
     """Pede a confirmação ao dev e espera até `prazo` segundos. Só CONFIRMADO libera."""
     if not no_windows():
         return INDISPONIVEL
-    texto = " ".join(mensagem.split())[:TEXTO]
+    texto = " ".join(mensagem.split())
+    if not texto or len(texto) > TEXTO:  # cortada, a janela esconderia parte do que o dev confirma
+        return ERRO
     codigo = base64.b64encode(SCRIPT.encode("utf-16-le")).decode("ascii")
     try:
         r = subprocess.run(

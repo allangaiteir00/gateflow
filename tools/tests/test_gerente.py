@@ -1298,6 +1298,20 @@ class AbrirComHello(PodeAbrir):
         self.durante = troca
         self.recusa("#2 andou enquanto a janela estava aberta", janelas=1)
 
+    def test_bloqueio_que_aparece_com_a_janela_aberta_recusa(self):
+        self.parada()
+        self.durante = (self.pasta(2) / "temp" / "evidencia" / "evidencia-2" / "RESUMO.md").unlink
+        self.recusa("falta a evidência", "#2 não foi liberada", janelas=1)
+
+    def test_branch_que_a_janela_nao_mostra_inteira_recusa(self):
+        self.parada()
+        plano = self.pasta(2) / "temp" / "plano-2.md"
+        original = plano.read_text(encoding="utf-8")
+        for ramo in ("feat/" + "x" * 130, "feat/2;rm", "feat/2:develop"):
+            with self.subTest(ramo):
+                plano.write_text(original.replace("feat/2-algo", ramo), encoding="utf-8")
+                self.recusa("a janela não mostra inteiro", "`abrir 2`")
+
     def test_turno_rodando_com_a_janela_aberta_e_recusado(self):
         self.parada()
 

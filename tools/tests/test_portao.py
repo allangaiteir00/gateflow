@@ -671,13 +671,16 @@ class Abrir(Base):
             ("Bash", "python3 tools/gerente.py --teto=3 abrir-hello 15"),
             ("Bash", "python tools/gerente.py --fila 1 abrir-hello 15"), ("Bash", "./tools/gerente.py abrir-hello"),
             ("Bash", f"{self.COMANDO} && python tools/gerente.py abrir-hello 15"),
+            ("Bash", "python tools/gerente.py --fila a --fila b abrir-hello 15"),
+            ("Bash", "python tools/gerente.py --fila responde abrir-hello 15"),
+            ("Bash", "python tools/gerente.py responde 15 abrir-hello"),  # o texto solto igual ao comando também
             ("PowerShell", '& "C:\\Python\\python.exe" "C:\\plugin\\tools\\gerente.py" abrir-hello 15'),
         )
         for ferramenta, comando in casos:
             with self.subTest(comando):
                 self.nega(comando, "o `abrir-hello` é do painel", "`abrir <n>`", ferramenta=ferramenta)
                 self.assertFalse(self.marca.exists())
-        for comando in ("python tools/gerente.py responde 15 abrir-hello", "echo gerente.py abrir-hello 15",
+        for comando in ('python tools/gerente.py responde 15 "rode o abrir-hello"', "echo gerente.py abrir-hello 15",
                         "python outro.py abrir-hello 15"):
             with self.subTest(comando):
                 self.cala(comando)

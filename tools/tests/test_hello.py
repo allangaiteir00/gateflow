@@ -63,6 +63,16 @@ class Confirma(unittest.TestCase):
         self.assertEqual(base64.b64decode(texto).decode("utf-8"), "liberar a tarefa #2 branch feat/2-algo")
         self.assertEqual((prazo, opcoes["timeout"]), ("7", 7 + hello.FOLGA))
 
+    def test_texto_que_nao_cabe_e_recusado_sem_janela(self):
+        feito = subprocess.CompletedProcess([], 0, (SIM + "Verified").encode(), b"")
+        with mock.patch.object(hello, "no_windows", return_value=True), \
+                mock.patch.object(hello, "powershell", return_value="powershell-falso"), \
+                mock.patch("subprocess.run", return_value=feito) as roda:
+            for texto in ("x" * (hello.TEXTO + 1), "", "  \n "):
+                self.assertEqual(hello.confirma(texto), hello.ERRO)
+            self.assertEqual(roda.call_args_list, [])
+            self.assertEqual(hello.confirma("x" * hello.TEXTO), hello.CONFIRMADO)
+
     def test_nenhuma_variavel_muda_a_resposta(self):
         with mock.patch.dict("os.environ", {"GATEFLOW_ENVIO": "2:feat/2-algo:develop", "GATEFLOW_PORTOES": "0",
                                             "GATEFLOW_HELLO": "confirmado"}):

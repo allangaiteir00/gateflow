@@ -345,7 +345,7 @@ def acoes(comando, ps, pasta):
                             "corpo": marcas.get("--body-file"),
                             "simples": None if outro else cabeca})
         elif (soltos := pedido_ao_gerente(nome, args)) is not None:
-            if "abrir-hello" in soltos[:2]:  # o segundo é o subcomando quando o valor do `--fila` vem antes
+            if "abrir-hello" in soltos:  # em qualquer posição: antes dele cabem valores de opção (`--fila a`)
                 achadas.append({"tipo": "abrir-hello", "pasta": pasta})
             elif tarefa := pedido_de_abrir(soltos):
                 achadas.append({"tipo": "abrir", "pasta": pasta, "tarefa": tarefa})

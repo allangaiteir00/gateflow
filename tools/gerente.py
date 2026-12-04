@@ -1467,18 +1467,30 @@ class Gerente:
             mostrado = (tarefa["sessao"], tarefa["turnos"][-1]["k"], ramo)
         # a pergunta fica fora da trava: enquanto o dev decide, os outros comandos da fila seguem
         base = self.fila.base
-        try:
-            decisao, texto = confere({"tipo": "abrir", "pasta": pasta, "base": base}, str(n), ramo,
-                                     {"arquivo": pasta / "temp" / f"plano-{n}.md"},
-                                     time.monotonic() + PRAZO_DO_PORTAO)
-        except Exception as e:
-            encerra(2, f"não consegui conferir os bloqueios de #{n} ({type(e).__name__}); nada foi liberado")
-        if decisao != "ask":
-            encerra(1, f"{texto}\n#{n} não foi liberada")
+        # a branch vem do plano, que a tarefa escreve: na janela só entra nome de branch, e inteiro
+        if not all(re.fullmatch(r"[\w./#+-]{1,120}", nome) for nome in (ramo, base)):
+            encerra(1, f"a branch de #{n} ou a base tem nome que a janela não mostra inteiro; pelo chat da fila: "
+                       f"`abrir {n}`")
+
+        def bloqueios():
+            try:
+                decisao, texto = confere({"tipo": "abrir", "pasta": pasta, "base": base}, str(n), ramo,
+                                         {"arquivo": pasta / "temp" / f"plano-{n}.md"},
+                                         time.monotonic() + PRAZO_DO_PORTAO)
+            except Exception as e:
+                encerra(2, f"não consegui conferir os bloqueios de #{n} ({type(e).__name__}); nada foi liberado")
+            if decisao != "ask":
+                encerra(1, f"{texto}\n#{n} não foi liberada")
+
+        bloqueios()
         resposta = hello.confirma(f"gateflow: liberar a tarefa #{n}. A sessão dela envia a branch {ramo} e abre a "
                                   f"PR contra {base}. Confirme só se foi você que pediu.")
         if resposta != hello.CONFIRMADO:
             encerra(1, f"o Windows Hello não confirmou ({resposta}); #{n} não foi liberada")
+        # a janela pode ter ficado aberta dois minutos: o GitHub e os bloqueios são lidos de novo
+        self.le_github()
+        self.colhe()
+        bloqueios()
         with self.estado.trava() as d:
             tarefa, resta, ramo = self.parada_de_abrir(d, n, teto)
             if (tarefa["sessao"], tarefa["turnos"][-1]["k"], ramo) != mostrado:
