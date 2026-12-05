@@ -54,7 +54,7 @@ Só lê arquivos do disco: não consulta o GitHub, não chama modelo e não grav
 | `mensagens` | em ordem. Cada turno dá o que foi enviado e, depois de terminar, a resposta |
 | `mensagens[].de` | `programa` (o pedido que abriu a tarefa, ou o que o `abrir` enviou), `dev` (texto do `mensagem` ou do `responde`) ou `tarefa` (a resposta final do turno) |
 | `mensagens[].texto` | o texto inteiro. `null` no pedido cujo arquivo não existe mais e na resposta do turno que terminou sem resultado |
-| `mensagens[].quando` | hora UTC. Enviado: quando o turno começou. Resposta: quando o turno foi colhido |
+| `mensagens[].quando` | hora UTC. Texto do `mensagem`: quando foi enviado. Outro enviado: quando o turno começou. Resposta: quando o turno foi colhido. A ordem é a da lista, não a da hora: a mensagem que esperou o turno anterior tem hora menor que a da resposta que vem antes dela |
 | `mensagens[].turno` | o número do turno, a partir de 1 |
 | `mensagens[].erro` | só na resposta: o turno terminou com erro, foi interrompido ou não deixou resultado |
 | `esperando` | mensagens guardadas, ainda não entregues, na ordem em que serão |
