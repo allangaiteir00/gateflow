@@ -61,7 +61,7 @@ EOF
 git add -A
 git commit -qm "chore: projeto inicial"
 
-git init -q --bare .git/remoto.git
+git init -q --bare -b main .git/remoto.git
 git remote add origin "$PWD/.git/remoto.git"
 git push -q origin main
 
