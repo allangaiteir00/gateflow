@@ -2,6 +2,19 @@
 
 Uma seção `## X.Y.Z · AAAA-MM-DD` por versão liberada, a mais nova em cima. Ela é escrita na branch da versão ([guia de PR](docs/conventions/pr_guide.md)) e vira a nota do release. As versões até a 0.8.0 não têm tag.
 
+## 0.15.0 · 2026-12-05
+
+Conversar com a tarefa e liberar pelo painel
+
+Painel
+- `python tools/gerente.py mensagem <n> -` manda o seu texto à tarefa da fila: parada, ela retoma; rodando, a mensagem espera o fim do turno; assumida por você, só é entregue com a sessão fechada. Uma mensagem por turno, na ordem. Ainda não há como cancelar uma que está em espera.
+- `python tools/gerente.py conversa <n> --json` entrega o que foi enviado, o que a tarefa respondeu e o que espera entrega, só do que está em disco. O formato está em `docs/conversa.md`.
+- "pode abrir" mandado por `mensagem` não libera push nem PR.
+- `python tools/gerente.py abrir-hello <n>` dá o "pode abrir" sem chat: um programa o chama e nada é liberado sem você confirmar na janela do Windows Hello, que diz a tarefa, a branch e a base. Só no Windows, com o Hello configurado; dentro de uma sessão do Claude Code o comando é barrado. O que essa proteção não cobre está na decisão 0013. Cancelar na janela real ainda não foi testado à mão.
+
+Correções
+- A fila acha o `claude` em `~/.local/bin` quando ele não está no PATH.
+
 ## 0.14.0 · 2026-12-03
 
 A fila pronta para um painel

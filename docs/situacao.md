@@ -1,6 +1,6 @@
 # Situação das filas em JSON
 
-`python tools/gerente.py situacao --json` imprime a situação de todas as filas com escopo do projeto. Com `--fila <nome>`, só a dela. É o que o painel lê.
+`python tools/gerente.py situacao --json` imprime a situação de todas as filas com escopo do projeto. Com `--fila <nome>`, só a dela. É o que o painel lê. Para falar com uma tarefa e ler o que ela respondeu, veja [`conversa.md`](conversa.md).
 
 O comando só lê arquivos do disco: não consulta o GitHub, não chama modelo e não grava nada. Pode ser chamado a cada 5 segundos.
 
@@ -93,7 +93,7 @@ A tarefa aparece como `rodando` enquanto o turno dela não foi colhido. Quem col
 | `rodando` | há um turno da tarefa em andamento |
 | `esperando` | a fila ainda não abriu a tarefa; o `motivo` diz o que ela espera |
 | `perguntou` | a sessão parou com uma pergunta; o `motivo` é a pergunta |
-| `liberar` | a sessão parou em "pode abrir" |
+| `liberar` | a sessão parou em "pode abrir"; um programa a libera com `abrir-hello <n>`, que pede o Windows Hello ao dev ([decisão 0013](decisions/0013-liberar-pelo-painel-com-windows-hello.md)) |
 | `parou` | o turno acabou com erro, sem plano ou sem parada, ou a issue foi fechada sem entrega |
 | `pr_aberta` | a PR está aberta e falta o merge |
 | `sua` | o dev assumiu a sessão (`sessao <n>`) |

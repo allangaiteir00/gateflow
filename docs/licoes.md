@@ -5,3 +5,4 @@
 - `--plugin-dir` não troca o plugin instalado de mesmo nome: o hook que roda é o instalado. Para ensaiar hook desta pasta, declare o comando no `.claude/settings.json` do repositório de ensaio (#87)
 - Chave nova na conversa que o `evaluate` entrega ao `sinais.py`: o `test_registro.py` monta essa conversa à mão e quebra com `KeyError`; rode-o junto com o `test_evaluate.py` (#107)
 - Teste do programa da fila com turno falso: se o turno muda o Estado no fim, o acompanhamento encerra antes da conferência; dê ao roteiro do turno o mesmo Estado e uma parada (#131)
+- Janela do Windows Hello não fecha por programa: o caminho "cancelado" só se prova com o dev na frente; nos testes, troque a resposta dentro do teste (#149)
