@@ -54,7 +54,9 @@ jobs:
         working-directory: tools/ux-check
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          # sem --with-deps: a imagem do runner já tem as bibliotecas do Chromium, e o apt só somava
+          # fontes e atualizações, de um espelho que às vezes estoura o limite do job
+          npx playwright install chromium
           node teste-check.mjs
 
   liberar:
