@@ -29,7 +29,7 @@ como a issue é escrita e como a PR é entregue; este documento é o que acontec
 1. Título em ⚪ Planning (`${CLAUDE_PLUGIN_ROOT}/commands/start.md`, §3) e, havendo issue,
    `gh issue edit <n> --add-assignee @me`. Na retomada (seção 0), o título é o do estado registrado.
 2. Audite (seção 1), mande o resumo, escreva o plano (seção 2) e **pare e pergunte "implemento?"**
-   (`rules.md`, "Paradas").
+   (na fila, não: `rules.md`, "Paradas").
 3. Com o sim, siga numa passada só, sem confirmar cada commit: branch, código com teste, gate e revisão
    (seções 3 a 6).
 4. **A passada para na evidência, não na PR.** Fechado o gate, rode `/evidence` e **pare**: sem "pode
@@ -88,7 +88,7 @@ contato externo ou dependência nova. Então:
 
 - sem `issue-auditor`: confira você o que a issue cita;
 - no lugar do resumo, o chat leva o plano em até 5 linhas (o que muda e como conferir); o arquivo do
-  plano leva só o cabeçalho (seção 2) e as decisões, porque o portão e a retomada dependem dele;
+  plano leva o cabeçalho (seção 2), essas linhas, os comandos do gate e as decisões, porque o portão e a retomada dependem dele;
 - evidência curta (`/evidence`).
 
 Paradas, teste, gate e revisão não mudam. Passou de 40 linhas ou tocou num desses itens, a tarefa
@@ -313,7 +313,7 @@ do código nem dos guias; não haver lição é resposta válida. Lição do **p
 dado pessoal. O arquivo vai até 4 000 caracteres: cheio, junte ou troque uma antiga. Onde lição e
 guia divergem, vale o guia. Lição de **processo** (valeria em qualquer projeto) não entra no arquivo:
 é proposta ao plugin, com arquivo, seção e texto, sem nome de projeto, aplicada na pasta fonte ou
-aberta como issue do plugin só com o sim (o sinal do `evaluate` é exceção: seção 10). **Nada é gravado sem o dev ver o texto**: ele vai na
+aberta como issue do plugin só com o sim (o sinal do `evaluate` é exceção: `rules.md`, "Decisões"). **Nada é gravado sem o dev ver o texto**: ele vai na
 evidência, e o arquivo só muda depois da aprovação. A proposta de guardar skill ou script (`rules.md`,
 "Reaproveitar") vai junto.
 
@@ -341,4 +341,5 @@ está lá.
 
 Conserto que tocaria código de outra issue já mergeada, ou que só faz sentido com um 3º caso parecido:
 documente na PR e deixe; extrair cedo demais erra a forma do helper. Abrir issue é ação pública: só
-com pedido explícito ou depois de perguntar ("corrija os pontos da revisão" não é pedido).
+com pedido explícito ou depois de perguntar ("corrija os pontos da revisão" não é pedido). Exceção: o
+sinal do `evaluate`, por `tools/registro.py` (`rules.md`, "Decisões").

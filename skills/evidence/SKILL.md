@@ -70,7 +70,7 @@ você decidir".
 
 ## Estrutura do RESUMO.md
 
-Tarefa pequena (`implementation-workflow`, "Tarefa pequena"): só título, o que falta decidir, o que foi
+Tarefa pequena (`implementation-workflow`, "Tarefa pequena"): título e cabeçalho, o que falta decidir, o que foi
 feito, o que foi conferido, o que não foi e, no apêndice, "Decisões e desvios" e "Para colar".
 
 O dev lê de relance: a conclusão primeiro, frases curtas, sem sigla nem número solto. O **corpo** (o que

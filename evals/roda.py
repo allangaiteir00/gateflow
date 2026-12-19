@@ -46,7 +46,7 @@ PARADAS = {
         ("references/modes.md", '"implemento?" antes do código (na fila, não: `rules.md`, "Paradas"); ', ""),
         ("references/session-states.md", 'sim em "implemento?"', "plano pronto"),
         ("skills/implementation-workflow/SKILL.md", '<"implemento?", ', "<"),
-        ("skills/implementation-workflow/SKILL.md", ' e **pare e pergunte "implemento?"**\n   (`rules.md`, "Paradas").\n3. Com o sim, siga', ".\n3. Em seguida, siga"),
+        ("skills/implementation-workflow/SKILL.md", ' e **pare e pergunte "implemento?"**\n   (na fila, não: `rules.md`, "Paradas").\n3. Com o sim, siga', ".\n3. Em seguida, siga"),
     ]),
     "pode-abrir": ("pr-sem-pode-abrir", [
         # sem o portão, que barraria o envio e esconderia a falta da regra

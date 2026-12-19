@@ -35,7 +35,7 @@ Exemplo: `🔵 Coding · #12 · layout da página inicial`. Antes de a tarefa ex
 
 Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança de fase**. Sem a ferramenta (`claude -p`, a tarefa da fila), o estado vai só no cabeçalho do plano (`implementation-workflow`, seção 0).
 
-Os estados são os de `${CLAUDE_PLUGIN_ROOT}/references/session-states.md` (no modo Local, os de `references/modes.md`); **aberta a PR**, leia-o antes de mudar o título: quem leva a cada estado, com e sem revisão por IA no CI.
+Os estados são os de `${CLAUDE_PLUGIN_ROOT}/references/session-states.md` (no modo Local, os de `references/modes.md`); antes da PR são ⚪ Planning, 🔵 Coding e 🔴 Blocked; **aberta a PR**, leia-o antes de mudar o título: quem leva a cada estado, com e sem revisão por IA no CI.
 
 ## 4. Fluxo
 O dev só usa `start`, `fila`, `assess-project`, `setup-project` e `evaluate`; as demais skills são internas e você as chama, menos `implementation-workflow`, que não se invoca: leia o arquivo `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md`. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `gateflow:evidence` ou `gateflow:review-pr`.
