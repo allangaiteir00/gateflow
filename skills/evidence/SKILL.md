@@ -33,7 +33,7 @@ posta comentário e não commita nada.**
 ## Saída
 
 Uma pasta por issue, dentro de `temp/` (gitignorado). Ela só entra no histórico depois do "pode
-abrir", copiada para a pasta versionada, para a PR poder mostrá-la (`implement-issue`):
+abrir", copiada para a pasta versionada, para a PR poder mostrá-la (`rules.md`, "Fechamento"):
 
 ```
 temp/evidencia/evidencia-<issue>/RESUMO.md
@@ -69,6 +69,9 @@ que o `CLAUDE.md` ou um guia pede antes do merge, ainda sem resultado neste cód
 você decidir".
 
 ## Estrutura do RESUMO.md
+
+Tarefa pequena (`implementation-workflow`, "Tarefa pequena"): título e cabeçalho, o que falta decidir, o que foi
+feito, o que foi conferido, o que não foi e, no apêndice, "Decisões e desvios" e "Para colar".
 
 O dev lê de relance: a conclusão primeiro, frases curtas, sem sigla nem número solto. O **corpo** (o que
 vem antes do `## Apêndice`, sem contar "O que falta você decidir" nem o passo a passo) tem até 300 palavras. Passou, desça
@@ -136,11 +139,8 @@ dar errado; sem risco conhecido, omita a seção. Em "O que falta você decidir"
 
 #### Decisões e desvios
 
-Em **Desvios**, um item por desvio, cada um com o que a issue pedia, o que foi entregue e o motivo —
-quando o motivo é uma regra do projeto, cite a regra (guia > snippet, seção 4 do roteiro
-`implementation-workflow`). Em **Decisões tomadas**, o que você escolheu sozinho, inclusive o que a
-revisão encontrou e você decidiu **manter como está**. À parte, em **Acompanhamento**, o que ficou
-conscientemente fora de escopo. Com revisão local, uma tabela com um achado por linha (número, o que foi
+As seções são as de `rules.md`, "Decisões". Cada desvio diz o que a issue pedia, o que foi entregue e o
+motivo (regra do projeto, cite-a); em **Decisões tomadas** entra o achado da revisão mantido como está. Com revisão local, uma tabela com um achado por linha (número, o que foi
 achado, decisão, o que foi feito ou o motivo), tirada das linhas `DECISÃO` do plano (as que o `checks.py decisao` imprimiu).
 
 #### O que sustenta isso
@@ -161,7 +161,7 @@ Por último, e só isso: o corpo da PR no formato do `.github/PULL_REQUEST_TEMPL
 `## Acompanhamento` (`rules.md`, "Decisões") e `## Pendências` preenchidas (`rules.md`, "Fechamento"),
 mesmo que o template não as tenha, e no fim a seção `## Evidência` vazia: ela é gerada
 depois do "pode abrir", com a evidência já versionada, por `tools/evidencia_pr.py`
-(`implement-issue`). Não cite caminho de arquivo como evidência no corpo: não abre na PR.
+(`rules.md`, "Fechamento"). Não cite caminho de arquivo como evidência no corpo: não abre na PR.
 São conveniência para ele não reescrever; o documento não se organiza em volta deles.
 
 O texto alternativo de cada print no `RESUMO.md` vira a legenda da imagem na PR: escreva-o para

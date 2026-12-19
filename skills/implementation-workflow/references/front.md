@@ -125,7 +125,7 @@ Não gere print novo para um estado que o `ui-tester` já produziu — copie do 
 rodadas envelhece na rodada seguinte.
 
 **Não anexe imagem à mão:** depois do "pode abrir", a pasta é versionada e
-`<RAIZ>/tools/evidencia_pr.py` embute os prints no corpo da PR (`implement-issue`).
+`<RAIZ>/tools/evidencia_pr.py` embute os prints no corpo da PR (`rules.md`, "Fechamento").
 
 ## Checklist de front
 

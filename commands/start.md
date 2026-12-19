@@ -35,25 +35,12 @@ Exemplo: `🔵 Coding · #12 · layout da página inicial`. Antes de a tarefa ex
 
 Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança de fase**. Sem a ferramenta (`claude -p`, a tarefa da fila), o estado vai só no cabeçalho do plano (`implementation-workflow`, seção 0).
 
-| Estado no título | Quando |
-|---|---|
-| ⚪ Planning | auditoria, plano e branch |
-| 🔵 Coding | código, testes e evidência |
-| 🟣 AI Review | PR aberta, revisão da IA rodando ou pedindo mudança |
-| 🟡 Human Review | IA sem pendência; falta revisão humana |
-| 🟠 Changes Requested | pessoa não aprovou ou pediu mudança |
-| 🟢 Approved | pessoa aprovou |
-| ✅ Merged | PR mergeada |
-| 🔴 Blocked | dependência, infraestrutura ou decisão de outra pessoa |
-
-- Modo Local usa os estados de `references/modes.md`.
-
-**Aberta a PR**, antes de mudar o título, leia `${CLAUDE_PLUGIN_ROOT}/references/session-states.md`: quem leva a cada estado, com e sem revisão por IA no CI.
+Os estados são os de `${CLAUDE_PLUGIN_ROOT}/references/session-states.md` (no modo Local, os de `references/modes.md`); antes da PR são ⚪ Planning, 🔵 Coding e 🔴 Blocked; **aberta a PR**, leia-o antes de mudar o título: quem leva a cada estado, com e sem revisão por IA no CI.
 
 ## 4. Fluxo
 O dev só usa `start`, `fila`, `assess-project`, `setup-project` e `evaluate`; as demais skills são internas e você as chama, menos `implementation-workflow`, que não se invoca: leia o arquivo `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md`. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `gateflow:evidence` ou `gateflow:review-pr`.
 
-Siga `gateflow:implement-issue`, com esse arquivo como roteiro: onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é a local (`implementation-workflow` §6).
+Siga esse arquivo como roteiro (já existindo o plano da tarefa, é retomada, seção 0 dele): onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é a local (`implementation-workflow` §6).
 
 **Bug** (a tarefa corrige comportamento que já deveria funcionar, ou uma issue `[sinal]` com a etiqueta `confirmado`): antes de auditar e planejar, leia `${CLAUDE_PLUGIN_ROOT}/references/bug-fix.md` e siga-a dentro desse roteiro. Nas demais tarefas, não a leia.
 

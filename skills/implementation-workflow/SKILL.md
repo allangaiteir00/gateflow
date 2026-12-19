@@ -1,6 +1,6 @@
 ---
 name: implementation-workflow
-description: "[Gateflow] Base de conhecimento acumulada de como implementar uma issue, do zero à PR, em qualquer projeto — alimentada pelo evaluate. Não é invocada diretamente; é lida pelo implement-issue e escrita pelo evaluate."
+description: "[Gateflow] Base de conhecimento acumulada de como implementar uma issue, do zero à PR, em qualquer projeto — alimentada pelo evaluate. Não é invocada diretamente; o start manda ler o arquivo e o evaluate escreve nele."
 disable-model-invocation: true
 user-invocable: false
 ---
@@ -23,6 +23,18 @@ como a issue é escrita e como a PR é entregue; este documento é o que acontec
 | `references/gate-detalhado.md` | um sintoma do gate aparecer (lint teimoso, banco de teste sujo, falha em massa, lacuna de cobertura) |
 | `references/django.md` | o projeto é Django (tem `manage.py`) |
 | `ux-qa-flow.md` | quiser o fluxograma dos agentes `ux-designer`/`ui-tester` |
+
+## Começo e paradas
+
+1. Título em ⚪ Planning (`${CLAUDE_PLUGIN_ROOT}/commands/start.md`, §3) e, havendo issue,
+   `gh issue edit <n> --add-assignee @me`. Na retomada (seção 0), o título é o do estado registrado.
+2. Audite (seção 1), mande o resumo, escreva o plano (seção 2) e **pare e pergunte "implemento?"**
+   (na fila, não: `rules.md`, "Paradas").
+3. Com o sim, siga numa passada só, sem confirmar cada commit: branch (`git fetch` antes: seção 3), código com teste, gate e revisão
+   (seções 3 a 6).
+4. **A passada para na evidência, não na PR.** Fechado o gate, rode `/evidence` e **pare**: sem "pode
+   abrir", nada de PR.
+5. Depois do "pode abrir": `rules.md`, "Fechamento".
 
 ## 0. Orçamento de contexto e de sessão
 
@@ -48,8 +60,10 @@ quantidade de código. Três regras valem do início ao fim:
   curta, sem sigla nem nome de arquivo): `etapa.py <nome> --passos "a; b; c"`. Ao fechar um passo,
   `python <RAIZ>/tools/etapa.py passo`, na mesma chamada do comando que você já ia rodar: é o que o
   painel mostra como feito, fazendo e falta.
-  **Retomada** (sessão nova ou depois de um resumo): leia o plano, confira branch, git e PR contra
-  ele (divergiu, vale o repositório) e siga da fase registrada, sem refazer o plano; parada pendente
+  **Retomada** (sessão nova ou depois de um resumo; há plano aqui ou em outro worktree de `git
+  worktree list`): leia o plano e o que daqui e da referência vale para a fase (bug: também
+  `references/bug-fix.md`), confira branch, git e PR contra ele (divergiu, vale o repositório) e siga
+  da fase registrada, sem refazer auditoria nem plano; parada pendente
   continua pendente. Plano em outro worktree: trabalhe naquela pasta. O ciclo de revisão, a fase mais
   longa, roda na skill `/review-pr`, isolada em subagente: carrega o diff e o achado do revisor, não o
   histórico da implementação.
@@ -66,6 +80,19 @@ quantidade de código. Três regras valem do início ao fim:
 Enquanto espera qualquer chamada em background (agente ou comando), **não chame ferramenta
 nenhuma** — nem agente "de preenchimento", nem `ScheduleWakeup` para conferir se terminou. O harness
 notifica sozinho ao concluir. Sem ação real a tomar no turno, escreva uma frase e pare.
+
+## Tarefa pequena (exceção)
+
+Previsão de até 40 linhas de diff, teste incluído, **e** nada de tela, segurança, dados ou migração,
+contato externo ou dependência nova. Então:
+
+- sem `issue-auditor`: confira você o que a issue cita;
+- no lugar do resumo, o chat leva o plano em até 5 linhas (o que muda e como conferir); o arquivo do
+  plano leva o cabeçalho (seção 2), essas linhas, os comandos do gate e as decisões, porque o portão e a retomada dependem dele;
+- evidência curta (`/evidence`).
+
+Paradas, teste, gate e revisão não mudam. Passou de 40 linhas ou tocou num desses itens, a tarefa
+volta ao fluxo completo: avise no chat e faça o que foi pulado.
 
 ## 1. Antes de codar: auditar a issue contra o código real
 
@@ -275,28 +302,10 @@ intervalo desde a base. Ponha na evidência o resultado ou, na dispensa, cada it
 Bug de verdade se corrige antes de abrir a PR, com o teste que comprova o comportamento — nunca numa
 PR de acompanhamento.
 
-## 8. Documentar desvios no corpo da PR — nunca esconder
+## 8. Desvios e lição
 
-O corpo da PR (no template do projeto) ganha as seções de `rules.md`, "Decisões", mesmo que o
-template não as tenha:
-
-- em **Desvios**: o que diverge do texto literal da issue, e por quê (guia > snippet, seção 4), e o
-  risco conhecido que a entrega aceita;
-- em **Decisões tomadas**: o que você escolheu sozinho, inclusive o achado da revisão que decidiu
-  **manter como está**, com o motivo;
-- em **Acompanhamento**: o que ficou conscientemente fora de escopo.
-
-É isso que permite a um revisor confiar no "sem nada a mais" sem redescobrir tudo sozinho.
-
-**Esse material não é escrito na hora de abrir a PR — ele é montado antes, pela skill `/evidence`,
-e é o que o dev lê para decidir se a PR abre.** Ela gera `temp/evidencia/evidencia-<issue>/RESUMO.md`
-(`temp/` é gitignorado) com o que foi feito, os desvios, a evidência do gate (o que rodou, com número
-real, e **o que não rodou e por quê**) e o corpo da PR pronto no apêndice. Nada é publicado antes do
-"pode abrir"; com ele, o agente faz o push, abre a PR e comenta o que foi testado e o que não foi.
-
-Depois do "pode abrir", a evidência é versionada e o corpo da PR ganha a seção `## Evidência`
-gerada por `tools/evidencia_pr.py`: link absoluto para o `RESUMO.md` e os prints embutidos, no
-commit da evidência (passo 1 do `implement-issue`). Quem abre a PR vê a evidência sem clonar.
+Desvios, decisões e acompanhamento seguem `rules.md`, "Decisões". A `/evidence` os monta no
+`RESUMO.md`, que o dev lê para decidir se a PR abre.
 
 **Lição da tarefa.** Antes da evidência, veja o que custou retrabalho ou surpreendeu e não se deduz
 do código nem dos guias; não haver lição é resposta válida. Lição do **projeto** é uma linha de
@@ -304,7 +313,7 @@ do código nem dos guias; não haver lição é resposta válida. Lição do **p
 dado pessoal. O arquivo vai até 4 000 caracteres: cheio, junte ou troque uma antiga. Onde lição e
 guia divergem, vale o guia. Lição de **processo** (valeria em qualquer projeto) não entra no arquivo:
 é proposta ao plugin, com arquivo, seção e texto, sem nome de projeto, aplicada na pasta fonte ou
-aberta como issue do plugin só com o sim (o sinal do `evaluate` é exceção: seção 10). **Nada é gravado sem o dev ver o texto**: ele vai na
+aberta como issue do plugin só com o sim (o sinal do `evaluate` é exceção: `rules.md`, "Decisões"). **Nada é gravado sem o dev ver o texto**: ele vai na
 evidência, e o arquivo só muda depois da aprovação. A proposta de guardar skill ou script (`rules.md`,
 "Reaproveitar") vai junto.
 
@@ -328,38 +337,9 @@ está lá.
 - **Correção que depende de código já mergeado por outra PR**: não edite a PR/branch antiga. Issue
   nova (com o sim, seção 10) + branch a partir da base atualizada + PR própria (`Closes #NN`).
 
-## 10. Dívida técnica identificada mas fora de escopo agora
+## 10. Dívida técnica fora de escopo
 
-Achado real cujo conserto exigiria tocar código de outra issue já mergeada, ou que só faz sentido
-quando um 3º caso semelhante aparecer: documente, sinalize a decisão de manter, e deixe — extrair
-cedo demais arrisca errar a forma do helper.
-
-**"Documentar" é comentar na PR — não é abrir issue nova por conta própria.** Abrir issue é ação
-**pública** (visível pro time, consome número, gera notificação). Só abra issue de acompanhamento com
-pedido explícito do dev ou depois de perguntar — "corrija os pontos da revisão" é ambíguo entre
-aplicar a correção e registrar a dívida. Única exceção: o sinal de problema do `evaluate`, que
-`tools/registro.py` registra sem texto livre e só na máquina de quem mantém o plugin (`rules.md`,
-"Decisões").
-
-## Resumo — checklist
-
-Front tem checklist próprio em `references/front.md`.
-
-- [ ] Issue auditada contra o código real, com o `issue-auditor` quando ela citar dependências ou
-      mais de 6 arquivos de referência; inconsistência resolvida pela regra de decisões, não presumida.
-- [ ] Ambiente local em dia antes de codar e depois de cada merge/rebase da base.
-- [ ] Plano em `temp/plano-<issue>.md` com os comandos do projeto; cabeçalho e decisões em dia.
-- [ ] Branch por issue; **PR sempre contra a base do projeto**.
-- [ ] Guia > snippet em caso de conflito; cada camada testada ao ser escrita.
-- [ ] Rodada de teste escopada pelo diff, nunca repetida no mesmo estado de código; cada filtro e
-      ordenação testado pelo ponto de entrada real.
-- [ ] Cobertura uma vez só, depois da revisão; lacuna fechada com teste.
-- [ ] Sem revisão por IA no CI: `code-review` em subagente antes da evidência, e guias e contrato da
-      issue conferidos por você. Com ela: rodada anterior lida antes de commitar e falha
-      diagnosticada pelo *step*.
-- [ ] Revisão no CI sem a de segurança: `checks.py seguranca` antes da evidência; pedindo e havendo
-      contato externo, `security-review`; dispensa explicada na evidência.
-- [ ] Achados verificados antes de agir e varridos na branch inteira; N+1 fechado por contagem.
-- [ ] Bug real corrigido com teste; corpo da PR com decisões, desvios e acompanhamento.
-- [ ] `/evidence` entregue ao dev; push, PR e comentário só depois do "pode abrir".
-- [ ] Sugestão não-bloqueante virou comentário na PR; issue nova só com pedido explícito.
+Conserto que tocaria código de outra issue já mergeada, ou que só faz sentido com um 3º caso parecido:
+documente na PR e deixe; extrair cedo demais erra a forma do helper. Abrir issue é ação pública: só
+com pedido explícito ou depois de perguntar ("corrija os pontos da revisão" não é pedido). Exceção: o
+sinal do `evaluate`, por `tools/registro.py` (`rules.md`, "Decisões").

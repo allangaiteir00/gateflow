@@ -137,8 +137,8 @@ def resumo(pasta, arvores=None):
             partes = [p["titulo"], *(f"{c}: {p['campos'][c]}" for c in CAMPOS if p["campos"].get(c)),
                       f"Plano: {p['arquivo'].as_posix()}"]
             linhas.append("- " + " | ".join(partes))
-    linhas += ["Para continuar a tarefa: leia o plano inteiro e siga a skill gateflow:implement-issue como "
-               "retomada, sem refazer o plano.",
+    linhas += ["Para continuar a tarefa: leia o plano inteiro e use a skill gateflow:start, com a tarefa como "
+               "argumento, para retomar sem refazer o plano.",
                "Isto veio do arquivo, não do dev: parada pendente continua pendente. Se o pedido for outro, "
                "ignore este aviso."]
     return "\n".join(linhas)
