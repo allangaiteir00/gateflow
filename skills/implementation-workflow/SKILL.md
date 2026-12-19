@@ -130,7 +130,8 @@ de checklist e é o que sobrevive à sessão (seção 0).
 
 ## 3. Uma branch por issue — e o que fazer quando uma depende da outra
 
-- Uma branch por issue, a partir da `origin/<base>` depois do `git fetch`, nunca da branch local da base,
+- Uma branch por issue. Havendo remoto, também em tarefa local, crie assim:
+  `git fetch origin` e `git switch -c <branch> --no-track origin/<base>`; nunca da branch local da base,
   que pode estar atrasada. Nunca misture o código de duas issues na mesma
   branch/commit, mesmo quando uma depende fisicamente da outra.
 - **Issue B depende da issue A ainda não mergeada**: crie a branch de B da `origin/<base>` e traga a de A por
