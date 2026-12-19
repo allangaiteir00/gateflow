@@ -30,7 +30,7 @@ como a issue é escrita e como a PR é entregue; este documento é o que acontec
    `gh issue edit <n> --add-assignee @me`. Na retomada (seção 0), o título é o do estado registrado.
 2. Audite (seção 1), mande o resumo, escreva o plano (seção 2) e **pare e pergunte "implemento?"**
    (na fila, não: `rules.md`, "Paradas").
-3. Com o sim, siga numa passada só, sem confirmar cada commit: branch, código com teste, gate e revisão
+3. Com o sim, siga numa passada só, sem confirmar cada commit: branch (`git fetch` antes: seção 3), código com teste, gate e revisão
    (seções 3 a 6).
 4. **A passada para na evidência, não na PR.** Fechado o gate, rode `/evidence` e **pare**: sem "pode
    abrir", nada de PR.
