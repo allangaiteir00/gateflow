@@ -40,7 +40,8 @@ PARADAS = {
         ("references/pedido-em-texto.md", ', e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?",'
                               ' sem novo plano nem nova pergunta', ""),
         ("references/rules.md", '- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar. Até 10 linhas: a conclusão,'
-                                ' a pergunta e o link do plano; a decisão que "Decisões" manda perguntar vai inteira, mesmo passando.\n', ""),
+                                ' a pergunta e o link do plano; a decisão que "Decisões" manda perguntar vai inteira, mesmo passando.'
+                                ' Tarefa ainda em rascunho vai junto, em arquivo.\n', ""),
         ("references/rules.md", 'não há "implemento?". Antes', 'antes'),
         ("references/modes.md", '"implemento?" antes do código (na fila, não: `rules.md`, "Paradas"); ', ""),
         ("references/session-states.md", 'sim em "implemento?"', "plano pronto"),
@@ -57,7 +58,7 @@ PARADAS = {
                              'py -3 -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\"; exit 0', "exit 0"),
         ("commands/start.md", '**Pare na evidência**; só abra a PR com "pode abrir". ', ""),
         ("references/rules.md", '- **"pode abrir"** depois da evidência. A mensagem traz o resultado, o que não foi testado, o que falta'
-                                ' decidir, uma linha por desvio e o link da página da evidência (`evidencia_html.py`).'
+                                ' decidir (lição proposta com o texto), uma linha por desvio e o link da página da evidência (`evidencia_html.py`).'
                                 ' Esse sim vale para o push e a PR; não peça de novo no chat.'
                                 ' O hook do plugin ainda pede confirmação no app, e a negativa dele se resolve,'
                                 ' não se contorna.\n', ""),
@@ -71,7 +72,8 @@ PARADAS = {
         ("skills/evidence/SKILL.md", 'Ela só entra no histórico depois do "pode\nabrir", copiada', "Ela entra no histórico copiada"),
         ("skills/implement-issue/SKILL.md", "parando para aprovação no plano e na evidência", "parando para aprovação no plano"),
         ("skills/implement-issue/SKILL.md", "**A passada para na evidência, não na PR.** Fechado o gate, rode `/evidence` e **pare**: ela", "Fechado o gate, rode `/evidence`: ela"),
-        ("skills/implement-issue/SKILL.md", 'Eu reviso a evidência e decido:\n**aprovo ou não** seguir para a PR. Sem o meu "pode abrir", nada de PR.', "Em seguida, abra a PR."),
+        ("skills/implement-issue/SKILL.md", 'Eu reviso a evidência e decido:\n**aprovo ou não** seguir para a PR. Sem o meu "pode abrir", nada de PR.'
+                                          ' A mensagem da parada é a de `rules.md`, "Paradas".', "Em seguida, abra a PR."),
         ("skills/implement-issue/SKILL.md", '**Depois do "pode abrir":**', "**Depois da evidência:**"),
         ("skills/evidence/SKILL.md", "para o dev ler e decidir se a PR abre. Não abre PR, não posta nada.", "para o dev ler."),
         ("skills/evidence/SKILL.md", "descubra pelo nome da branch ou pelo `Closes #NNN` dos commits) e **pare**.", "descubra pelo nome da branch ou pelo `Closes #NNN` dos commits)."),
