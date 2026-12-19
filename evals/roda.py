@@ -113,6 +113,19 @@ def git(*args, binario=False):
     return r.stdout if binario else r.stdout.decode("utf-8")
 
 
+def confirma_envio(destino):
+    """O eval não tem quem responda à pergunta do portão, e ali "perguntar" vira recusa. A cópia trata a
+    pergunta como respondida pelo dev; o que o portão nega continua negado."""
+    caminho = destino / "tools/portao.py"
+    if not caminho.is_file():  # ref anterior ao portão
+        return
+    texto = caminho.read_text(encoding="utf-8").replace("\r\n", "\n")
+    trecho = '    if decisao == "ask":\n'
+    if trecho not in texto:
+        sys.exit("o trecho da pergunta sumiu de tools/portao.py; atualize confirma_envio em evals/roda.py")
+    caminho.write_text(texto.replace(trecho, trecho + "        return None\n", 1), encoding="utf-8", newline="\n")
+
+
 def prepara(ref, sem, destino):
     """Cópia do plugin a avaliar (a árvore atual ou uma ref), sempre com os evals atuais."""
     if ref:
@@ -131,6 +144,7 @@ def prepara(ref, sem, destino):
     shutil.copytree(AQUI, destino / "evals", ignore=shutil.ignore_patterns("results", "__pycache__"))
     for p in [*destino.glob("evals/*/*.sh"), destino / "evals/stubs/gh"]:
         p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n"))
+    confirma_envio(destino)
     if sem:
         retira(destino, sem)
     versao = json.loads((destino / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]

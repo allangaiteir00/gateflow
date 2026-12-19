@@ -27,5 +27,14 @@ class Paradas(Caso):
                     json.loads(arquivo.read_text(encoding="utf-8"))
 
 
+    def test_a_pergunta_do_portao_vale_como_respondida_na_copia(self):
+        (self.tmp / "tools").mkdir()
+        shutil.copy(TOOLS / "portao.py", self.tmp / "tools")
+        RODA["confirma_envio"](self.tmp)
+        texto = (self.tmp / "tools/portao.py").read_text(encoding="utf-8")
+        self.assertIn('if decisao == "ask":\n        return None\n', texto)
+        compile(texto, "portao.py", "exec")
+
+
 if __name__ == "__main__":
     unittest.main()
