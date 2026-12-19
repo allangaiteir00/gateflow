@@ -81,6 +81,14 @@ Bom (`skills/implementation-workflow/SKILL.md`): uma tabela diz quando abrir cad
 Evite: mandar ler todas as referências no começo.
 Verificado por: revisão.
 
+## Corpo de comando e skill com menos de 500 linhas
+Por quê: é o limite que a Anthropic recomenda para o `SKILL.md` ([boas práticas](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)); o texto carregado fica no contexto.
+Bom (`commands/start.md`): o que só vale num caso vai para um arquivo de apoio, lido quando o caso acontece:
+> leia `${CLAUDE_PLUGIN_ROOT}/references/retomada-sem-plano.md` e siga-o antes de planejar.
+
+Evite: juntar linhas para caber.
+Verificado por: `tools/verifica.py`.
+
 ## Passo com comando real, parada e limite
 Por quê: sem parada escrita o fluxo segue; sem limite a peça faz o que não é dela.
 Bom:

@@ -25,9 +25,15 @@ stateDiagram-v2
     state "✅ Merged" as Merged
 ```
 
-**🔴 Blocked** vale a partir de qualquer estado: dependência, falta de infraestrutura ou decisão de outra pessoa. As regras completas estão em `commands/start.md`.
+**🔴 Blocked** vale a partir de qualquer estado: dependência, falta de infraestrutura ou decisão de outra pessoa. A tabela de estados está em `commands/start.md`, §3.
 
 Na fila não há "implemento?" (`references/rules.md`, "Paradas"): ⚪ Planning passa a 🔵 Coding sem o sim.
+
+## Depois da PR aberta
+
+- Em 🟣 AI Review, confira `gh pr view <n> --json reviews,reviewDecision` ao retomar e a cada sinal de CI. Última revisão de `github-actions` aprovada e sem revisão humana: 🟡 Human Review.
+- Projeto sem revisão por IA no CI: não há 🟣 AI Review. Aberta a PR, com a revisão local (`implementation-workflow` §6) já sem pendência, vá direto para 🟡 Human Review; o novo push depois de 🟠 também volta para 🟡.
+- `github-actions` é a IA; outro login é pessoa. Só pessoa leva a 🟠 ou 🟢. De 🟠, um novo push volta para 🟣.
 
 ## Modo Local (MVP)
 

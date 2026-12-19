@@ -241,3 +241,6 @@ print("\n## Ambiente")
 print(f"- gh: {'autenticado' if roda('gh', 'auth', 'status') is not None else 'sem autenticação ou ausente'}")
 print(f"- node: {'sim' if shutil.which('node') else 'não'}")
 print(f"- ux-check instalado: {'sim' if (PLUGIN / 'tools/ux-check/node_modules').is_dir() else 'não (npm install)'}")
+# só diz que existe: o texto é do dev
+FERRAMENTAS = Path.home() / ".gateflow/ferramentas.md"
+print(f"- ferramentas da máquina: {FERRAMENTAS.as_posix() if FERRAMENTAS.is_file() else 'não registradas'}")

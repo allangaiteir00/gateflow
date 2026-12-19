@@ -15,17 +15,18 @@ Rode `python "${CLAUDE_PLUGIN_ROOT}/tools/preflight.py"` na raiz do projeto e mo
 
 Havendo parecidos e **sem escolha registrada** na saída do preflight, pergunte qual vale e grave a resposta com `python "${CLAUDE_PLUGIN_ROOT}/tools/preflight.py" --escolha gateflow` (ou `projeto`, ou `maquina`). Com escolha registrada, siga-a sem perguntar. Faltando guia essencial, ofereça `/gateflow:setup-project` e pergunte se segue assim mesmo; se seguir, registre a falta no plano e na evidência. Não invente padrão do projeto: onde não há guia, siga o código vizinho e diga isso.
 
+**Ferramentas da máquina:** com o caminho na saída do preflight, leia o arquivo antes de chamar ferramenta. O que o dev disser sobre uma (o que existe, como chamar), ou você descobrir depois de errar, vai para `~/.gateflow/ferramentas.md` com o sim dele (na fila, vira pendência): texto livre, sem segredo nem nome de cliente.
+
 ## 2. Resolver o argumento
 Veja `${CLAUDE_PLUGIN_ROOT}/references/modes.md`.
 - Número de issue: `gh issue view <n>`.
 - Sem remoto, ou pedido de MVP: modo Local.
-- Pedido em texto, sem issue nem arquivo de tarefa (revisão de PR e evidência vão pelo §4):
-  - **Claro** (dá para escrever objetivo e critérios de aceite sem decidir nada pelo dev): sem perguntas nem parada nova. O rascunho da tarefa vai com o plano, e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?", sem novo plano nem nova pergunta.
-  - **Vago:** até três perguntas, de uma vez, só do que muda os critérios e o repositório não responde. Com a resposta, mostre o rascunho, pergunte "crio?" e **pare**.
-  - O rascunho segue o template de issue do projeto; sem ele, ou no modo Local, o esqueleto Tarefa de `${CLAUDE_PLUGIN_ROOT}/references/doc-templates.md`. Issue (`gh issue create`) ou arquivo de tarefa só se cria com o sim. Issue criada: atribua-a ao dev (`gh issue edit <n> --add-assignee @me`) e siga como tarefa pronta.
+- Pedido em texto, sem issue nem arquivo de tarefa (revisão de PR e evidência vão pelo §4): leia `${CLAUDE_PLUGIN_ROOT}/references/pedido-em-texto.md` e siga-o. Nas demais tarefas, não o leia.
 - Vazio: pergunte.
 
-Com issue, rode `python "${CLAUDE_PLUGIN_ROOT}/tools/checks.py" task <issue>` antes de assumir a tarefa.
+Com issue, rode `git fetch` (havendo remoto) e `python "${CLAUDE_PLUGIN_ROOT}/tools/checks.py" task <issue>` antes de assumir a tarefa.
+
+**Retomada sem plano** (há branch ou PR da tarefa e nenhum `temp/plano-<issue>.md`, nem em outro worktree ou `temp/fila/<issue>/`): leia `${CLAUDE_PLUGIN_ROOT}/references/retomada-sem-plano.md` e siga-o antes de planejar.
 
 ## 3. Título da sessão (sempre)
 `<estado> · #<issue> · <título curto>`
@@ -45,12 +46,9 @@ Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança 
 | ✅ Merged | PR mergeada |
 | 🔴 Blocked | dependência, infraestrutura ou decisão de outra pessoa |
 
-- Em 🟣 AI Review, confira `gh pr view <n> --json reviews,reviewDecision` ao retomar e a cada sinal de CI. Última revisão de `github-actions` aprovada e sem revisão humana: 🟡 Human Review.
-- Projeto sem revisão por IA no CI: não há 🟣 AI Review. Aberta a PR, com a revisão local (`implementation-workflow` §6) já sem pendência, vá direto para 🟡 Human Review; o novo push depois de 🟠 também volta para 🟡.
-- `github-actions` é a IA; outro login é pessoa. Só pessoa leva a 🟠 ou 🟢. De 🟠, um novo push volta para 🟣.
 - Modo Local usa os estados de `references/modes.md`.
 
-Diagrama: `${CLAUDE_PLUGIN_ROOT}/references/session-states.md`.
+**Aberta a PR**, antes de mudar o título, leia `${CLAUDE_PLUGIN_ROOT}/references/session-states.md`: quem leva a cada estado, com e sem revisão por IA no CI.
 
 ## 4. Fluxo
 O dev só usa `start`, `fila`, `assess-project`, `setup-project` e `evaluate`; as demais skills são internas e você as chama, menos `implementation-workflow`, que não se invoca: leia o arquivo `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md`. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `gateflow:evidence` ou `gateflow:review-pr`.
