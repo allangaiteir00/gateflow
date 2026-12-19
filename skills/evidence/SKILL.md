@@ -71,7 +71,7 @@ você decidir".
 ## Estrutura do RESUMO.md
 
 O dev lê de relance: a conclusão primeiro, frases curtas, sem sigla nem número solto. O **corpo** (o que
-vem antes do `## Apêndice`, sem contar "O que falta você decidir") tem até 300 palavras. Passou, desça
+vem antes do `## Apêndice`, sem contar "O que falta você decidir" nem o passo a passo) tem até 300 palavras. Passou, desça
 detalhe para o apêndice; decisão e achado em aberto nunca se cortam.
 
 ### Título e cabeçalho
@@ -84,7 +84,8 @@ branch, commits desta branch e o estado: **PR NÃO ABERTA**.
 
 Lista curta, primeiro item do documento depois do cabeçalho: só o que `rules.md`, "Decisões", manda
 perguntar e o que o fluxo pede que ele aprove (no visual, cada achado e a tela que não foi
-conferida), cada item inteiro, como a pergunta vai na conversa. **Achado em aberto aparece aqui**,
+conferida; o que quem usa precisa ver e a tela ou a saída do comando não mostra), cada item inteiro, como a pergunta vai na
+conversa. **Achado em aberto aparece aqui**,
 nunca escondido no meio do texto; sem nada, escreva `Nada a decidir`.
 
 Havendo lição (seção 8 do `implementation-workflow`), mostre aqui o texto exato de cada linha que iria
@@ -102,8 +103,21 @@ comportamento no que já existia — inclusive fora do recorte da issue, quando 
 Ajudando a entender, um exemplo concreto (o comando e a saída, ou o antes e o depois). É aqui que os
 prints entram, junto da frase que eles ilustram.
 
-Com o que mostrar em sequência, `### Passo a passo`: lista numerada, uma ação por passo, o print do passo
+Tarefa com usuário (tela, comando, e-mail) tem `### Passo a passo`: uma linha com quem usa e a lista
+numerada, cada passo diz, na mesma linha, o que a pessoa faz e o que vê depois; o print do passo vai
 na linha de baixo dele, recuado. Sem tela, os mesmos passos sem print viram um fluxo na página.
+Em cada passo, confira se o que aparece basta para a pessoa fazer o
+seguinte (quem vai ligar precisa do nome e do telefone, não de um código); faltando, é pergunta em
+"O que falta você decidir". Onde a pessoa escolhe, vincula ou aprova, decida como ela, só com o que a tela mostra. Não deu para
+saber qual é o certo? Procure o que resolve no banco, no código, nos dados ligados ao item e nos links
+(a conta não diz de quem é, mas o produto dela abre a loja com o documento) e pergunte ao dev se leva
+à tela, dizendo o que a pessoa verá ou abrirá e o que compara. Nada resolve: pergunte como ela decide.
+O que só você viu por trás da tela não conta como visto por ela.
+Ande também o caminho como quem o repete: digita o que o sistema já sabe ou decora código, faz um por um o que
+cabe em lote, clica a mais por item, perde o preenchido no erro, troca de tela à toa? Com ganho que dê
+para contar (de 80 cliques para 2), proponha ali o caminho mais curto e o que ele custa; em uso raro, em
+passo que protege (apagar, transferir) ou sem ganho claro, não proponha. Biblioteca ou script sem usuário não precisa. Passo não exercitado continua na lista, marcado na própria linha; os
+passos não descem para o apêndice.
 
 ### O que foi conferido
 
@@ -111,7 +125,8 @@ Poucas linhas: cada conferência com o número real e uma linha por desvio. No b
 
 ### O que não foi conferido e o risco
 
-`## O que não foi conferido`: **o que não foi rodado e por quê**. `## Risco que continua`: o que ainda pode
+`## O que não foi conferido`: **o que não foi rodado e por quê**, inclusive o trecho do caminho de quem
+usa que não deu para exercitar. `## Risco que continua`: o que ainda pode
 dar errado; sem risco conhecido, omita a seção. Em "O que falta você decidir", feche com uma linha
 `Próximo passo:`.
 
@@ -172,6 +187,5 @@ nunca o `references/evidencia.html`.
    não estime tempo de teste nem percentual de cobertura de memória.
 2. **Não abra a PR, não poste, não commite.** Nem "para adiantar". O `temp/` existe justamente para
    o material esperar pela decisão.
-3. **Termine com o caminho do `RESUMO.md`, o que falta decidir e os desvios:** cada pergunta inteira
-   (ou "nada a decidir") e uma linha por desvio; o caminho sozinho não basta. Sem "quer que eu abra a
+3. **Termine com a mensagem da parada em "pode abrir"** (`rules.md`, "Paradas"). Sem "quer que eu abra a
    PR?" — ele responde quando decidir.
