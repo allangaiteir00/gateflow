@@ -41,8 +41,10 @@ O plano diz o objetivo da tarefa e o que conta como perda nela. Cabendo em duas 
 - Na PR, `## Decisões e desvios` (**Desvios**, depois **Decisões tomadas**) vem logo abaixo do `Closes`, e `## Acompanhamento` lista o que ficou fora do objetivo. Sem PR (modo Local), vão na evidência.
 
 ## Paradas
-- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.
-- **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo no chat. O hook do plugin ainda pede confirmação no app, e a negativa dele se resolve, não se contorna.
+O chat mostra pouco: o detalhe fica no plano e na evidência. Link que não abre para o dev, envie o arquivo.
+- **Resumo antes do plano** (na fila, não): lidos a tarefa e o código, mande no chat `Problema`, `Quem sofre`, `Como vai ficar` (com um exemplo), `Por que agora` e `O que não sei`, uma ou duas frases cada, em português simples e sem caminho de arquivo. Siga para o plano sem parar; o dev corrige. Falta informação que muda a entrega: em `O que não sei`, escreva a pergunta pronta para o dev colar na tarefa.
+- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar. Até 10 linhas: a conclusão, a pergunta e o link do plano; a decisão que "Decisões" manda perguntar vai inteira, mesmo passando.
+- **"pode abrir"** depois da evidência. A mensagem traz o resultado, o que não foi testado, o que falta decidir, uma linha por desvio e o link da página da evidência (`evidencia_html.py`). Esse sim vale para o push e a PR; não peça de novo no chat. O hook do plugin ainda pede confirmação no app, e a negativa dele se resolve, não se contorna.
 - **Na fila** (o pedido da tarefa diz "Modo fila"; anote `- Modo: fila` no cabeçalho do plano) não há "implemento?". Antes do "pode abrir", pare só se houver o que escolher, se "Decisões" mandar perguntar ou se a issue estiver errada na base; desvio de caminho único segue e vai para a PR. Grave a parada em `Parada pendente` (`pode abrir`, escrito assim, só sem nada a escolher) e termine com o relatório no modelo de `references/parada-da-fila.md` (o que a tarefa pedia, o que entregou, as etapas, a evidência e o que o dev decide, com os desvios e, havendo, a lição proposta): só esses blocos chegam ao dev, e o resto fica no arquivo. O "pode abrir" chega retomando a sessão, depois da confirmação dele no `gerente.py abrir`.
 
 ## Depois de abrir a PR

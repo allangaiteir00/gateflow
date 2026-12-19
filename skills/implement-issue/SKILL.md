@@ -34,7 +34,7 @@ recupera depois.
 1. Ponha o título em ⚪ Planning.
 2. Atribua a issue a mim: `gh issue edit $ARGUMENTS --add-assignee @me`.
 
-Audite a issue contra o código real, escreva o plano (seção 2 do core) e **pare e pergunte
+Audite a issue contra o código real, mande o resumo (`rules.md`, "Paradas"), escreva o plano (seção 2 do core) e **pare e pergunte
 "implemento?"** (na fila, não há essa pergunta: `rules.md`, "Paradas"). Com o sim, siga numa passada só, sem parar para confirmar cada commit: branch a
 partir da base do projeto atualizada, implementação, migrations, testes, gate local (comandos do
 projeto, escopo tirado do diff — seção 5 do core) e a seção 6 do core: sem revisão por IA no CI, a
@@ -43,7 +43,7 @@ revisão do diff; com ela e sem a de segurança, o passo de segurança.
 **A passada para na evidência, não na PR.** Fechado o gate, rode `/evidence` e **pare**: ela
 monta `temp/evidencia/evidencia-<issue>/RESUMO.md` (o que foi feito, os desvios, os prints que ajudam
 a entender, o que o gate provou e o corpo da PR pronto). Eu reviso a evidência e decido:
-**aprovo ou não** seguir para a PR. Sem o meu "pode abrir", nada de PR.
+**aprovo ou não** seguir para a PR. Sem o meu "pode abrir", nada de PR. A mensagem da parada é a de `rules.md`, "Paradas".
 
 **Depois do "pode abrir":**
 1. Versione a evidência e abra a PR contra a base do projeto com ela **visível no corpo**:
