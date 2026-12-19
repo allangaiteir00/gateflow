@@ -112,7 +112,8 @@ print/página do documento em questão.
      pista: confirme antes de reportar. Nada visto: "nada a apontar".
    - **Olhe como quem usa:** o que a pessoa precisa para entender ou decidir e a tela não mostra (um ID
      onde precisa do nome, unidade, situação) não é gosto: devolva como pergunta ao dev.
-     Vale também para o trabalho de quem repete a ação (redigitar, um por um, clique ou tela a mais,
+     Onde a pessoa escolhe, vincula ou aprova, decida só com a tela; não dando, ache no código, no banco
+     ou num link o que resolve e pergunte se leva à tela. Vale também para o trabalho de quem repete a ação (redigitar, um por um, clique ou tela a mais,
      perder o preenchido no erro): com ganho que dê para contar, pergunte, com o caminho mais curto; uso
      raro ou passo que protege, não.
    - **O achado visual é pendência do dev**, para a evidência antes do "pode abrir".

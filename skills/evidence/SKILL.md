@@ -108,7 +108,12 @@ numerada, cada passo diz, na mesma linha, o que a pessoa faz e o que vê depois;
 na linha de baixo dele, recuado. Sem tela, os mesmos passos sem print viram um fluxo na página.
 Em cada passo, confira se o que aparece basta para a pessoa fazer o
 seguinte (quem vai ligar precisa do nome e do telefone, não de um código); faltando, é pergunta em
-"O que falta você decidir". Ande o caminho como quem o repete: digita o que o sistema já sabe ou decora código, faz um por um o que
+"O que falta você decidir". Onde a pessoa escolhe, vincula ou aprova, decida como ela, só com o que a tela mostra. Não deu para
+saber qual é o certo? Procure o que resolve no banco, no código, nos dados ligados ao item e nos links
+(a conta não diz de quem é, mas o produto dela abre a loja com o documento) e pergunte ao dev se leva
+à tela, dizendo o que a pessoa verá ou abrirá e o que compara. Nada resolve: pergunte como ela decide.
+O que só você viu por trás da tela não conta como visto por ela.
+Ande também o caminho como quem o repete: digita o que o sistema já sabe ou decora código, faz um por um o que
 cabe em lote, clica a mais por item, perde o preenchido no erro, troca de tela à toa? Com ganho que dê
 para contar (de 80 cliques para 2), proponha ali o caminho mais curto e o que ele custa; em uso raro, em
 passo que protege (apagar, transferir) ou sem ganho claro, não proponha. Biblioteca ou script sem usuário não precisa. Passo não exercitado continua na lista, marcado na própria linha; os
