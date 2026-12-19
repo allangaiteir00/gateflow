@@ -57,7 +57,10 @@ print/página do documento em questão.
 
 1. **Monte o fluxo a partir dos critérios de aceite da issue** (ou do diff, se não houver acesso
    à issue): cada critério que descreve uma ação do usuário ("preenche X e salva", "clica em Y e
-   vê Z") vira uma sequência de passos no JSON — navegação (`path`) + `steps`.
+   vê Z") vira uma sequência de passos no JSON — navegação (`path`) + `steps`. Com API e front, o
+   caminho é o do cliente, com os dois juntos: faz pela tela e confere nela o resultado que veio da
+   API, sem API simulada nem chamada direta no lugar de um passo. O que não deu para exercitar vai na
+   resposta, com o motivo.
 2. **Procure um ADR relevante antes de testar.** `Grep`/`Glob` em `docs/decisions/*.md` por
    termos do domínio da tela (nome do model, da rota, do fluxo). Se achar um ADR que descreve um
    comportamento esperado (ex.: "decisão X reversível", "ação Y sempre pede confirmação"),
@@ -105,6 +108,8 @@ print/página do documento em questão.
    - **Só vale o que o print mostra**, com a causa confirmada no template ou no CSS. Corte de
      propósito (reticências, área que rola) e gosto pessoal não são achado. Linha `transbordo:` é
      pista: confirme antes de reportar. Nada visto: "nada a apontar".
+   - **Olhe como quem usa:** o que a pessoa precisa para entender ou decidir e a tela não mostra (um ID
+     onde precisa do nome, unidade, situação) não é gosto: devolva como pergunta ao dev.
    - **O achado visual é pendência do dev**, para a evidência antes do "pode abrir".
    - Nenhum outro screenshot se abre com `Read` (nem o final do `check.js`): dúvida visual que
      nenhuma asserção responde usa uma das 6 vagas.
@@ -117,6 +122,8 @@ print/página do documento em questão.
   se esperava` vs. `o que aconteceu`, e o trecho de código (template/JS) que confirma que não é
   seletor errado no fluxo.
 - **Conferência visual** — telas e prints abertos (caminho); por achado, tela, largura, elemento,
-  defeito, causa no código e, se for de identidade, a fonte; ou "nada a apontar". O que não foi
-  conferido vai com o motivo (fluxo falhou, limite, superfície fora do navegador).
+  defeito, causa no código e, se for de identidade, a fonte; ou "nada a apontar".
+- **Perguntas ao dev** — o que falta na tela para quem usa; sem nenhuma, omita.
+- **Não exercitado** — trecho do caminho ou tela não conferida, com o motivo (fluxo falhou, limite,
+  integração, superfície fora do navegador).
 - **Sem achados** — diga isso explicitamente; não é "ok" silencioso.

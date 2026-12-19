@@ -84,7 +84,8 @@ branch, commits desta branch e o estado: **PR NÃO ABERTA**.
 
 Lista curta, primeiro item do documento depois do cabeçalho: só o que `rules.md`, "Decisões", manda
 perguntar e o que o fluxo pede que ele aprove (no visual, cada achado e a tela que não foi
-conferida), cada item inteiro, como a pergunta vai na conversa. **Achado em aberto aparece aqui**,
+conferida; o que quem usa precisa ver e a tela não mostra), cada item inteiro, como a pergunta vai na
+conversa. **Achado em aberto aparece aqui**,
 nunca escondido no meio do texto; sem nada, escreva `Nada a decidir`.
 
 Havendo lição (seção 8 do `implementation-workflow`), mostre aqui o texto exato de cada linha que iria
@@ -102,8 +103,10 @@ comportamento no que já existia — inclusive fora do recorte da issue, quando 
 Ajudando a entender, um exemplo concreto (o comando e a saída, ou o antes e o depois). É aqui que os
 prints entram, junto da frase que eles ilustram.
 
-Com o que mostrar em sequência, `### Passo a passo`: lista numerada, uma ação por passo, o print do passo
-na linha de baixo dele, recuado. Sem tela, os mesmos passos sem print viram um fluxo na página.
+Tarefa com usuário (tela, comando, e-mail) tem `### Passo a passo`: uma linha com quem usa e a lista
+numerada, uma ação por passo, com o que a pessoa faz e o que vê; o print do passo vai na linha de baixo
+dele, recuado. Sem tela, os mesmos passos sem print viram um fluxo na página. Biblioteca ou script sem
+usuário não precisa.
 
 ### O que foi conferido
 
@@ -111,7 +114,8 @@ Poucas linhas: cada conferência com o número real e uma linha por desvio. No b
 
 ### O que não foi conferido e o risco
 
-`## O que não foi conferido`: **o que não foi rodado e por quê**. `## Risco que continua`: o que ainda pode
+`## O que não foi conferido`: **o que não foi rodado e por quê**, inclusive o trecho do caminho de quem
+usa que não deu para exercitar. `## Risco que continua`: o que ainda pode
 dar errado; sem risco conhecido, omita a seção. Em "O que falta você decidir", feche com uma linha
 `Próximo passo:`.
 
