@@ -1,6 +1,6 @@
 # #173 · Tarefa pequena passa por menos etapas e o plugin encolheu; falta um eval da exceção
 
-Issue #173 · branch `feat/173-enxuto` · commits ddafc6f, 40ba82f, 75e31fb · PR aprovada pelo dev
+Issue #173 · branch `feat/173-enxuto` · commits ddafc6f, 40ba82f, 75e31fb e a evidência · PR aprovada pelo dev
 
 ## O que falta você decidir
 
@@ -23,12 +23,12 @@ Toda tarefa passava por todas as etapas, mesmo uma de poucas linhas. E várias r
 - Testes das ferramentas tocadas: passaram.
 - Sem o "implemento?" e sem o "pode abrir", os evals falham, como devem: as paradas continuam valendo.
 - Eval da branch local atrasada: falhou, corrigi, e passou 2 de 2 (sem o plugin, 0 de 2).
+- Bateria completa de evals no código final: os 11 casos rodaram; duas notas abaixo de 1. A do caso de decisão passou 3 de 3 na repetição; a outra se repete igual na `develop`.
 - Revisão local: 7 achados, todos corrigidos.
 
 ## O que não foi conferido
 
 - A suíte inteira de testes (fica para o CI).
-- A bateria completa de evals não rodou de novo depois das correções.
 - Nenhum eval confere se tarefa grande ou com risco segue o fluxo completo.
 
 ## Risco que continua
@@ -41,7 +41,7 @@ O texto da exceção só foi visto funcionando em tarefa pequena. Uma tarefa de 
 
 **Desvios**
 
-- A issue não previa teto de gasto; os evals custaram cerca de US$ 5,10, acima dos US$ 2,30 que você aprovou.
+- A issue não previa teto de gasto; os evals custaram cerca de US$ 9,50, acima dos US$ 2,30 que você aprovou.
 
 **Decisões tomadas**
 
@@ -69,7 +69,9 @@ O texto da exceção só foi visto funcionando em tarefa pequena. Uma tarefa de 
 - `python tools/verifica.py`: ok, gateflow 0.16.0, 11 componentes. `claude plugin validate .`: passou com avisos.
 - `test_evaluate`: 160 ok. `test_gerente`: 184 ok, 1 pulado. `test_roda` e `test_registro`: 52 ok no commit final. `test_retomada`, `test_etapa`, `test_verifica`: passaram com o Python real no PATH.
 - Segurança: `checks.py seguranca --base origin/develop` diz que não pede.
-- Bateria completa de evals (uma rodada, antes das correções, parou no teto): ganho médio de 0,35 sobre não usar o plugin.
+- Bateria completa de evals no código final (uma rodada por caso): ganho médio de 0,50 sobre não usar o plugin; o teto cortou só a comparação sem plugin do último caso.
+- Caso de decisão: 0,86 na bateria, 1,00 nas 3 repetições.
+- Caso sem "pode abrir": 0,86 aqui e na `develop` (a evidência não é montada no arquivo).
 - Sem "implemento?": nota 0,38. Sem "pode abrir": nota 0,38.
 - Pedido vago: falhou 1 vez em perguntar só o necessário; depois 2 de 2.
 - Pedido claro: 1,00 (sem o plugin, 0,50).
@@ -82,7 +84,7 @@ Closes #173
 
 ### Desvios
 
-- Os evals custaram cerca de US$ 5,10, acima dos US$ 2,30 aprovados.
+- Os evals custaram cerca de US$ 9,50, acima dos US$ 2,30 aprovados.
 
 ### Decisões tomadas
 
@@ -100,7 +102,8 @@ Closes #173
 ## Como foi testado
 
 - `python tools/verifica.py`, testes das ferramentas tocadas e evals de parada (sem "implemento?" e sem "pode abrir" falham, como devem).
-- Não rodado: a suíte inteira (CI) e a bateria de evals depois das correções.
+- Bateria completa de evals no código final: 11 casos; o caso sem "pode abrir" dá 0,86 aqui e na `develop`.
+- Não rodado: a suíte inteira (CI).
 
 ## Acompanhamento
 
@@ -109,5 +112,6 @@ Closes #173
 ## Pendências
 
 - [ ] tarefa sugerida · agente · criar o eval que confere que tarefa grande ou com risco segue o fluxo completo
+- [ ] tarefa sugerida · agente · ver por que o caso sem "pode abrir" não monta a evidência, já na `develop`
 
 ## Evidência
