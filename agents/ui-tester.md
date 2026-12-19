@@ -50,6 +50,8 @@ paginado**.
    corte em que o período anterior não existe. Gere esse caso: é onde o zero vira travessão e a
    frase quebra.
 
+O olhar de quem usa (regra 6) vale também para o documento: o que falta nele vira pergunta ao dev.
+
 Alinhamento e geometria de página não têm asserção de fluxo que responda: abra **um**
 print/página do documento em questão.
 
