@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I \"${CLAUDE_PLUGIN_ROOT}/tools/retomada.py\"; exit 0",
+            "command": "python -I \"${CLAUDE_PLUGIN_ROOT}/tools/retomada.py\" || python3 -I \"${CLAUDE_PLUGIN_ROOT}/tools/retomada.py\" || py -3 -I \"${CLAUDE_PLUGIN_ROOT}/tools/retomada.py\" || echo '{\"systemMessage\":\"gateflow: nenhum Python funcionou (python, python3, py -3). O port\\u00e3o do push e da PR e a retomada ficam desligados; instale o Python 3.\"}'; exit 0",
             "timeout": 20
           }
         ]
@@ -19,7 +19,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I \"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\"; exit 0",
+            "command": "python -I \"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\" || python3 -I \"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\" || py -3 -I \"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\"; exit 0",
             "timeout": 120
           }
         ]
