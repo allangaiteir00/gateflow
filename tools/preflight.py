@@ -241,14 +241,18 @@ print("\n## Ambiente")
 print(f"- gh: {'autenticado' if roda('gh', 'auth', 'status') is not None else 'sem autenticação ou ausente'}")
 print(f"- node: {'sim' if shutil.which('node') else 'não'}")
 print(f"- ux-check instalado: {'sim' if (PLUGIN / 'tools/ux-check/node_modules').is_dir() else 'não (npm install)'}")
-# `--git-path` segue o core.hooksPath (husky); o do pre-commit não instalado só está na configuração
-prepush = raiz / (roda("git", "-C", str(raiz), "rev-parse", "--git-path", "hooks/pre-push") or "") if tem_git else None
-config = raiz / ".pre-commit-config.yaml"
-if not (prepush and prepush.is_file()):
-    prepush = config if config.is_file() and "pre-push" in config.read_text(encoding="utf-8", errors="replace") else None
+# o do husky é o `.husky/pre-push` versionado (o `.husky/_` só tem atalhos); `--git-path` segue o core.hooksPath
+# e o pre-commit não instalado só está na configuração
+prepush = raiz / ".husky/pre-push"
+if not prepush.is_file():
+    prepush = raiz / (roda("git", "-C", str(raiz), "rev-parse", "--git-path", "hooks/pre-push") or "") if tem_git else raiz
+if not prepush.is_file() or prepush.parent.name == "_":
+    config = raiz / ".pre-commit-config.yaml"
+    texto = re.sub(r"#.*", "", config.read_text(encoding="utf-8", errors="replace")) if config.is_file() else ""
+    prepush = config if re.search(r"\bpre-push\b|stages:.*\bpush\b", texto) else None
 if prepush:
     onde = prepush.relative_to(raiz) if prepush.is_relative_to(raiz) else prepush
-    print(f"- pré-push do projeto: {onde.as_posix()} (parte do gate: rode antes da evidência, sem push)")
+    print(f"- pré-push do projeto: {onde.as_posix()} (parte do gate: rode as conferências dele antes da evidência)")
 # só diz que existe: o texto é do dev
 FERRAMENTAS = Path.home() / ".gateflow/ferramentas.md"
 print(f"- ferramentas da máquina: {FERRAMENTAS.as_posix() if FERRAMENTAS.is_file() else 'não registradas'}")
