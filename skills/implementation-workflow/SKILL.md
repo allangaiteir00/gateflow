@@ -105,7 +105,7 @@ resultado truncado, releia apenas o que vai editar e pagine o resto com `offset`
 
 ## 2. Planejar antes de tocar em código
 
-Escreva o plano em `temp/plano-<issue>.md`, na raiz do repositório, nunca commitado (no modo Local,
+Antes dele vai o resumo no chat (`rules.md`, "Paradas"). Os passos do plano ficam no arquivo: não os liste no chat. Escreva o plano em `temp/plano-<issue>.md`, na raiz do repositório, nunca commitado (no modo Local,
 `<issue>` é `T<nnn>`; sem tarefa criada, um nome curto, com o rascunho dela dentro, e renomeie ao
 criá-la): se `git check-ignore` não o ignorar, acrescente `temp/` ao arquivo que
 `git rev-parse --git-path info/exclude` indica. Ele abre com este cabeçalho, que o hook de início de
