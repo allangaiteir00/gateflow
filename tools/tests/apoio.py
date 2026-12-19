@@ -30,7 +30,10 @@ def shells(comando, plugin):
     else:
         git = Path(shutil.which("git")).resolve()
         bash = next((p / "bin/bash.exe" for p in git.parents if (p / "bin/bash.exe").is_file()), None)
-        achados = {"powershell": ([shutil.which("powershell"), "-NoProfile", "-Command"], str(plugin))}
+        achados = {}
+        # o comando dos hooks usa `||`, que o Windows PowerShell 5.1 não entende: só o PowerShell 7 (`pwsh`)
+        if shutil.which("pwsh"):
+            achados["powershell"] = ([shutil.which("pwsh"), "-NoProfile", "-Command"], str(plugin))
         if bash:
             achados["git bash"] = ([str(bash), "-c"], plugin.as_posix())
     return {nome: [*shell, comando.replace("${CLAUDE_PLUGIN_ROOT}", raiz)] for nome, (shell, raiz) in achados.items()}
