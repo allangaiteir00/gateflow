@@ -162,8 +162,7 @@ os testes do arquivo recém-escrito dá sinal isolado; a rodada combinada mistur
 invente nem instale ferramenta por conta própria. O gate local repete o que o CI exige do diff.
 Conferência que o `CLAUDE.md` ou um guia pede antes do merge também é do gate: rodar ou perguntar sai de
 `<RAIZ>/references/rules.md`, "Decisões".
-**Pré-push do projeto** (hook do git, também por `core.hooksPath`, husky ou `pre-commit`), quando
-existe, é parte do gate: rode o que ele chama sobre o commit final, sem push, antes da evidência.
+**Pré-push do projeto** (o preflight o aponta), quando existe, é parte do gate: rode o que ele chama sobre o commit final, sem push, antes da evidência.
 
 **O escopo da rodada sai do diff, não do seu julgamento sobre o tamanho da mudança.** Liste o que
 mudou contra a base, contando o não commitado e o untracked (`git diff --name-only <base>...HEAD`,
