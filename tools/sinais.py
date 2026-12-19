@@ -39,7 +39,7 @@ CATALOGO = {
     },
     "titulo-sem-estado": {
         "tipo": "etapa pulada",
-        "condicao": "conversa que carregou o `start` ou o `implement-issue`, tinha a ferramenta de título e não "
+        "condicao": "conversa que carregou o `start`, tinha a ferramenta de título e não "
                     "trocou o título nenhuma vez",
         "arquivo": "commands/start.md",
         "regra": "§3: o título muda a cada fase, com `set_session_title`",

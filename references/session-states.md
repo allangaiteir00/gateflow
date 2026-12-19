@@ -1,31 +1,17 @@
 # Estados da sessão
 
-O título começa sempre pelo estado: `<emoji Estado> · #<issue> · <título curto>`.
+O título começa sempre pelo estado: `<emoji Estado> · #<issue> · <título curto>` (`commands/start.md`, §3).
 
-```mermaid
-stateDiagram-v2
-    [*] --> Planning
-    Planning --> Coding: sim em "implemento?"
-    Coding --> AIReview: "pode abrir" e PR aberta
-    Coding --> HumanReview: PR aberta, sem revisão por IA no CI
-    AIReview --> HumanReview: IA aprovou
-    HumanReview --> Approved: humano aprovou
-    HumanReview --> ChangesRequested: humano pediu mudança
-    ChangesRequested --> AIReview: novo push
-    ChangesRequested --> HumanReview: novo push, sem revisão por IA no CI
-    Approved --> Merged: merge
-    Merged --> [*]
-
-    state "⚪ Planning" as Planning
-    state "🔵 Coding" as Coding
-    state "🟣 AI Review" as AIReview
-    state "🟡 Human Review" as HumanReview
-    state "🟠 Changes Requested" as ChangesRequested
-    state "🟢 Approved" as Approved
-    state "✅ Merged" as Merged
-```
-
-**🔴 Blocked** vale a partir de qualquer estado: dependência, falta de infraestrutura ou decisão de outra pessoa. A tabela de estados está em `commands/start.md`, §3.
+| Estado no título | Quando | Vem de |
+|---|---|---|
+| ⚪ Planning | auditoria, plano e branch | início |
+| 🔵 Coding | código, testes e evidência | sim em "implemento?" |
+| 🟣 AI Review | PR aberta, revisão da IA rodando ou pedindo mudança | "pode abrir" e PR aberta; novo push depois de 🟠 |
+| 🟡 Human Review | IA sem pendência; falta revisão humana | IA aprovou; sem IA no CI, a própria abertura da PR |
+| 🟠 Changes Requested | pessoa não aprovou ou pediu mudança | revisão de pessoa |
+| 🟢 Approved | pessoa aprovou | revisão de pessoa |
+| ✅ Merged | PR mergeada | merge |
+| 🔴 Blocked | dependência, infraestrutura ou decisão de outra pessoa | qualquer estado |
 
 Na fila não há "implemento?" (`references/rules.md`, "Paradas"): ⚪ Planning passa a 🔵 Coding sem o sim.
 
@@ -37,19 +23,4 @@ Na fila não há "implemento?" (`references/rules.md`, "Paradas"): ⚪ Planning 
 
 ## Modo Local (MVP)
 
-```mermaid
-stateDiagram-v2
-    [*] --> Planning
-    Planning --> Coding: sim em "implemento?"
-    Coding --> LocalReview: evidência pronta
-    LocalReview --> Coding: achado a corrigir
-    LocalReview --> Approved: dev aprovou
-    Approved --> Done: commit final
-    Done --> [*]
-
-    state "⚪ Planning" as Planning
-    state "🔵 Coding" as Coding
-    state "🟣 Local Review" as LocalReview
-    state "🟢 Approved" as Approved
-    state "✅ Done" as Done
-```
+⚪ Planning → 🔵 Coding (sim em "implemento?") → 🟣 Local Review (evidência pronta; achado a corrigir volta a 🔵) → 🟢 Approved (dev aprovou) → ✅ Done (commit final). 🔴 Blocked a qualquer momento.
