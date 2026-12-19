@@ -90,6 +90,10 @@ Havendo lição (seção 8 do `implementation-workflow`), mostre aqui o texto ex
 para `docs/licoes.md`, com a que sairia se o arquivo estiver cheio, e cada proposta ao plugin: o dev
 corta ou edita. Você só mostra; não grava.
 
+### O problema
+
+`## O problema`: uma ou duas frases sobre o que não funcionava ou faltava antes.
+
 ### O que foi feito
 
 Uma frase ou um item por mudança: o que existe agora que não existia antes, e o que mudou de
@@ -97,10 +101,18 @@ comportamento no que já existia — inclusive fora do recorte da issue, quando 
 Ajudando a entender, um exemplo concreto (o comando e a saída, ou o antes e o depois). É aqui que os
 prints entram, junto da frase que eles ilustram.
 
+Com o que mostrar em sequência, `### Passo a passo`: lista numerada, uma ação por passo, o print do passo
+na linha de baixo dele, recuado. Sem tela, os mesmos passos sem print viram um fluxo na página.
+
 ### O que foi conferido
 
-Poucas linhas: cada conferência com o número real, **o que não foi rodado e por quê** e uma linha por
-desvio. No bug, a causa numa frase.
+Poucas linhas: cada conferência com o número real e uma linha por desvio. No bug, a causa numa frase.
+
+### O que não foi conferido e o risco
+
+`## O que não foi conferido`: **o que não foi rodado e por quê**. `## Risco que continua`: o que ainda pode
+dar errado; sem risco conhecido, omita a seção. Em "O que falta você decidir", feche com uma linha
+`Próximo passo:`.
 
 ### Apêndice
 
@@ -139,6 +151,19 @@ São conveniência para ele não reescrever; o documento não se organiza em vol
 O texto alternativo de cada print no `RESUMO.md` vira a legenda da imagem na PR: escreva-o para
 quem só vai ver a PR. Como a pasta vai para o repositório, nada de segredo, dado pessoal ou caminho
 da máquina nos prints e nos arquivos.
+
+## Página visual
+
+Escrito o `RESUMO.md`, gere a página local com os prints dentro; **nunca escreva o HTML à mão**:
+
+```bash
+python ${CLAUDE_PLUGIN_ROOT}/tools/evidencia_html.py temp/evidencia/evidencia-<issue>
+```
+
+Ela sai em `temp/evidencia/evidencia-<issue>.html`, fora do que vai para o repositório: entregue o arquivo ao
+dev junto do `RESUMO.md`. Pedido de resumo semanal: `--semana` (`--dias N`). O dev quer outro visual só na
+máquina dele: `--copiar-modelo` (`--do-projeto` para um projeto só) e edite a cópia em `~/.gateflow/modelos/`,
+nunca o `references/evidencia.html`.
 
 ## Regras
 
