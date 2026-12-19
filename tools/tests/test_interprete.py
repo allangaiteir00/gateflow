@@ -63,7 +63,7 @@ class Escolha(Caso):
                 aviso = json.loads(r.stdout.decode())["systemMessage"]
                 self.assertIn("nenhum Python funcionou", aviso)
                 self.assertIn("portão", aviso)
-        for nome, r, usados in self.roda(PORTAO, env):
+        for nome, r, _ in self.roda(PORTAO, env):
             with self.subTest(nome):
                 self.assertEqual((r.returncode, r.stdout), (0, b""))
 
