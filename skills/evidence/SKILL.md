@@ -18,7 +18,7 @@ descubra pelo nome da branch ou pelo `Closes #NNN` dos commits) e **pare**.
 Evidência é **um resumo do que foi feito**, para alguém que não acompanhou a implementação entender
 a entrega lendo um documento só. São três coisas, nessa ordem de importância:
 
-1. **o que foi feito** — em prosa, do ponto de vista de quem vai usar e de quem vai revisar;
+1. **o que foi feito** — em frases curtas, do ponto de vista de quem vai usar e de quem vai revisar;
 2. **os desvios** — onde a entrega diverge do que a issue dizia, e por quê;
 3. **as telas** — só as que fazem alguém entender algo que o texto não entrega sozinho.
 
@@ -42,7 +42,7 @@ temp/evidencia/evidencia-<issue>/01-<estado-da-tela>.png
 
 ## Prints: linkados no texto, e só os que ajudam
 
-**O print entra no `RESUMO.md` como imagem markdown, no meio do parágrafo que ele ilustra:**
+**O print entra no `RESUMO.md` como imagem markdown, junto da frase ou item que ele ilustra:**
 
 ```markdown
 ![Listagem com o filtro de cadastro incompleto](01-listagem-filtro-incompleto.png)
@@ -75,7 +75,7 @@ detalhe para o apêndice; decisão e achado em aberto nunca se cortam.
 
 ### Título e cabeçalho
 
-O título é a conclusão: `# #<issue> · <o que passa a funcionar e o que falta>`, como
+O título é a conclusão: `# #<issue> · <o que passa a funcionar e o que falta>` (no modo Local, `T<nnn>` no lugar de `#<issue>`), como
 `# #12 · A lista filtra cadastro incompleto; falta conferir no celular`. Abaixo, uma linha: issue,
 branch, commits desta branch e o estado: **PR NÃO ABERTA**.
 
@@ -122,6 +122,7 @@ O gate, com os números reais — nunca "os testes passaram":
 - o escopo tirado do diff (seção 5 do mesmo roteiro) e a rodada que saiu dele, com o
   comando, a contagem de testes e o tempo;
 - lint, tipos, checagem de migração e cobertura do diff (percentual), os que o projeto tiver;
+- no bug, como reproduzir e, copiadas do terminal, as linhas do teste antes e depois;
 - o agente `ui-tester`: fluxos rodados e achados, com o que foi verificado antes de classificar cada um;
 - **o que não foi rodado e por quê**. Omitir isso é o que faz um gate parcial parecer completo.
 
