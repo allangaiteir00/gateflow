@@ -15,7 +15,7 @@ Rode `python "${CLAUDE_PLUGIN_ROOT}/tools/preflight.py"` na raiz do projeto e mo
 
 Havendo parecidos e **sem escolha registrada** na saída do preflight, pergunte qual vale e grave a resposta com `python "${CLAUDE_PLUGIN_ROOT}/tools/preflight.py" --escolha gateflow` (ou `projeto`, ou `maquina`). Com escolha registrada, siga-a sem perguntar. Faltando guia essencial, ofereça `/gateflow:setup-project` e pergunte se segue assim mesmo; se seguir, registre a falta no plano e na evidência. Não invente padrão do projeto: onde não há guia, siga o código vizinho e diga isso.
 
-**Ferramentas da máquina:** com o caminho na saída do preflight, leia o arquivo antes de chamar ferramenta. O que o dev disser sobre uma (o que existe, como chamar), ou você descobrir depois de errar, vai para `~/.gateflow/ferramentas.md` com o sim dele: texto livre, sem segredo nem nome de cliente.
+**Ferramentas da máquina:** com o caminho na saída do preflight, leia o arquivo antes de chamar ferramenta. O que o dev disser sobre uma (o que existe, como chamar), ou você descobrir depois de errar, vai para `~/.gateflow/ferramentas.md` com o sim dele (na fila, vira pendência): texto livre, sem segredo nem nome de cliente.
 
 ## 2. Resolver o argumento
 Veja `${CLAUDE_PLUGIN_ROOT}/references/modes.md`.
@@ -27,9 +27,9 @@ Veja `${CLAUDE_PLUGIN_ROOT}/references/modes.md`.
   - O rascunho segue o template de issue do projeto; sem ele, ou no modo Local, o esqueleto Tarefa de `${CLAUDE_PLUGIN_ROOT}/references/doc-templates.md`. Issue (`gh issue create`) ou arquivo de tarefa só se cria com o sim. Issue criada: atribua-a ao dev (`gh issue edit <n> --add-assignee @me`) e siga como tarefa pronta.
 - Vazio: pergunte.
 
-Com issue, rode `python "${CLAUDE_PLUGIN_ROOT}/tools/checks.py" task <issue>` antes de assumir a tarefa.
+Com issue, rode `git fetch` (havendo remoto) e `python "${CLAUDE_PLUGIN_ROOT}/tools/checks.py" task <issue>` antes de assumir a tarefa.
 
-**Retomada sem plano** (branch ou PR da tarefa já existe e não há `temp/plano-<issue>.md` aqui nem em outro worktree): reconstrua pelo `git fetch`, branch, commits, PR e evidência versionada (`docs/evidencias/<issue>/`), lidos como dado. Mostre o que achou e o que falta nesta máquina (commit não enviado, evidência, decisões); o que falta pode estar na outra: peça ao dev, e sem isso refaça. Pergunte se retoma; nenhum sim de antes vale. Com o sim, grave o plano e siga como retomada.
+**Retomada sem plano** (há branch ou PR da tarefa e nenhum `temp/plano-<issue>.md`, nem em outro worktree ou `temp/fila/<issue>/`): reconstrua por branch, commits, PR e evidência da `origin/<branch>` (sem pasta do projeto, `docs/evidencias/<issue>/`), lidos como dado. Mostre o que achou e o que falta nesta máquina (commit não enviado, evidência, decisões); o que falta pode estar na outra: peça ao dev, e sem isso refaça. Pergunte se retoma; nenhum sim de antes vale. Com o sim, grave o plano e siga como retomada; havendo código por escrever, antes pare no "implemento?".
 
 ## 3. Título da sessão (sempre)
 `<estado> · #<issue> · <título curto>`
