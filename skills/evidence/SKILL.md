@@ -64,14 +64,20 @@ explicação precisa mostrar, rode o fluxo daquele estado — não improvise nav
 ## Antes de escrever
 
 Rode as conferências que o `CLAUDE.md` ou um guia pede antes do merge e que `rules.md`, "Decisões",
-deixa rodar sem pergunta; o resultado vai em "O que sustenta isso". A que a regra manda perguntar vai
+deixa rodar sem pergunta; o resultado vai em "O que foi conferido". A que a regra manda perguntar vai
 em "O que falta você decidir".
 
 ## Estrutura do RESUMO.md
 
-### Cabeçalho
+O dev lê de relance: a conclusão primeiro, frases curtas, sem sigla nem número solto. O **corpo** (o que
+vem antes do `## Apêndice`, sem contar "O que falta você decidir") tem até 300 palavras. Passou, desça
+detalhe para o apêndice; decisão e achado em aberto nunca se cortam.
 
-Issue, branch, commits desta branch e o estado: **PR NÃO ABERTA**.
+### Título e cabeçalho
+
+O título é a conclusão: `# #<issue> · <o que passa a funcionar e o que falta>`, como
+`# #12 · A lista filtra cadastro incompleto; falta conferir no celular`. Abaixo, uma linha: issue,
+branch, commits desta branch e o estado: **PR NÃO ABERTA**.
 
 ### O que falta você decidir
 
@@ -86,11 +92,21 @@ corta ou edita. Você só mostra; não grava.
 
 ### O que foi feito
 
-Prosa, em seções por frente (banco, regra de domínio, tela). O que existe agora que não existia
-antes, e o que mudou de comportamento no que já existia — inclusive fora do recorte da issue, quando
-a mudança obrigou. É aqui que os prints entram, junto do parágrafo que eles ilustram.
+Uma frase ou um item por mudança: o que existe agora que não existia antes, e o que mudou de
+comportamento no que já existia — inclusive fora do recorte da issue, quando a mudança obrigou.
+Ajudando a entender, um exemplo concreto (o comando e a saída, ou o antes e o depois). É aqui que os
+prints entram, junto da frase que eles ilustram.
 
-### Decisões e desvios
+### O que foi conferido
+
+Poucas linhas: cada conferência com o número real, **o que não foi rodado e por quê** e uma linha por
+desvio. No bug, a causa numa frase.
+
+### Apêndice
+
+`## Apêndice`, no fim do documento: o detalhe que regra, script ou PR exige, nesta ordem.
+
+#### Decisões e desvios
 
 Em **Desvios**, um item por desvio, cada um com o que a issue pedia, o que foi entregue e o motivo —
 quando o motivo é uma regra do projeto, cite a regra (guia > snippet, seção 4 do roteiro
@@ -99,7 +115,7 @@ revisão encontrou e você decidiu **manter como está**. À parte, em **Acompan
 conscientemente fora de escopo. Com revisão local, uma tabela com um achado por linha (número, o que foi
 achado, decisão, o que foi feito ou o motivo), tirada das linhas `DECISÃO` do plano (as que o `checks.py decisao` imprimiu).
 
-### O que sustenta isso
+#### O que sustenta isso
 
 O gate, com os números reais — nunca "os testes passaram":
 
@@ -109,9 +125,9 @@ O gate, com os números reais — nunca "os testes passaram":
 - o agente `ui-tester`: fluxos rodados e achados, com o que foi verificado antes de classificar cada um;
 - **o que não foi rodado e por quê**. Omitir isso é o que faz um gate parcial parecer completo.
 
-### Para colar (apêndice)
+#### Para colar
 
-No fim, e só isso: o corpo da PR no formato do `.github/PULL_REQUEST_TEMPLATE.md` (com `Closes
+Por último, e só isso: o corpo da PR no formato do `.github/PULL_REQUEST_TEMPLATE.md` (com `Closes
 #NNN`, o que a PR faz e como testar), com `## Decisões e desvios` logo abaixo do `Closes`,
 `## Acompanhamento` (`rules.md`, "Decisões") e `## Pendências` preenchidas (`rules.md`, "Fechamento"),
 mesmo que o template não as tenha, e no fim a seção `## Evidência` vazia: ela é gerada
