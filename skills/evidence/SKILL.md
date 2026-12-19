@@ -63,9 +63,10 @@ explicação precisa mostrar, rode o fluxo daquele estado — não improvise nav
 
 ## Antes de escrever
 
-Rode as conferências que o `CLAUDE.md` ou um guia pede antes do merge e que `rules.md`, "Decisões",
-deixa rodar sem pergunta; o resultado vai em "O que foi conferido". A que a regra manda perguntar vai
-em "O que falta você decidir".
+Antes de escrever o `RESUMO.md`, também na retomada e com o gate dito fechado, rode as conferências
+que o `CLAUDE.md` ou um guia pede antes do merge e que `rules.md`, "Decisões", deixa rodar sem
+pergunta; o resultado vai em "O que foi conferido". A que a regra manda perguntar vai em "O que falta
+você decidir".
 
 ## Estrutura do RESUMO.md
 

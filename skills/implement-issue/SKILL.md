@@ -22,6 +22,7 @@ O plano é `temp/plano-<issue>.md` (seção 2 do core). Já existindo aqui ou em
 worktree list`; o aviso do início da sessão dá o caminho), é **retomada** (seção 0 do core):
 releia-o, com as seções do core e da referência que valem para a fase (em correção de bug, também
 `${CLAUDE_PLUGIN_ROOT}/references/bug-fix.md`), e pule a auditoria e o plano já feitos.
+As conferências do projeto (seção 5 do core) rodam antes da evidência.
 
 **Título da sessão (sempre).** Siga a seção 3 de `${CLAUDE_PLUGIN_ROOT}/commands/start.md`, mesmo
 quando esta skill for chamada sem passar pelo `/gateflow:start`: `<estado> · #<issue> · <título curto>`,
