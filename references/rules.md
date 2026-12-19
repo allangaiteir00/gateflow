@@ -1,6 +1,11 @@
 # Regras do fluxo
 
-Valem para toda skill e todo agente do gateflow. Onde o repositório tiver regra escrita diferente, vale a do repositório; avise o dev da diferença.
+Valem para toda skill e todo agente do gateflow. Onde o repositório tiver regra escrita diferente, vale a do repositório; avise o dev da diferença. Predefinição do dev no `~/.claude/CLAUDE.md` (ex.: "antes da PR, conferir os guias da equipe") é cumprida na etapa que ela nomeia e entra no plano.
+
+## Reaproveitar (qualquer etapa, branch e worktree)
+- Antes de fazer, procure o que já existe: os guias do projeto e as skills de `.claude/skills` e `~/.claude/skills` (`Grep` por `^description:` nos `SKILL.md`), sem esperar o dev citar o nome. Usou uma: atualize o `Funcionou em:`; falhou: proponha a correção.
+- Terminado trabalho difícil ou que se repete, proponha guardar e pergunte se guarda e onde (padrão `~/.claude/skills/<nome>/`; na fila, vira pendência): caso que pede julgamento vira skill; passos fixos, script dentro dela. Nada é criado sem o sim.
+- A skill tem `description` de uma linha, o projeto no nome se for só dele, `Nasceu em:` e `Funcionou em:`. Vai para `.claude/skills` do projeto só a pedido, por PR, sem segredo, dado pessoal, nome de cliente ou caminho da máquina.
 
 ## Modo da tarefa
 Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) ou **Local (MVP)**.
