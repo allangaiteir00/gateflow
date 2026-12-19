@@ -56,6 +56,9 @@ quantidade de código. Três regras valem do início ao fim:
 - **Subagente não herda contexto: cada chamada paga o próprio system prompt e relê tudo do zero.**
   Delegue por economia real de turnos (varredura ampla de arquivos de referência; conferência de
   saída volumosa de que só a conclusão interessa), nunca por hábito.
+  Ao ler a tarefa, separe o que pede análise do que é só rodar (comando fixo ou repetido): o só rodar
+  vira script (guardar vem depois: `rules.md`, "Reaproveitar") e suíte ou log longo não se roda aqui: um
+  `general-purpose` com `model: haiku` roda e devolve só as falhas (saída curta, rode você).
   Agente roda em `model: sonnet` quando o trabalho é mecânico — ler e citar, montar JSON, rodar
   ferramenta (`issue-auditor`, `ui-tester`) — ou quando a medição mostrou que basta (o subagente da
   revisão local, seção 6); o `ux-designer` usa o modelo da sessão.
@@ -124,9 +127,9 @@ sessão lê para apontar a tarefa e o portão do push e da PR, para saber que a 
 ## Decisões
 ```
 
-No resto dele, por etapa: arquivos a criar/alterar, o contrato exato de cada um (assinatura, campos),
-os comandos do gate (seção 5) e o que fica de fora. Pega inconsistência antes de virar código, serve
-de checklist e é o que sobrevive à sessão (seção 0).
+No resto dele, por etapa: o que vai reusar (guia, skill, script), arquivos a criar/alterar, o
+contrato exato de cada um (assinatura, campos), os comandos do gate (seção 5) e o que
+fica de fora. Pega inconsistência antes de virar código, serve de checklist e é o que sobrevive à sessão (seção 0).
 
 ## 3. Uma branch por issue — e o que fazer quando uma depende da outra
 
@@ -159,6 +162,7 @@ os testes do arquivo recém-escrito dá sinal isolado; a rodada combinada mistur
 invente nem instale ferramenta por conta própria. O gate local repete o que o CI exige do diff.
 Conferência que o `CLAUDE.md` ou um guia pede antes do merge também é do gate: rodar ou perguntar sai de
 `<RAIZ>/references/rules.md`, "Decisões".
+**Pré-push do projeto** (o preflight o aponta), quando existe, é parte do gate: rode as conferências que ele chama sobre o commit final, antes da evidência; o que envia ou publica (push, `git lfs`, deploy) não roda.
 
 **O escopo da rodada sai do diff, não do seu julgamento sobre o tamanho da mudança.** Liste o que
 mudou contra a base, contando o não commitado e o untracked (`git diff --name-only <base>...HEAD`,
@@ -301,7 +305,8 @@ dado pessoal. O arquivo vai até 4 000 caracteres: cheio, junte ou troque uma an
 guia divergem, vale o guia. Lição de **processo** (valeria em qualquer projeto) não entra no arquivo:
 é proposta ao plugin, com arquivo, seção e texto, sem nome de projeto, aplicada na pasta fonte ou
 aberta como issue do plugin só com o sim (o sinal do `evaluate` é exceção: seção 10). **Nada é gravado sem o dev ver o texto**: ele vai na
-evidência, e o arquivo só muda depois da aprovação.
+evidência, e o arquivo só muda depois da aprovação. A proposta de guardar skill ou script (`rules.md`,
+"Reaproveitar") vai junto.
 
 ## 9. Depois da PR aberta: responder à revisão sem se desviar do escopo
 

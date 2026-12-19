@@ -419,6 +419,28 @@ class EsteRepositorio(Checagem):
                 self.assertIn(f"- ok     {guia}: ", saida)
 
 
+class PrePush(Checagem):
+    def test_aponta_o_hook_o_hooks_path_e_o_pre_commit(self):
+        raiz = self.projeto()
+        self.assertNotIn("pré-push do projeto", self.saida(raiz))
+        config = self.escreve(raiz, ".pre-commit-config.yaml", "# sem pre-push\n")
+        self.assertNotIn("pré-push do projeto", self.saida(raiz))
+        config.write_text("default_stages: [push]\n", encoding="utf-8")
+        self.assertIn("- pré-push do projeto: .pre-commit-config.yaml", self.saida(raiz))
+        config.unlink()
+        self.escreve(raiz, ".git/hooks/pre-push", "#!/bin/sh\n")
+        self.assertIn("- pré-push do projeto: .git/hooks/pre-push", self.saida(raiz))
+        self.escreve(raiz, ".ganchos/pre-push", "#!/bin/sh\n")
+        self.git("config", "core.hooksPath", ".ganchos", cwd=raiz)
+        self.assertIn("- pré-push do projeto: .ganchos/pre-push", self.saida(raiz))
+        self.escreve(raiz, ".husky/_/pre-push", "#!/bin/sh\n")
+        self.git("config", "core.hooksPath", ".husky/_", cwd=raiz)
+        config.unlink(missing_ok=True)
+        self.assertNotIn("pré-push do projeto", self.saida(raiz))
+        self.escreve(raiz, ".husky/pre-push", "npm test\n")
+        self.assertIn("- pré-push do projeto: .husky/pre-push", self.saida(raiz))
+
+
 class Ferramentas(Checagem):
     def test_so_diz_que_o_arquivo_existe(self):
         raiz = self.projeto()
