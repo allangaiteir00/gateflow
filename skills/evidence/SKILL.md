@@ -71,7 +71,7 @@ você decidir".
 ## Estrutura do RESUMO.md
 
 O dev lê de relance: a conclusão primeiro, frases curtas, sem sigla nem número solto. O **corpo** (o que
-vem antes do `## Apêndice`, sem contar "O que falta você decidir") tem até 300 palavras. Passou, desça
+vem antes do `## Apêndice`, sem contar "O que falta você decidir" nem o passo a passo) tem até 300 palavras. Passou, desça
 detalhe para o apêndice; decisão e achado em aberto nunca se cortam.
 
 ### Título e cabeçalho
@@ -84,7 +84,7 @@ branch, commits desta branch e o estado: **PR NÃO ABERTA**.
 
 Lista curta, primeiro item do documento depois do cabeçalho: só o que `rules.md`, "Decisões", manda
 perguntar e o que o fluxo pede que ele aprove (no visual, cada achado e a tela que não foi
-conferida; o que quem usa precisa ver e a tela não mostra), cada item inteiro, como a pergunta vai na
+conferida; o que quem usa precisa ver e a tela ou a saída do comando não mostra), cada item inteiro, como a pergunta vai na
 conversa. **Achado em aberto aparece aqui**,
 nunca escondido no meio do texto; sem nada, escreva `Nada a decidir`.
 
