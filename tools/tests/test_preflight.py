@@ -419,5 +419,15 @@ class EsteRepositorio(Checagem):
                 self.assertIn(f"- ok     {guia}: ", saida)
 
 
+class Ferramentas(Checagem):
+    def test_so_diz_que_o_arquivo_existe(self):
+        raiz = self.projeto()
+        self.assertIn("- ferramentas da máquina: não registradas", self.saida(raiz))
+        arquivo = self.escreve(self.casa, ".gateflow/ferramentas.md", "python: chame por py -3\n")
+        saida = self.saida(raiz)
+        self.assertIn(f"- ferramentas da máquina: {arquivo.as_posix()}", saida)
+        self.assertNotIn("chame por py -3", saida)
+
+
 if __name__ == "__main__":
     unittest.main()

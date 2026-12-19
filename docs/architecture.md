@@ -106,6 +106,7 @@ Mudar um lado sem o outro quebra o fluxo. No CI, só a ligação dos caminhos do
 | `.claude/worktrees/fila-*` e `temp/fila/` da pasta principal do projeto em uso | worktree de cada tarefa e conferência da fila; texto de cada parada e conferência, e o `temp/` copiado antes de remover o worktree |
 | `.claude/settings.local.json` do projeto em uso | usuário de teste e variáveis do `ux-check` |
 | `~/.gateflow/choices.json` | componente escolhido quando há parecidos (`preflight.py --escolha`) |
+| `~/.gateflow/ferramentas.md` | ferramentas da máquina em texto livre, sem segredo nem nome de cliente; o `preflight.py` só diz que existe (`start`) |
 | `~/.gateflow/evaluations.md` | histórico (`evaluate.py --salva`) |
 | `~/.gateflow/evaluations.jsonl` | o mesmo histórico em uma linha JSON por recorte, para comparar versões; desde o `formato` 3, com `sinais` (um item por sinal do catálogo de `tools/sinais.py`) |
 | `~/.gateflow/historico.jsonl` | uma linha por tarefa entregue (`projeto\|branch`): linhas e arquivos de código, teste e texto, tempo ativo e de espera, custo, modelos, versão do plugin, datas e epic; o que faltou vai em `nao_medido`, nunca como zero (`evaluate.py --salva` de branch e `historico.py`, que preenche com as já entregues) |
