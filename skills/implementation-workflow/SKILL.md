@@ -57,8 +57,8 @@ quantidade de código. Três regras valem do início ao fim:
   Delegue por economia real de turnos (varredura ampla de arquivos de referência; conferência de
   saída volumosa de que só a conclusão interessa), nunca por hábito.
   Ao ler a tarefa, separe o que pede análise do que é só rodar (comando fixo ou repetido): o só rodar
-  vira script (guardar vem depois: `rules.md`, "Reaproveitar") e, se economiza, quem o roda é um
-  `general-purpose` com modelo mais barato.
+  vira script (guardar vem depois: `rules.md`, "Reaproveitar") e suíte ou log longo não se roda aqui: um
+  `general-purpose` com `model: haiku` roda e devolve só as falhas (saída curta, rode você).
   Agente roda em `model: sonnet` quando o trabalho é mecânico — ler e citar, montar JSON, rodar
   ferramenta (`issue-auditor`, `ui-tester`) — ou quando a medição mostrou que basta (o subagente da
   revisão local, seção 6); o `ux-designer` usa o modelo da sessão.

@@ -3,9 +3,9 @@
 Valem para toda skill e todo agente do gateflow. Onde o repositório tiver regra escrita diferente, vale a do repositório; avise o dev da diferença. Predefinição do dev no `~/.claude/CLAUDE.md` (ex.: "antes da PR, conferir os guias da equipe") é cumprida na etapa que ela nomeia e entra no plano; não pula parada nem passa por cima de "Decisões".
 
 ## Reaproveitar (qualquer etapa, branch e worktree)
-- Antes de fazer, procure o que já existe: os guias do projeto e as skills de `.claude/skills` e `~/.claude/skills` (`Grep` por `^description:`, com `-A 2`, nos `SKILL.md`), sem esperar o dev citar o nome. Usou uma de `~/.claude/skills`: atualize o `Funcionou em:`; nas demais, e na que falhar, proponha a mudança.
-- Terminado trabalho difícil ou que se repete, proponha guardar e pergunte se guarda e onde (padrão `~/.claude/skills/<nome>/`; na fila, vira pendência): caso que pede julgamento vira skill; passos fixos, script dentro dela. Nada é criado sem o sim.
-- A skill tem `description` de uma linha, o projeto no nome se for só dele, `Nasceu em:` e `Funcionou em:`. Vai para `.claude/skills` do projeto só a pedido, por PR, sem segredo, dado pessoal, nome de cliente ou caminho da máquina.
+- Antes de fazer, procure o que já existe: os guias do projeto e as skills de `.claude/skills` e `~/.claude/skills` (`Grep` por `^description:`, com `-A 2`, nos `SKILL.md`), sem esperar o dev citar o nome. Usou uma de `~/.claude/skills`: atualize o `Funcionou em:`; nas demais, e na que falhar, proponha a mudança. Gravação barrada: diga na entrega, sem contornar.
+- Terminado trabalho difícil ou que se repete, proponha guardar e pergunte se guarda e onde (padrão `~/.claude/skills/<nome>/`; na fila, vira pendência): caso que pede julgamento vira skill; passos fixos, script dentro dela. Comando único já documentado não paga a guarda. Nada é criado sem o sim.
+- A skill tem `description` de uma linha, o projeto no nome se for só dele, `Nasceu em:` e `Funcionou em:`; o corpo diz o comando e o que olhar se falhar, e o script imprime o resumo, sem reler arquivos. Vai para `.claude/skills` do projeto só a pedido, por PR, sem segredo, dado pessoal, nome de cliente ou caminho da máquina.
 
 ## Modo da tarefa
 Descubra o modo antes de começar (`references/modes.md`): **GitHub** (padrão) ou **Local (MVP)**.
