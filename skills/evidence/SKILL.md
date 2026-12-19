@@ -108,7 +108,10 @@ numerada, cada passo diz, na mesma linha, o que a pessoa faz e o que vê depois;
 na linha de baixo dele, recuado. Sem tela, os mesmos passos sem print viram um fluxo na página.
 Em cada passo, confira se o que aparece basta para a pessoa fazer o
 seguinte (quem vai ligar precisa do nome e do telefone, não de um código); faltando, é pergunta em
-"O que falta você decidir". Biblioteca ou script sem usuário não precisa. Passo não exercitado continua na lista, marcado na própria linha; os
+"O que falta você decidir". Ande o caminho como quem o repete: digita o que o sistema já sabe ou decora código, faz um por um o que
+cabe em lote, clica a mais por item, perde o preenchido no erro, troca de tela à toa? Com ganho que dê
+para contar (de 80 cliques para 2), proponha ali o caminho mais curto e o que ele custa; em uso raro, em
+passo que protege (apagar, transferir) ou sem ganho claro, não proponha. Biblioteca ou script sem usuário não precisa. Passo não exercitado continua na lista, marcado na própria linha; os
 passos não descem para o apêndice.
 
 ### O que foi conferido
