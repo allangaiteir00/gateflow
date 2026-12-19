@@ -328,16 +328,17 @@ class Contrato(Base):
                 r = subprocess.run(comando, input=entrada, capture_output=True, cwd=projeto, timeout=60,
                                    env={**os.environ, "PYTHONPATH": "."})
                 self.assertFalse((projeto / "rodou").exists(), "o hook importou código do repositório")
-                self.assertEqual((r.returncode, r.stderr), (0, b""))
+                self.assertEqual(r.returncode, 0)  # o atalho quebrado da Store pode escrever no stderr
                 self.assertIn("a branch atual tem uma tarefa", self.contexto(r.stdout.decode()))
 
-    def test_sem_o_comando_python_o_hook_nao_acusa_erro(self):
+    def test_sem_python_nenhum_o_hook_avisa_sem_acusar_erro(self):
         for nome, comando in shells(COMANDO, REPOSITORIO).items():
             with self.subTest(nome):
                 r = subprocess.run(comando, input=b"{}", capture_output=True, cwd=self.tmp, timeout=60,
                                    env={**os.environ, "PATH": str(self.casa)})
                 self.assertIn(b"python", r.stderr, "o shell achou o python: o caso não foi exercitado")
-                self.assertEqual((r.returncode, r.stdout), (0, b""))
+                self.assertEqual(r.returncode, 0)
+                self.assertIn("nenhum Python funcionou", json.loads(r.stdout)["systemMessage"])
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ descubra pelo nome da branch ou pelo `Closes #NNN` dos commits) e **pare**.
 Evidência é **um resumo do que foi feito**, para alguém que não acompanhou a implementação entender
 a entrega lendo um documento só. São três coisas, nessa ordem de importância:
 
-1. **o que foi feito** — em prosa, do ponto de vista de quem vai usar e de quem vai revisar;
+1. **o que foi feito** — em frases curtas, do ponto de vista de quem vai usar e de quem vai revisar;
 2. **os desvios** — onde a entrega diverge do que a issue dizia, e por quê;
 3. **as telas** — só as que fazem alguém entender algo que o texto não entrega sozinho.
 
@@ -42,7 +42,7 @@ temp/evidencia/evidencia-<issue>/01-<estado-da-tela>.png
 
 ## Prints: linkados no texto, e só os que ajudam
 
-**O print entra no `RESUMO.md` como imagem markdown, no meio do parágrafo que ele ilustra:**
+**O print entra no `RESUMO.md` como imagem markdown, junto da frase ou item que ele ilustra:**
 
 ```markdown
 ![Listagem com o filtro de cadastro incompleto](01-listagem-filtro-incompleto.png)
@@ -64,14 +64,20 @@ explicação precisa mostrar, rode o fluxo daquele estado — não improvise nav
 ## Antes de escrever
 
 Rode as conferências que o `CLAUDE.md` ou um guia pede antes do merge e que `rules.md`, "Decisões",
-deixa rodar sem pergunta; o resultado vai em "O que sustenta isso". A que a regra manda perguntar vai
+deixa rodar sem pergunta; o resultado vai em "O que foi conferido". A que a regra manda perguntar vai
 em "O que falta você decidir".
 
 ## Estrutura do RESUMO.md
 
-### Cabeçalho
+O dev lê de relance: a conclusão primeiro, frases curtas, sem sigla nem número solto. O **corpo** (o que
+vem antes do `## Apêndice`, sem contar "O que falta você decidir") tem até 300 palavras. Passou, desça
+detalhe para o apêndice; decisão e achado em aberto nunca se cortam.
 
-Issue, branch, commits desta branch e o estado: **PR NÃO ABERTA**.
+### Título e cabeçalho
+
+O título é a conclusão: `# #<issue> · <o que passa a funcionar e o que falta>` (no modo Local, `T<nnn>` no lugar de `#<issue>`), como
+`# #12 · A lista filtra cadastro incompleto; falta conferir no celular`. Abaixo, uma linha: issue,
+branch, commits desta branch e o estado: **PR NÃO ABERTA**.
 
 ### O que falta você decidir
 
@@ -84,13 +90,35 @@ Havendo lição (seção 8 do `implementation-workflow`), mostre aqui o texto ex
 para `docs/licoes.md`, com a que sairia se o arquivo estiver cheio, e cada proposta ao plugin: o dev
 corta ou edita. Você só mostra; não grava.
 
+### O problema
+
+`## O problema`: uma ou duas frases sobre o que não funcionava ou faltava antes.
+
 ### O que foi feito
 
-Prosa, em seções por frente (banco, regra de domínio, tela). O que existe agora que não existia
-antes, e o que mudou de comportamento no que já existia — inclusive fora do recorte da issue, quando
-a mudança obrigou. É aqui que os prints entram, junto do parágrafo que eles ilustram.
+Uma frase ou um item por mudança: o que existe agora que não existia antes, e o que mudou de
+comportamento no que já existia — inclusive fora do recorte da issue, quando a mudança obrigou.
+Ajudando a entender, um exemplo concreto (o comando e a saída, ou o antes e o depois). É aqui que os
+prints entram, junto da frase que eles ilustram.
 
-### Decisões e desvios
+Com o que mostrar em sequência, `### Passo a passo`: lista numerada, uma ação por passo, o print do passo
+na linha de baixo dele, recuado. Sem tela, os mesmos passos sem print viram um fluxo na página.
+
+### O que foi conferido
+
+Poucas linhas: cada conferência com o número real e uma linha por desvio. No bug, a causa numa frase.
+
+### O que não foi conferido e o risco
+
+`## O que não foi conferido`: **o que não foi rodado e por quê**. `## Risco que continua`: o que ainda pode
+dar errado; sem risco conhecido, omita a seção. Em "O que falta você decidir", feche com uma linha
+`Próximo passo:`.
+
+### Apêndice
+
+`## Apêndice`, no fim do documento: o detalhe que regra, script ou PR exige, nesta ordem.
+
+#### Decisões e desvios
 
 Em **Desvios**, um item por desvio, cada um com o que a issue pedia, o que foi entregue e o motivo —
 quando o motivo é uma regra do projeto, cite a regra (guia > snippet, seção 4 do roteiro
@@ -99,19 +127,20 @@ revisão encontrou e você decidiu **manter como está**. À parte, em **Acompan
 conscientemente fora de escopo. Com revisão local, uma tabela com um achado por linha (número, o que foi
 achado, decisão, o que foi feito ou o motivo), tirada das linhas `DECISÃO` do plano (as que o `checks.py decisao` imprimiu).
 
-### O que sustenta isso
+#### O que sustenta isso
 
 O gate, com os números reais — nunca "os testes passaram":
 
 - o escopo tirado do diff (seção 5 do mesmo roteiro) e a rodada que saiu dele, com o
   comando, a contagem de testes e o tempo;
 - lint, tipos, checagem de migração e cobertura do diff (percentual), os que o projeto tiver;
+- no bug, como reproduzir e, copiadas do terminal, as linhas do teste antes e depois;
 - o agente `ui-tester`: fluxos rodados e achados, com o que foi verificado antes de classificar cada um;
 - **o que não foi rodado e por quê**. Omitir isso é o que faz um gate parcial parecer completo.
 
-### Para colar (apêndice)
+#### Para colar
 
-No fim, e só isso: o corpo da PR no formato do `.github/PULL_REQUEST_TEMPLATE.md` (com `Closes
+Por último, e só isso: o corpo da PR no formato do `.github/PULL_REQUEST_TEMPLATE.md` (com `Closes
 #NNN`, o que a PR faz e como testar), com `## Decisões e desvios` logo abaixo do `Closes`,
 `## Acompanhamento` (`rules.md`, "Decisões") e `## Pendências` preenchidas (`rules.md`, "Fechamento"),
 mesmo que o template não as tenha, e no fim a seção `## Evidência` vazia: ela é gerada
@@ -122,6 +151,19 @@ São conveniência para ele não reescrever; o documento não se organiza em vol
 O texto alternativo de cada print no `RESUMO.md` vira a legenda da imagem na PR: escreva-o para
 quem só vai ver a PR. Como a pasta vai para o repositório, nada de segredo, dado pessoal ou caminho
 da máquina nos prints e nos arquivos.
+
+## Página visual
+
+Escrito o `RESUMO.md`, gere a página local com os prints dentro; **nunca escreva o HTML à mão**:
+
+```bash
+python ${CLAUDE_PLUGIN_ROOT}/tools/evidencia_html.py temp/evidencia/evidencia-<issue>
+```
+
+Ela sai em `temp/evidencia/evidencia-<issue>.html`, fora do que vai para o repositório: entregue o arquivo ao
+dev junto do `RESUMO.md`. Pedido de resumo semanal: `--semana` (`--dias N`). O dev quer outro visual só na
+máquina dele: `--copiar-modelo` (`--do-projeto` para um projeto só) e edite a cópia em `~/.gateflow/modelos/`,
+nunca o `references/evidencia.html`.
 
 ## Regras
 

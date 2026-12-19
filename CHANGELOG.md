@@ -2,6 +2,17 @@
 
 Uma seção `## X.Y.Z · AAAA-MM-DD` por versão liberada, a mais nova em cima. Ela é escrita na branch da versão ([guia de PR](docs/conventions/pr_guide.md)) e vira a nota do release. As versões até a 0.8.0 não têm tag.
 
+## 0.16.0 · 2026-12-19
+
+Evidência para ler de relance, com página visual
+
+Evidência
+- O `RESUMO.md` abre com a conclusão no título, tem até 300 palavras antes do apêndice (sem contar o que falta você decidir) e separa o problema, o que foi feito, o que foi conferido, o que não foi e o risco.
+- `python tools/evidencia_html.py <pasta da evidência>` gera uma página HTML local com os prints dentro e o passo a passo, sem o modelo escrever HTML. `--semana` junta as entregas da semana e `--copiar-modelo` deixa você mudar o visual na sua máquina.
+
+Correções
+- Os hooks tentam `python`, `python3` e `py -3`. Antes, com o `python` do Windows apontando para a Microsoft Store, eles não rodavam e não avisavam. Sem nenhum dos três, o início da sessão avisa e o push passa sem conferência.
+
 ## 0.15.0 · 2026-12-05
 
 Conversar com a tarefa e liberar pelo painel

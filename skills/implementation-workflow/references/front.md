@@ -110,7 +110,7 @@ dado real, nunca em teste com fábrica.
 
 Quem monta o material é a skill `/evidence` — os prints saem dos fluxos que o `ui-tester` já rodou e
 vão para `temp/evidencia/evidencia-<issue>/`, junto do `RESUMO.md`, com prefixo numérico na ordem do
-texto. Entram só os que ajudam a entender a entrega, como imagem markdown no parágrafo que ilustram:
+texto. Entram só os que ajudam a entender a entrega, como imagem markdown junto da frase que ilustram:
 
 ```
 temp/evidencia/evidencia-<issue>/RESUMO.md

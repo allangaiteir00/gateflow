@@ -38,6 +38,12 @@ programa liberaria com um clique, e qualquer processo, inclusive uma tarefa, pod
 - Os demais casos (cancelado, parada trocada, bloqueio, fora do Windows) são conferidos pelos testes, com a resposta
   do Windows trocada dentro do teste.
 
+05/12/2026, plugin 0.15.0 instalado, tarefa de ensaio parada em "pode abrir" (GitHub simulado), com o `abrir-hello`
+rodado pelo dev num PowerShell fora do Claude, duas vezes:
+- Janela preenchida: a tarefa foi liberada e a sessão dela recebeu o "pode abrir". Ela viu que o ensaio não tinha o
+  que publicar, não enviou nada e continuou parada em "pode abrir".
+- Janela cancelada pelo dev: a resposta foi "cancelado", nada foi liberado e nenhum turno foi aberto.
+
 ## Alternativas descartadas
 - **Só o clique no painel:** qualquer processo da máquina libera, sem o dev.
 - **Senha própria do gateflow:** teria de ser guardada em algum lugar que a tarefa também lê.
@@ -50,8 +56,7 @@ programa liberaria com um clique, e qualquer processo, inclusive uma tarefa, pod
   enviar a branch por fora. A janela protege o caminho do programa, não a máquina.
 - O dev que confirma por hábito. No ensaio ele pôs o PIN em janelas cujo texto pedia para cancelar. A janela diz a
   tarefa e a branch, e mais nada impede.
-- O caminho "cancelado" foi conferido só nos testes: na janela real, fechar por programa não funcionou, e falta o
-  dev cancelar uma à mão.
+- Fechar a janela por programa não funcionou: o cancelamento na janela real só foi conferido à mão.
 - O texto que a janela mostra não foi lido por máquina: a mensagem enviada à API é conferida nos testes, a tela não.
 - macOS e Linux: o comando recusa. Windows sem PIN, digital ou rosto: também.
 - A sessão do Claude que roda com o portão desligado (`GATEFLOW_PORTOES=0`) chega a abrir a janela; ainda é o dev
