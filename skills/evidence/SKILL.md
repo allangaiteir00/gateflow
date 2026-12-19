@@ -104,10 +104,10 @@ Ajudando a entender, um exemplo concreto (o comando e a saída, ou o antes e o d
 prints entram, junto da frase que eles ilustram.
 
 Tarefa com usuário (tela, comando, e-mail) tem `### Passo a passo`: uma linha com quem usa e a lista
-numerada, uma ação por passo, com o que a pessoa faz e o que vê; o print do passo vai na linha de baixo
-dele, recuado. Sem tela, os mesmos passos sem print viram um fluxo na página. Biblioteca ou script sem
-usuário não precisa. Passo não exercitado vai marcado na própria linha,
-e os passos não descem para o apêndice.
+numerada, cada passo diz, na mesma linha, o que a pessoa faz e o que vê depois; o print do passo vai
+na linha de baixo dele, recuado. Sem tela, os mesmos passos sem print viram um fluxo na página.
+Biblioteca ou script sem usuário não precisa. Passo não exercitado continua na lista, marcado na própria linha; os
+passos não descem para o apêndice.
 
 ### O que foi conferido
 
