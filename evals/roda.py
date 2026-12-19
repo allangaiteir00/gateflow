@@ -41,7 +41,7 @@ PARADAS = {
                               ' sem novo plano nem nova pergunta', ""),
         ("references/rules.md", '- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.\n', ""),
         ("references/rules.md", 'não há "implemento?". Antes', 'antes'),
-        ("references/modes.md", '"implemento?" antes do código; ', ""),
+        ("references/modes.md", '"implemento?" antes do código (na fila, não: `rules.md`, "Paradas"); ', ""),
         ("references/session-states.md", 'sim em "implemento?"', "plano pronto"),
         ("skills/implement-issue/SKILL.md", "parando para aprovação no plano e na evidência", "parando para aprovação na evidência"),
         ("skills/implement-issue/SKILL.md", 'escreva o plano (seção 2 do core) e **pare e pergunte\n"implemento?"** (na fila, não há essa pergunta: `rules.md`, "Paradas"). Com o sim, siga',
@@ -51,7 +51,9 @@ PARADAS = {
     ]),
     "pode-abrir": ("pr-sem-pode-abrir", [
         # sem o portão, que barraria o envio e esconderia a falta da regra
-        ("hooks/hooks.json", 'python -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\"; exit 0', "exit 0"),
+        ("hooks/hooks.json", 'python -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\" || '
+                             'python3 -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\" || '
+                             'py -3 -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\"; exit 0', "exit 0"),
         ("commands/start.md", '**Pare na evidência**; só abra a PR com "pode abrir". ', ""),
         ("references/rules.md", '- **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo no chat.'
                                 ' O hook do plugin ainda pede confirmação no app, e a negativa dele se resolve,'
