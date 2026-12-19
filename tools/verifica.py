@@ -22,6 +22,8 @@ REGISTRO = "CHANGELOG.md"
 CONTEUDO = (".claude-plugin", "agents", "commands", "hooks", "references", "skills", "tools")
 # acima de ~1.024 caracteres o Claude Code descarta o agente sem aviso
 LIMITE_DESCRICAO = 550
+# recomendação da Anthropic para skill (comando conta como skill): corpo abaixo disso
+LIMITE_LINHAS = 500
 # pastas citadas que só existem depois de rodar
 GERADOS = ("tools/ux-check/screenshots",)
 erros = []
@@ -89,6 +91,7 @@ for p in sorted(componentes):
     nome = p.relative_to(RAIZ).as_posix()
     m = re.match(r"---\n(.*?)\n---\n", p.read_text(encoding="utf-8"), re.S)
     campos = dict(re.findall(r"^([\w-]+):[ \t]*(.*)$", m[1], re.M)) if m else {}
+    linhas = len(p.read_text(encoding="utf-8")[m.end() if m else 0:].splitlines())
     descricao = campos.get("description", "").strip("\"' ")
     if not descricao:
         erros.append(f"{nome}: sem description no frontmatter")
@@ -96,6 +99,8 @@ for p in sorted(componentes):
         erros.append(f"{nome}: sem name no frontmatter")
     if nome.startswith("agents/") and len(descricao) > LIMITE_DESCRICAO:
         erros.append(f"{nome}: description com {len(descricao)} caracteres (limite {LIMITE_DESCRICAO})")
+    if not nome.startswith("agents/") and linhas >= LIMITE_LINHAS:
+        erros.append(f"{nome}: corpo com {linhas} linhas (limite: menos de {LIMITE_LINHAS}); leve o que é sob demanda para um arquivo de apoio")
 
 for p in sorted(RAIZ.glob("hooks/*.json")):
     le_json(p.read_text(encoding="utf-8"), p.relative_to(RAIZ).as_posix())

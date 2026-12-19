@@ -37,7 +37,7 @@ CLI_MINIMA = (2, 1, 269)
 PARADAS = {
     "implemento": ("start-para-no-implemento", [
         ("commands/start.md", '**Pare e pergunte "implemento?"** depois do plano (na fila, não: `rules.md`, "Paradas"). ', ""),
-        ("commands/start.md", ', e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?",'
+        ("references/pedido-em-texto.md", ', e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?",'
                               ' sem novo plano nem nova pergunta', ""),
         ("references/rules.md", '- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.\n', ""),
         ("references/rules.md", 'não há "implemento?". Antes', 'antes'),
