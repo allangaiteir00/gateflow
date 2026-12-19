@@ -23,7 +23,7 @@ sys.path.insert(0, str(AQUI))
 import historico  # noqa: E402
 
 BASICO = AQUI.parent / "references/evidencia.html"
-IMAGEM = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
+IMAGEM = re.compile(r"!\[([^\]]*)\]\(([^)\n]+)\)")
 TIPOS = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif", ".webp": "webp"}
 ITEM = re.compile(r"^\s*(?:[-*]|(\d+)[.)])\s+(.*)$")
 PARTES = {"codigo": "Produto", "teste": "Testes", "texto": "Documento"}
@@ -141,13 +141,19 @@ def secoes(texto):
 
 def passos(linhas, pasta):
     """A lista numerada: com print, passo ao lado da captura; sem print nenhum, fluxo em cartões."""
-    itens = []
+    antes, itens, depois, vazia = [], [], [], False
     for linha in linhas:
         m = ITEM.match(linha)
-        if m and m[1]:
+        if m and m[1] and not depois:
             itens.append([m[2]])
-        elif itens and linha.strip():
+        elif not itens:
+            antes.append(linha)
+        # depois de linha vazia, texto na margem já não é do passo
+        elif depois or (vazia and linha.strip() and not linha[0].isspace() and not linha.startswith("!")):
+            depois.append(linha)
+        elif linha.strip():
             itens[-1].append(linha.strip())
+        vazia = not linha.strip()
     if not itens:
         return bloco(linhas, pasta)
     prontos = []
@@ -156,9 +162,11 @@ def passos(linhas, pasta):
         figuras = "".join(imagem(a, n, pasta) for a, n in IMAGEM.findall(tudo))
         texto = f'<div><span class="bola">{i}</span>{inline(IMAGEM.sub("", tudo).strip(), pasta)}</div>'
         prontos.append((texto, figuras))
-    if not any(f for _, f in prontos):
-        return '<div class="fluxo">' + "".join(f'<div class="c">{t}</div>' for t, _ in prontos) + "</div>"
-    return "".join(f'<div class="c passo">{t}<div>{f}</div></div>' for t, f in prontos)
+    if any(f for _, f in prontos):
+        meio = "".join(f'<div class="c passo">{t}<div>{f}</div></div>' for t, f in prontos)
+    else:
+        meio = '<div class="fluxo">' + "".join(f'<div class="c">{t}</div>' for t, _ in prontos) + "</div>"
+    return bloco(antes, pasta) + meio + bloco(depois, pasta)
 
 
 def cartao(titulo, corpo, classe=""):
@@ -241,6 +249,9 @@ def do_git(raiz, base, medir):
             selo = "ENTREGUE NA MAIN"
         else:
             selo = "ENTREGUE NA DEVELOP · FALTA LIBERAR"
+        ponta = f"refs/heads/{branch}"
+        if historico.existe(raiz, ponta) and historico.git(raiz, "merge-base", "--is-ancestor", ponta, base) is None:
+            selo, aberto = "ENTREGUE EM PARTE · HÁ COMMITS FORA", " aberto"
     trecho = historico.trechos(raiz, branch, base, merges)
     contas = mudancas(raiz, trecho[1]) if trecho else {}
     if medir and base:
@@ -283,13 +294,16 @@ def da_semana(raiz, dias):
         quando = datas.get("merge") or datas.get("ultimo_commit")
         if r.get("projeto") == nome and quando and datetime.fromisoformat(quando) >= corte:
             achadas.append((datetime.fromisoformat(quando), r))
+    base = historico.base_de(raiz, None)
+    entregues = historico.entregas(raiz, base) if base else {}
     filas = []
     for quando, r in sorted(achadas, key=lambda x: x[0]):
         titulo = r.get("branch")
         for resumo in Path(raiz).glob(f"docs/evidencias/{r.get('issue')}/RESUMO.md"):
-            primeira = resumo.read_text(encoding="utf-8-sig").lstrip().splitlines()[0]
-            titulo = re.sub(r"^#\s+(\S*\d+\s*·\s*)?", "", primeira)
-        filas.append((titulo, f"{quando:%d/%m}", "entregue" if (r.get("datas") or {}).get("merge") else "em andamento",
+            for primeira in resumo.read_text(encoding="utf-8-sig").strip().splitlines()[:1]:
+                titulo = re.sub(r"^#\s+(\S*\d+\s*·\s*)?", "", primeira)
+        entregue = (r.get("datas") or {}).get("merge") or r.get("branch") in entregues
+        filas.append((titulo, f"{quando:%d/%m}", "entregue" if entregue else "em andamento",
                       minutos(r.get("ativo_min")), dolar(r.get("usd"))))
 
     def soma(campo):

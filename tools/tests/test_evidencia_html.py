@@ -67,12 +67,23 @@ class Pagina(Caso):
         _, pagina = self.gera(self.prepara("# T\n\n## Passo a passo\n\n1. Um\n2. Dois\n"))
         self.assertIn('class="fluxo"', pagina)
 
+    def test_texto_fora_da_lista_e_print_com_espaco(self):
+        raiz = self.prepara("# T\n\n## Passo a passo\n\nAntes.\n\n1. Um\n   ![a](tela 1.png)\n\nDepois.\n")
+        (raiz / "temp/evidencia/evidencia-7/tela 1.png").write_bytes(PNG)
+        pagina = self.gera(raiz)[1]
+        self.assertIn("<p>Antes.</p>", pagina)
+        self.assertIn("<p>Depois.</p>", pagina)
+        self.assertIn("data:image/png", pagina)
+
     def test_entregue_na_develop(self):
         raiz = self.prepara()
         self.git("checkout", "-q", "develop", cwd=raiz)
         self.git("merge", "-q", "--no-ff", "-m", "Merge pull request #9 from dono/7-filtro", "7-filtro", cwd=raiz)
         self.git("checkout", "-q", "7-filtro", cwd=raiz)
         self.assertIn("ENTREGUE NA DEVELOP · FALTA LIBERAR", self.gera(raiz)[1])
+        self.escreve(raiz, "novo.py", "d\n")
+        self.commita(raiz)
+        self.assertIn("HÁ COMMITS FORA", self.gera(raiz)[1])
 
     def test_modelo_da_maquina_vale_sobre_o_basico_e_o_do_projeto_sobre_os_dois(self):
         raiz = self.prepara()
