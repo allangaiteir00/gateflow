@@ -177,6 +177,5 @@ nunca o `references/evidencia.html`.
    não estime tempo de teste nem percentual de cobertura de memória.
 2. **Não abra a PR, não poste, não commite.** Nem "para adiantar". O `temp/` existe justamente para
    o material esperar pela decisão.
-3. **Termine com o caminho do `RESUMO.md`, o que falta decidir e os desvios:** cada pergunta inteira
-   (ou "nada a decidir") e uma linha por desvio; o caminho sozinho não basta. Sem "quer que eu abra a
+3. **Termine com a mensagem da parada em "pode abrir"** (`rules.md`, "Paradas"). Sem "quer que eu abra a
    PR?" — ele responde quando decidir.
