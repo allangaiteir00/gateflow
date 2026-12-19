@@ -39,8 +39,8 @@ PARADAS = {
         ("commands/start.md", '**Pare e pergunte "implemento?"** depois do plano (na fila, não: `rules.md`, "Paradas"). ', ""),
         ("references/pedido-em-texto.md", ', e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?",'
                               ' sem novo plano nem nova pergunta', ""),
-        ("references/rules.md", '- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar. Até 10 linhas: a conclusão,'
-                                ' a pergunta e o link do plano; a decisão que "Decisões" manda perguntar vai inteira, mesmo passando.'
+        ("references/rules.md", '- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar. Depois do resumo, só a conclusão,'
+                                ' a pergunta e o link do plano, em até 10 linhas: os passos do plano não vão ao chat. A decisão que "Decisões" manda perguntar vai inteira, mesmo passando.'
                                 ' Tarefa ainda em rascunho vai junto, em arquivo.\n', ""),
         ("references/rules.md", 'não há "implemento?". Antes', 'antes'),
         ("references/modes.md", '"implemento?" antes do código (na fila, não: `rules.md`, "Paradas"); ', ""),
