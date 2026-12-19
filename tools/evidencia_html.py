@@ -217,7 +217,7 @@ def mudancas(raiz, pares):
         if status is None or linhas is None:
             return {}
         campos = status.split("\0")
-        for letra, caminho in zip(campos[::2], campos[1::2]):
+        for letra, caminho in zip(campos[::2], campos[1::2], strict=False):
             if (classe := historico.classe(caminho)) in PARTES:
                 contas.setdefault(classe, [0] * 5)[{"A": 1, "D": 2}.get(letra, 0)] += 1
         for item in filter(None, linhas.split("\0")):
