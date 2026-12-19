@@ -114,6 +114,6 @@ Closes #170
 - O relatório da fila ainda traz um ou outro nome de campo.
 
 ## Pendências
-- [ ] medição · agente · medir com `evaluate` o consumo em 3 tarefas · depois de #170
+- [ ] conferência · agente · medir com `evaluate` o consumo em 3 tarefas · depois de #170
 
 ## Evidência
