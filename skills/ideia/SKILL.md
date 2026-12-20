@@ -20,7 +20,7 @@ Regras que valem sempre:
 - Não mande a agente nem a site o nome, o e-mail ou a empresa do usuário.
 
 ## 1. Ideia — parada
-Pergunte só o que faltar, até 4 perguntas: quem sofre, com o quê, o que faz hoje e o modo (**para mim**, o padrão, ou **para vender**). Para vender, pergunte também o que a pessoa **já sabe de fato**: quem já pagaria e quanto, o que essa pessoa paga hoje, quantas existem e como chegar nelas. "Não sei" é resposta; não preencha por ela. Essas respostas vão para as apostas e o teste da etapa 6, não para os juízes: nos testes, levá-las à nota piorou o acerto. Escreva a ideia em uma frase e pergunte **"é isso?"**. Crie `~/ideias/<nome>/`.
+Pergunte só o que faltar, até 4 perguntas: quem sofre, com o quê, o que faz hoje e o modo (**para mim**, o padrão, ou **para vender**). Para vender, pergunte também o que a pessoa **já sabe de fato**: quem já pagaria e quanto, o que essa pessoa paga hoje, quantas existem, como chegar nelas e como entra o dinheiro: só quando um terceiro aprova? Alguém paga mais se o produto melhorar? Se o mercado cair, a receita cai junto? Para mim, se a meta é ganhar dinheiro (ex.: um robô de trade), pergunte só: se o mercado virar, ainda rende? "Não sei" é resposta; não preencha por ela. Essas respostas vão para as apostas e o teste da etapa 6, não para os juízes: nos testes, levá-las à nota piorou o acerto. Escreva a ideia em uma frase e pergunte **"é isso?"**. Crie `~/ideias/<nome>/`.
 
 ## 2. Mercado — um agente (sonnet)
 Peça a ele, com a frase da ideia:
@@ -67,7 +67,7 @@ O script grava `nota.md` e `boxplot.svg`. Ao mostrar a nota, diga sempre:
 Para cada critério em `melhorar` (abaixo do que tiveram os produtos reais que não deram certo), escreva uma mudança concreta no produto que o levaria ao grau 10 da régua (ex.: venda: a própria pessoa compra no cartão, sem comitê). Reescreva a frase da ideia com a mudança e rode de novo 5 juízes, como na etapa 5. Junte ao `nota.json` `"melhorias":[{"criterio":"venda","mudanca":"...","juizes":[...]}]` e rode o script de novo. É simulação: mostra qual mudança mais pesa, não prova nada.
 
 ## 6. Destino — parada
-Escreva `resumo.md` para quem vai decidir, não para quem estuda a nota: comece pelo conteúdo de `nota.md` (o que entendi, em poucas palavras, os números, o box plot, o porquê de cada ponto, o que melhorar) e acrescente, em frases curtas, o que o mercado mostrou de mais importante, o selo, as respostas da etapa 1, as 3 apostas mais arriscadas, o teste barato com número e prazo, e a **condição para matar** (ex.: "menos de 5 inscritos em 100 visitas"). Mande `resumo.md` e `boxplot.svg` ao usuário. Depois pergunte **"testo, sigo, guardo ou mato?"**. A decisão é do usuário.
+Escreva `resumo.md` para quem vai decidir, não para quem estuda a nota: comece pelo conteúdo de `nota.md` (o que entendi, em poucas palavras, os números, o box plot, o porquê de cada ponto, o que melhorar) e acrescente, em frases curtas, o que o mercado mostrou de mais importante, o selo, as respostas da etapa 1, as 3 apostas mais arriscadas (inclua a receita, se ela depende de aprovação de terceiro ou do mercado e não cresce com o produto), o teste barato com número e prazo, e a **condição para matar** (ex.: "menos de 5 inscritos em 100 visitas"). Mande `resumo.md` e `boxplot.svg` ao usuário. Depois pergunte **"testo, sigo, guardo ou mato?"**. A decisão é do usuário.
 
 Trade ou investimento: o teste é em dados antigos que a estratégia nunca viu, com taxas, e depois operação simulada. Não recomende comprar nem vender.
 
