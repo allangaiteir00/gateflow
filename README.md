@@ -26,7 +26,7 @@ gh auth setup-git
 No terminal:
 
 ```
-claude plugin marketplace add allangaiteir00/gateflow
+claude plugin marketplace add allangaiteir00/yuni
 claude plugin install yuni@yuni
 claude plugin list
 ```
@@ -43,7 +43,7 @@ O plugin se chama Yuni desde a versão que traz esta seção. Feche a fila em an
 ```
 claude plugin uninstall gateflow@gateflow
 claude plugin marketplace remove gateflow
-claude plugin marketplace add allangaiteir00/gateflow
+claude plugin marketplace add allangaiteir00/yuni
 claude plugin install yuni@yuni
 ```
 
