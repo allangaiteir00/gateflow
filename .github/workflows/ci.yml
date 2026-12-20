@@ -48,6 +48,8 @@ jobs:
         run: |
           node --check tools/ux-check/check.js
           node --check tools/ux-check/teste-check.mjs
+      - name: Teste da nota da /ideia
+        run: node skills/ideia/teste.mjs
       - name: Testes das ferramentas Python
         run: python -m unittest discover -s tools/tests
       - name: Teste do ux-check
