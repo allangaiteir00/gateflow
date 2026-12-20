@@ -104,7 +104,7 @@ Testes do plugin, `verifica.py`, `plugin validate`, instalação limpa e cópia 
 - `--queue` antes de `abrir` não libera a tarefa (já era assim com `--fila`).
 
 ## Pendências
-- [ ] dev · dev · renomear o repositório no GitHub
-- [ ] dev · dev · depois da liberação, desinstalar o gateflow e instalar a Yuni
+- [ ] ação do dev · dev · renomear o repositório no GitHub
+- [ ] ação do dev · dev · depois da liberação, desinstalar o gateflow e instalar a Yuni
 
 ## Evidência
