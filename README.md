@@ -1,4 +1,6 @@
-# gateflow
+# Yuni
+
+Sua parceira até a entrega.
 
 Fluxo de uma tarefa até a entrega, com paradas de aprovação, validações e avaliação de consumo.
 
@@ -25,15 +27,41 @@ No terminal:
 
 ```
 claude plugin marketplace add allangaiteir00/gateflow
-claude plugin install gateflow@gateflow
+claude plugin install yuni@yuni
 claude plugin list
 ```
 
-A lista deve mostrar `gateflow@gateflow` ativo (`enabled`). Depois, abra uma sessão nova.
+A lista deve mostrar `yuni@yuni` ativo (`enabled`). Depois, abra uma sessão nova.
 
 Se o primeiro comando falhar com `Fetching the marketplace from GitHub failed`, o git não conseguiu entrar no GitHub por SSH nem por HTTPS: faça o login acima e repita. Persistindo, confira com o dono se a sua conta tem acesso ao repositório.
 
 Se houver uma cópia enviada por zip, remova-a depois de conferir a nova, para não ficar duplicada.
+
+## Vindo do gateflow
+O plugin se chama Yuni desde a versão que traz esta seção. Feche a fila em andamento e troque:
+
+```
+claude plugin uninstall gateflow@gateflow
+claude plugin marketplace remove gateflow
+claude plugin marketplace add allangaiteir00/gateflow
+claude plugin install yuni@yuni
+```
+
+Histórico, registro e filas continuam: o que está em `~/.gateflow` e em `.git/gateflow` é copiado para `~/.yuni` e `.git/yuni`, e a pasta antiga fica como estava. As variáveis `GATEFLOW_*` ainda valem. Refaça o preparo do `ux-check` na pasta nova.
+
+| Antes | Agora |
+|---|---|
+| `/gateflow:start` | `/yuni:task` |
+| `/gateflow:fila` | `/yuni:queue` |
+| `/gateflow:setup-project` | `/yuni:setup` |
+| `/gateflow:assess-project` | `/yuni:check` |
+| `/gateflow:evaluate` | `/yuni:cost` |
+| `--fila`, `--limite`, `--teto` | `--queue`, `--limit`, `--budget` |
+| `--modelo`, `--esforco` | `--model`, `--effort` |
+| `--dia`, `--sessao`, `--onda`, `--ate` | `--day`, `--session`, `--wave`, `--until` |
+| `--estimar`, `--comparar`, `--projeto` | `--estimate`, `--compare`, `--project` |
+| `GATEFLOW_ENVIO`, `GATEFLOW_PORTOES` | `YUNI_SEND`, `YUNI_GATES` |
+| demais `GATEFLOW_*` | `YUNI_*`, com o mesmo final |
 
 ## Primeira tarefa
 Um MVP numa pasta vazia: não usa GitHub nem `gh`, e tudo fica na sua máquina.
@@ -47,7 +75,7 @@ claude
 Na sessão, digite:
 
 ```
-/gateflow:start MVP: script soma.py, só com a biblioteca padrão, que recebe um arquivo CSV (separador vírgula, decimal com ponto) e imprime a soma da coluna "valor"; valor vazio ou inválido para com erro dizendo a linha
+/yuni:task MVP: script soma.py, só com a biblioteca padrão, que recebe um arquivo CSV (separador vírgula, decimal com ponto) e imprime a soma da coluna "valor"; valor vazio ou inválido para com erro dizendo a linha
 ```
 
 Responda em texto. O texto das perguntas muda de uma execução para outra; o caminho é este:
@@ -59,33 +87,33 @@ Responda em texto. O texto das perguntas muda de uma execução para outra; o ca
 
 Em qualquer parada, em vez de aprovar, diga o que ajustar. Com um pedido mais curto, ele faz antes algumas perguntas. Numa execução de teste (Windows, Sonnet 5.5) o exemplo custou cerca de US$ 0,66 a preço de API e uns 4 minutos, sem contar o tempo de leitura; isso varia.
 
-Para trabalhar em cima de issues de um repositório, abra o Claude Code nele e digite `/gateflow:start <número da issue>`. As paradas são as mesmas, e depois da evidência o seu sim (`pode abrir`) abre a PR. O merge é seu, e o que sobrar para depois dele fica na seção `## Pendências` da PR.
+Para trabalhar em cima de issues de um repositório, abra o Claude Code nele e digite `/yuni:task <número da issue>`. As paradas são as mesmas, e depois da evidência o seu sim (`pode abrir`) abre a PR. O merge é seu, e o que sobrar para depois dele fica na seção `## Pendências` da PR.
 
-A IA decide sozinha o que não traz perda e dá para desfazer, e pergunta antes quando há perda com alternativa; decisões e desvios abrem o corpo da PR. Conferência de até cerca de US$ 1 e 10 minutos, como o `/gateflow:evaluate` no fechamento, roda sem pedir; acima disso, ela pergunta. A regra está em [rules.md](references/rules.md).
+A IA decide sozinha o que não traz perda e dá para desfazer, e pergunta antes quando há perda com alternativa; decisões e desvios abrem o corpo da PR. Conferência de até cerca de US$ 1 e 10 minutos, como o `/yuni:cost` no fechamento, roda sem pedir; acima disso, ela pergunta. A regra está em [rules.md](references/rules.md).
 
 ## Atualizar
 ```
-claude plugin marketplace update gateflow
-claude plugin update gateflow@gateflow
+claude plugin marketplace update yuni
+claude plugin update yuni@yuni
 ```
 
-Depois, abra uma sessão nova. Para atualizar sozinho: `/plugin` > Marketplaces > gateflow > ligar a atualização automática.
+Depois, abra uma sessão nova. Para atualizar sozinho: `/plugin` > Marketplaces > yuni > ligar a atualização automática.
 
 ## Comandos
 | Comando | Para quê |
 |---|---|
-| `/gateflow:start <tarefa>` | conduz a tarefa: checa o projeto, planeja, implementa, evidencia e abre a PR |
-| `/gateflow:fila <epics ou tarefas>` | abre várias tarefas, cada uma quando libera ([Fila de tarefas](#fila-de-tarefas)) |
-| `/gateflow:setup-project` | cria a documentação, em projeto novo ou existente |
-| `/gateflow:assess-project [mvp\|produto]` | avalia guias, ADRs, skills e CI; não cria arquivos |
-| `/gateflow:evaluate` | tokens, custo e tempo; a pedido, audita o processo; com `--estimar`, custo e tempo de um epic ou projeto antes de começar; com `--comparar`, o previsto contra o realizado |
+| `/yuni:task <tarefa>` | conduz a tarefa: checa o projeto, planeja, implementa, evidencia e abre a PR |
+| `/yuni:queue <epics ou tarefas>` | abre várias tarefas, cada uma quando libera ([Fila de tarefas](#fila-de-tarefas)) |
+| `/yuni:setup` | cria a documentação, em projeto novo ou existente |
+| `/yuni:check [mvp\|produto]` | avalia guias, ADRs, skills e CI; não cria arquivos |
+| `/yuni:cost` | tokens, custo e tempo; a pedido, audita o processo; com `--estimate`, custo e tempo de um epic ou projeto antes de começar; com `--compare`, o previsto contra o realizado |
 
 ### Como iniciar
 | Caso | Digite |
 |---|---|
-| Issue | `/gateflow:start 647` |
-| MVP | `/gateflow:start MVP: o que construir` |
-| Projeto novo | `/gateflow:setup-project o que é o projeto` |
+| Issue | `/yuni:task 647` |
+| MVP | `/yuni:task MVP: o que construir` |
+| Projeto novo | `/yuni:setup o que é o projeto` |
 
 Skills internas, chamadas pelo fluxo: `implementation-workflow`, `evidence`, `review-pr`.
 Agentes: `issue-auditor`, `ux-designer`, `ui-tester`. Sem revisão por IA no CI, a revisão do diff usa o `/code-review` do Claude Code, no Sonnet. Com revisão no CI que não olha segurança, o `/security-review` entra quando a mudança tem contato externo ([decisão 0007](docs/decisions/0007-revisor-e-seguranca.md)).
@@ -96,14 +124,14 @@ O gate usa os comandos do projeto (`CLAUDE.md`, README, CI). Em projeto Django, 
 Para um repositório com issues e PRs no GitHub, com a dependência escrita nas issues (`- **Bloqueada por:** #n`). No terminal ou no chat do app:
 
 ```
-/gateflow:fila <epics ou tarefas>
+/yuni:queue <epics ou tarefas>
 ```
 
 Sem argumento, ele mostra os epics com pendência e pergunta quais; com uma fila já gravada, pergunta se retoma. Antes de abrir, mostra o que começa e o que espera, com o motivo, e pede um sim só.
 
-O mesmo projeto pode ter **várias filas ao mesmo tempo**, uma por chat: escopo novo abre uma fila nova (numerada, ou com o nome do `--fila`) e nada do que acontece numa muda as outras. A tarefa pedida em duas filas é aberta por uma só, a mais antiga, e conta como entregue nas duas. O limite de tarefas em andamento é de cada fila.
+O mesmo projeto pode ter **várias filas ao mesmo tempo**, uma por chat: escopo novo abre uma fila nova (numerada, ou com o nome do `--queue`) e nada do que acontece numa muda as outras. A tarefa pedida em duas filas é aberta por uma só, a mais antiga, e conta como entregue nas duas. O limite de tarefas em andamento é de cada fila.
 
-Quem coordena é um programa (`tools/gerente.py`), sem modelo: o chat só gasta quando você o chama ou quando o programa o acorda. Cada tarefa é uma sessão `claude -p`, em modo de permissão `auto`, no worktree `.claude/worktrees/fila-<n>`, com teto de **US$ 15 por tarefa** a preço de API (`--teto` muda; na assinatura, o uso conta no limite do plano) e até 5 em andamento (`--limite`). `--modelo` e `--esforco` valem para as tarefas; sem eles, o seu padrão.
+Quem coordena é um programa (`tools/gerente.py`), sem modelo: o chat só gasta quando você o chama ou quando o programa o acorda. Cada tarefa é uma sessão `claude -p`, em modo de permissão `auto`, no worktree `.claude/worktrees/fila-<n>`, com teto de **US$ 15 por tarefa** a preço de API (`--budget` muda; na assinatura, o uso conta no limite do plano) e até 5 em andamento (`--limit`). `--model` e `--effort` valem para as tarefas; sem eles, o seu padrão.
 
 O chat que opera a fila não precisa de modelo caro. Recomendado: **Sonnet com esforço baixo**. Num ensaio de uma rodada por modelo, a preço de API, o Haiku mostrou os epics, fez a prévia, abriu as tarefas e repassou as paradas por menos de US$ 0,01 por conversa (errou uma opção na prévia e corrigiu sozinho; não chegou a repassar resposta a uma tarefa); o Sonnet com esforço baixo, que também repassou respostas, gastou de US$ 0,08 a 0,15 por conversa.
 
@@ -126,20 +154,20 @@ A fila só é dada como concluída sem tarefa nem pendência aberta; para fechar
 GitHub (padrão) e Local para MVP. Ver `references/modes.md`.
 
 ## Tarefas com tela
-A checagem de tela (`ux-check`) pede Node e um preparo na pasta do plugin instalado, `~/.claude/plugins/cache/gateflow/gateflow/<versão>/tools/ux-check`:
+A checagem de tela (`ux-check`) pede Node e um preparo na pasta do plugin instalado, `~/.claude/plugins/cache/yuni/yuni/<versão>/tools/ux-check`:
 
 ```
 npm ci
 npx playwright install chromium
 ```
 
-Repita a cada versão instalada, na pasta nova. O usuário de teste (`GATEFLOW_TEST_USER_EMAIL` e `GATEFLOW_TEST_USER_PASSWORD`) vai no `env` do `.claude/settings.local.json` do projeto; para site sem login, use `GATEFLOW_UX_CHECK_NO_LOGIN` com `true`.
+Repita a cada versão instalada, na pasta nova. O usuário de teste (`YUNI_TEST_USER_EMAIL` e `YUNI_TEST_USER_PASSWORD`) vai no `env` do `.claude/settings.local.json` do projeto; para site sem login, use `YUNI_UX_CHECK_NO_LOGIN` com `true`.
 
 ## Lições
 O que uma tarefa ensina sobre o projeto fica em `docs/licoes.md` do repositório dele, versionado, e é lido no plano e na revisão local seguintes. O texto aparece na evidência antes de ser gravado. Vai até 4 000 caracteres (`checks.py pr` barra a PR que passa disso). O que valeria em qualquer projeto vira proposta ao plugin. A tarefa seguinte só vê a lição quando ela chega à branch de onde essa tarefa sai ([decisão 0005](docs/decisions/0005-licoes-no-projeto.md)).
 
 ## Retomada
-O plano e as decisões de cada tarefa ficam em `temp/plano-<issue>.md`, fora do git. Um hook do plugin (`tools/retomada.py`) mostra ao Claude a tarefa em andamento quando a sessão começa, é retomada ou limpa e depois que o contexto é resumido; mostra a tarefa da branch atual ou, sem ela, até três mexidas nos últimos 30 dias; sem nenhuma, não mostra nada. Depois do aviso, o mesmo hook solta em segundo plano a avaliação da tarefa que terminou sem avaliação (`tools/avalia_terminadas.py`, sem modelo): o resultado vai para `~/.gateflow/evaluations.jsonl`, e a sessão não espera por ele. Com o registro dos sinais ligado, o sinal dessa avaliação segue para ele, sem classificação. Numa sessão nova, peça para continuar a tarefa ou rode `/gateflow:start <issue>`.
+O plano e as decisões de cada tarefa ficam em `temp/plano-<issue>.md`, fora do git. Um hook do plugin (`tools/retomada.py`) mostra ao Claude a tarefa em andamento quando a sessão começa, é retomada ou limpa e depois que o contexto é resumido; mostra a tarefa da branch atual ou, sem ela, até três mexidas nos últimos 30 dias; sem nenhuma, não mostra nada. Depois do aviso, o mesmo hook solta em segundo plano a avaliação da tarefa que terminou sem avaliação (`tools/avalia_terminadas.py`, sem modelo): o resultado vai para `~/.yuni/evaluations.jsonl`, e a sessão não espera por ele. Com o registro dos sinais ligado, o sinal dessa avaliação segue para ele, sem classificação. Numa sessão nova, peça para continuar a tarefa ou rode `/yuni:task <issue>`.
 
 ## Validações
 - `tools/preflight.py`: guias que faltam e componentes parecidos no repositório ou na máquina.
@@ -152,11 +180,11 @@ São passos que o fluxo manda rodar; só o portão abaixo barra um comando.
 ### Portão no push e na abertura de PR
 Um hook do plugin (`tools/portao.py`) age sobre `git push` e `gh pr create` pedidos ao `Bash` ou ao `PowerShell` quando a branch enviada tem plano em andamento (`temp/plano-<tarefa>.md`). Ele roda o `checks.py pr`: com bloqueio, nega e diz o motivo; sem bloqueio, pede a sua confirmação, também nos envios de correções da revisão; se não conseguir conferir, pede a confirmação dizendo isso. Para abrir a PR, o corpo vai num arquivo já escrito, passado em `--body-file` com o caminho literal. Com o `--head` em variável ele não sabe a branch: havendo tarefa em andamento no repositório, pede a confirmação dizendo isso. Com o `--base` em variável, confere contra a base padrão e avisa. Sem plano em andamento para a branch, e nas tarefas do modo Local, ele não faz nada.
 
-Na fila, ele lê também o `gerente.py abrir <tarefa>`: com bloqueio, nega; sem bloqueio, pede a sua confirmação, que vale pelo "pode abrir". Autorizado, o programa retoma a sessão da tarefa com `GATEFLOW_ENVIO=<tarefa>:<branch>:<base>`, e ali o portão fica calado quando tudo na linha é `git push -u origin <branch>:<branch>`, sem forçar, ou `gh pr create --head <branch> --base <base>`, sem bloqueio; os envios de correção da mesma PR passam do mesmo jeito, e o `gh pr merge` fica fora dessa sessão. Quem puser a variável à mão desliga a pergunta para aquela tarefa e branch ([decisão 0009](docs/decisions/0009-uma-confirmacao-para-abrir-a-pr-na-fila.md)).
+Na fila, ele lê também o `gerente.py abrir <tarefa>`: com bloqueio, nega; sem bloqueio, pede a sua confirmação, que vale pelo "pode abrir". Autorizado, o programa retoma a sessão da tarefa com `YUNI_SEND=<tarefa>:<branch>:<base>`, e ali o portão fica calado quando tudo na linha é `git push -u origin <branch>:<branch>`, sem forçar, ou `gh pr create --head <branch> --base <base>`, sem bloqueio; os envios de correção da mesma PR passam do mesmo jeito, e o `gh pr merge` fica fora dessa sessão. Quem puser a variável à mão desliga a pergunta para aquela tarefa e branch ([decisão 0009](docs/decisions/0009-uma-confirmacao-para-abrir-a-pr-na-fila.md)).
 
 Fora do chat, um programa (o painel) libera a mesma parada com `gerente.py abrir-hello <tarefa>`: os bloqueios são os mesmos, e a confirmação é sua, na janela do Windows Hello, que diz a tarefa e a branch. Sem ela nada é liberado; só existe no Windows, e dentro de uma sessão do Claude Code o portão nega esse comando ([decisão 0013](docs/decisions/0013-liberar-pelo-painel-com-windows-hello.md)).
 
-Para desligar, ponha `"env": {"GATEFLOW_PORTOES": "0"}` no `.claude/settings.json` do projeto ou do usuário (`.claude/settings.local.json` vale só para você naquele projeto).
+Para desligar, ponha `"env": {"YUNI_GATES": "0"}` no `.claude/settings.json` do projeto ou do usuário (`.claude/settings.local.json` vale só para você naquele projeto).
 
 ## Desenvolver o plugin
 Branch, PR e versão: `docs/conventions/pr_guide.md`. As tarefas saem da `develop` e voltam para ela. Antes da PR:
@@ -177,14 +205,14 @@ Todos os direitos reservados: [LICENSE](LICENSE). Publicar para terceiros ainda 
 
 ## Limites
 - A instalação foi testada só no Windows, com configuração isolada, e o exemplo da primeira tarefa rodou à parte, com o plugin carregado de uma pasta. Máquina limpa, outra pessoa, macOS e Linux não foram verificados.
-- O `ux-check` entra por formulário de e-mail ou usuário e senha; outra tela se ajusta pelas variáveis `GATEFLOW_UX_CHECK_LOGIN_*`. Login em duas etapas ou por SSO não é coberto.
+- O `ux-check` entra por formulário de e-mail ou usuário e senha; outra tela se ajusta pelas variáveis `YUNI_UX_CHECK_LOGIN_*`. Login em duas etapas ou por SSO não é coberto.
 - A retomada só enxerga o que está nesta máquina: apagar o worktree da tarefa apaga o plano junto. Sem o comando `python`, o hook não mostra nada nem acusa erro, e a retomada automática não acontece.
-- A avaliação no início da sessão só reconhece a tarefa terminada pelo plano: estado ✅, plano que a fila guardou, ou PR aberta com a branch já na base local. Merge por squash sem o ✅ no plano não é reconhecido; avalie com `/gateflow:evaluate`. São até duas tarefas por início e três tentativas por tarefa. A tarefa é avaliada uma vez: se a conversa dela continuou depois (ou ainda estava aberta), a linha gravada fica com o consumo até ali; `/gateflow:evaluate` refaz a conta.
+- A avaliação no início da sessão só reconhece a tarefa terminada pelo plano: estado ✅, plano que a fila guardou, ou PR aberta com a branch já na base local. Merge por squash sem o ✅ no plano não é reconhecido; avalie com `/yuni:cost`. São até duas tarefas por início e três tentativas por tarefa. A tarefa é avaliada uma vez: se a conversa dela continuou depois (ou ainda estava aberta), a linha gravada fica com o consumo até ali; `/yuni:cost` refaz a conta.
 - O portão é trava contra descuido, não barreira de segurança: alias, script, `bash -c` e comando montado em variável ou entre crases (no Bash) passam sem conferência; o texto de heredoc e de here-string não é lido, nem um `$()` dentro dele; e a branch é lida antes de o comando rodar (em `git switch outra && git push`, vale a anterior). Sem o comando `python`, se o hook passar de 120 s ou se ele falhar antes de achar o plano, o comando segue sem conferência. Sem ninguém para responder (`claude -p`), a confirmação vira recusa. Não foi verificado se ela aparece numa sessão em `bypassPermissions`, nem se a do `abrir` aparece em todo modo de permissão. Sem a confirmação do `abrir` (portão desligado, ou comando que ele não lê), a fila não libera o envio.
 - Fila de tarefas: ensaiada só no Windows. Precisa do executável `claude` (o do app serve; instalado como `.cmd`, pelo npm no Windows, é recusado). Use só em repositório em que você confia: o `claude -p` não pergunta se a pasta é confiável. Fechar o terminal ou o app com tarefa rodando pode interrompê-la (não testado); o prazo de 10 minutos da conferência só vale com o programa rodando; sessão aberta por fora, sem pedir à fila, só é percebida enquanto está aberta. O bloqueio de `git push` e `gh pr merge` na conferência é por começo de comando: outra forma de escrever (`git -C <pasta> push`, `gh api`, script) não é barrada por ele. O gasto de um turno interrompido, sem resultado, não entra na conta do teto. As variáveis `ANTHROPIC_*` e o token OAuth só passam às tarefas quando a fila é chamada do terminal (essa passagem não foi ensaiada).
 - Se houver outro hook de PR na máquina que procure evidência em outra pasta, ele continua valendo.
-- Histórico das avaliações: `~/.gateflow/evaluations.md`. Conversas e trechos que não contam: `~/.gateflow/exclusoes.json` (formato no cabeçalho de `tools/evaluate.py`).
-- Histórico por tarefa, base para estimar: `~/.gateflow/historico.jsonl`, só nesta máquina, com tamanho (linhas de código, teste e texto; evidência não conta), tempo, custo, modelos e epic de cada tarefa avaliada. `python tools/historico.py`, na pasta do projeto, preenche com as já entregues. O tamanho vem do merge da PR: com squash ou sem merge na base ele fica não medido, e sem transcrição o consumo também; não medido não é zero. A coordenação da fila não entra na tarefa (mede-se com `--onda`).
-- Estimativa antes de começar: `/gateflow:evaluate --estimar <epic ou descrição>`. A IA divide o pedido em tarefas (tamanho P, M ou G, tipo e linhas esperadas) e `tools/estima.py` faz a conta pelo histórico por tarefa: custo em US$ (por preço de API) e tempo da IA em faixas, por tarefa e total, com o número de tarefas que serviram de base; o prazo no calendário vem separado, com a suposição escrita. A base são as tarefas entregues mais parecidas (projeto, modelo principal, tipo e tamanho); com poucos casos, sem tarefa do mesmo modelo ou sem histórico do projeto, a saída avisa e a faixa alarga, e sem histórico nada é estimado. Horas de pessoa, coordenação da fila e revisão do CI não entram. No ensaio com o Epic 9, só com o histórico anterior a ele, o custo saiu bem abaixo do real (não havia tarefa do mesmo modelo): leia a faixa e os avisos, não só a mediana. Fica gravada em `~/.gateflow/estimativas.jsonl`, só nesta máquina.
-- Previsto contra realizado, ao terminar: `/gateflow:evaluate --comparar <epic ou nome>`. `tools/compara.py` confronta a estimativa gravada com o histórico das tarefas dela (pela issue) e mostra primeiro o veredito: custo e tempo da IA dentro, acima ou abaixo da faixa, e em quanto; depois custo, tempo e linhas por tarefa e no total. Tarefa sem merge reconhecido ou sem consumo fica não medida, e o total diz que está incompleto; tarefa do mesmo epic criada depois da estimativa aparece à parte e entra no realizado. A comparação fica em `~/.gateflow/comparacoes.jsonl`, só nesta máquina, e cada estimativa nova diz quantas já foram comparadas, em quantas o real ficou na faixa e o erro de cada uma; com menos de 3, avisa que ainda não dá para orçar por ela. O erro não corrige a conta: a estimativa muda só porque as tarefas entregues entram no histórico.
-- Registro dos sinais em issues: só para quem mantém o plugin, que cria `~/.gateflow/registro.json` com `{"repositorio": "<dono>/<nome>"}`. Sem esse arquivo, que é o padrão, nada é enviado. Com ele, o sinal que o `evaluate` aponta vira issue `confirmado` ou `a validar` nesse repositório, sem pergunta, com texto montado por `tools/registro.py` e sem dado do projeto ([decisão 0010](docs/decisions/0010-sinal-vira-issue-sem-pergunta.md)). A classificação é do modelo e pode errar; duas máquinas registrando ao mesmo tempo podem abrir duas issues do mesmo sinal. Depois de corrigido, `python tools/registro.py --situacao` mostra as ocorrências de antes e de depois da versão da correção e quantas issues `confirmado` procederam ([decisão 0011](docs/decisions/0011-prova-de-que-o-sinal-parou.md)).
+- Histórico das avaliações: `~/.yuni/evaluations.md`. Conversas e trechos que não contam: `~/.yuni/exclusoes.json` (formato no cabeçalho de `tools/evaluate.py`).
+- Histórico por tarefa, base para estimar: `~/.yuni/historico.jsonl`, só nesta máquina, com tamanho (linhas de código, teste e texto; evidência não conta), tempo, custo, modelos e epic de cada tarefa avaliada. `python tools/historico.py`, na pasta do projeto, preenche com as já entregues. O tamanho vem do merge da PR: com squash ou sem merge na base ele fica não medido, e sem transcrição o consumo também; não medido não é zero. A coordenação da fila não entra na tarefa (mede-se com `--wave`).
+- Estimativa antes de começar: `/yuni:cost --estimate <epic ou descrição>`. A IA divide o pedido em tarefas (tamanho P, M ou G, tipo e linhas esperadas) e `tools/estima.py` faz a conta pelo histórico por tarefa: custo em US$ (por preço de API) e tempo da IA em faixas, por tarefa e total, com o número de tarefas que serviram de base; o prazo no calendário vem separado, com a suposição escrita. A base são as tarefas entregues mais parecidas (projeto, modelo principal, tipo e tamanho); com poucos casos, sem tarefa do mesmo modelo ou sem histórico do projeto, a saída avisa e a faixa alarga, e sem histórico nada é estimado. Horas de pessoa, coordenação da fila e revisão do CI não entram. No ensaio com o Epic 9, só com o histórico anterior a ele, o custo saiu bem abaixo do real (não havia tarefa do mesmo modelo): leia a faixa e os avisos, não só a mediana. Fica gravada em `~/.yuni/estimativas.jsonl`, só nesta máquina.
+- Previsto contra realizado, ao terminar: `/yuni:cost --compare <epic ou nome>`. `tools/compara.py` confronta a estimativa gravada com o histórico das tarefas dela (pela issue) e mostra primeiro o veredito: custo e tempo da IA dentro, acima ou abaixo da faixa, e em quanto; depois custo, tempo e linhas por tarefa e no total. Tarefa sem merge reconhecido ou sem consumo fica não medida, e o total diz que está incompleto; tarefa do mesmo epic criada depois da estimativa aparece à parte e entra no realizado. A comparação fica em `~/.yuni/comparacoes.jsonl`, só nesta máquina, e cada estimativa nova diz quantas já foram comparadas, em quantas o real ficou na faixa e o erro de cada uma; com menos de 3, avisa que ainda não dá para orçar por ela. O erro não corrige a conta: a estimativa muda só porque as tarefas entregues entram no histórico.
+- Registro dos sinais em issues: só para quem mantém o plugin, que cria `~/.yuni/registro.json` com `{"repositorio": "<dono>/<nome>"}`. Sem esse arquivo, que é o padrão, nada é enviado. Com ele, o sinal que o `cost` aponta vira issue `confirmado` ou `a validar` nesse repositório, sem pergunta, com texto montado por `tools/registro.py` e sem dado do projeto ([decisão 0010](docs/decisions/0010-sinal-vira-issue-sem-pergunta.md)). A classificação é do modelo e pode errar; duas máquinas registrando ao mesmo tempo podem abrir duas issues do mesmo sinal. Depois de corrigido, `python tools/registro.py --situacao` mostra as ocorrências de antes e de depois da versão da correção e quantas issues `confirmado` procederam ([decisão 0011](docs/decisions/0011-prova-de-que-o-sinal-parou.md)).

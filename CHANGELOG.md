@@ -2,6 +2,10 @@
 
 Uma seção `## X.Y.Z · AAAA-MM-DD` por versão liberada, a mais nova em cima. Ela é escrita na branch da versão ([guia de PR](docs/conventions/pr_guide.md)) e vira a nota do release. As versões até a 0.8.0 não têm tag.
 
+## Próxima versão
+
+O plugin passa a se chamar Yuni, com comandos e opções em inglês. Quem usa o gateflow precisa trocar o plugin: o passo a passo e a tabela de nomes antigos e novos estão em [README › Vindo do gateflow](README.md#vindo-do-gateflow). Histórico, registro e filas são mantidos.
+
 ## 0.17.0 · 2026-12-19
 
 Gateflow enxuto: menos rito na tarefa pequena e conversa mais curta
