@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # o -I tira a pasta do script do caminho de importação
-import dados  # noqa: E402, F401  (dados e variáveis do nome antigo)
+import dados as _nome_antigo  # noqa: E402, F401  (dados e variáveis do nome antigo)
 
 # o cabeçalho é o da seção 2 de skills/implementation-workflow/SKILL.md
 # `Etapa` e `Etapas puladas` são da tarefa da fila: quem grava é o etapa.py

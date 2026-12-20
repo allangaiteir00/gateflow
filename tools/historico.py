@@ -35,7 +35,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import dados  # noqa: E402, F401  (dados e variáveis do nome antigo)
+import dados as _nome_antigo  # noqa: E402, F401  (dados e variáveis do nome antigo)
 
 AQUI = Path(__file__).resolve().parent
 BASES = ("develop", "main", "master")

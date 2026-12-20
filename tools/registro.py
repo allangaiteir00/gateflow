@@ -44,7 +44,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import dados  # noqa: E402, F401  (dados e variáveis do nome antigo)
+import dados as _nome_antigo  # noqa: E402, F401  (dados e variáveis do nome antigo)
 from sinais import CATALOGO, NUMEROS_GERAIS  # noqa: E402
 
 LIMITE = 2
