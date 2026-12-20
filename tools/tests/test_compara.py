@@ -25,12 +25,12 @@ class Compara(Estima):
         self.tarefa(usd, ativo, linhas=linhas, issue=issue, epic=epic, **{"merge": DEPOIS, **outros})
 
     def compara(self, *args, codigo=0):
-        r = self.roda("compara.py", *args, "--projeto", self.raiz)
+        r = self.roda("compara.py", *args, "--project", self.raiz)
         self.assertEqual(r.codigo, codigo, r.saida)
         return r
 
     def comparadas(self):
-        arquivo = self.casa / ".gateflow/comparacoes.jsonl"
+        arquivo = self.casa / ".yuni/comparacoes.jsonl"
         return [json.loads(x) for x in arquivo.read_text(encoding="utf-8").splitlines()] if arquivo.is_file() else []
 
 
@@ -188,7 +188,7 @@ class CriadaDepois(Compara):
 
     def test_estimativa_sem_a_faixa_de_tempo_ainda_mostra_a_criada_depois(self):
         self.estimado()
-        arquivo = self.casa / ".gateflow/estimativas.jsonl"
+        arquivo = self.casa / ".yuni/estimativas.jsonl"
         gravada = json.loads(arquivo.read_text(encoding="utf-8"))
         for t in gravada["tarefas"]:
             t["ativo_min"] = None
@@ -255,7 +255,7 @@ class EstimativaSeguinte(Compara):
         self.estimado()
         self.feita(13, 6, 30)
         self.compara("--salva")
-        with (self.casa / ".gateflow/comparacoes.jsonl").open("a", encoding="utf-8") as fh:
+        with (self.casa / ".yuni/comparacoes.jsonl").open("a", encoding="utf-8") as fh:
             fh.write(json.dumps({"chave": "x|y", "projeto": "/outro/projeto", "nome": "y", "completo": True,
                                  "usd": {"posicao": "dentro"}, "ativo_min": {"posicao": "dentro"}}) + "\n")
             fh.write("linha quebrada\n")

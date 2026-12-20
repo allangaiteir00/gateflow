@@ -1,6 +1,6 @@
 ---
-description: "[Gateflow] Fila de tarefas: com o seu sim sobre o escopo, um programa abre cada tarefa quando ela libera, repassa paradas e pendências e limpa o que foi entregue, sem gastar token para coordenar"
-argument-hint: "<epics ou tarefas> [--fila NOME] [--limite N] [--teto USD] [--modelo M] [--esforco E]"
+description: "[Yuni] Fila de tarefas: com o seu sim sobre o escopo, um programa abre cada tarefa quando ela libera, repassa paradas e pendências e limpa o que foi entregue, sem gastar token para coordenar"
+argument-hint: "<epics ou tarefas> [--queue NOME] [--limit N] [--budget USD] [--model M] [--effort E]"
 ---
 
 Argumento: `$ARGUMENTS`
@@ -10,10 +10,10 @@ Você só opera o programa `python "${CLAUDE_PLUGIN_ROOT}/tools/gerente.py" <sub
 ## Começar
 1. Rode o programa sem subcomando: ele mostra a fila gravada, as filas (linhas `fila <nome>:`) quando há mais de uma ou, sem nenhuma, os epics com pendência.
 2. Sem argumento: com uma fila gravada, pergunte se retoma (sim: `acompanha`, como abaixo); com mais de uma, pergunte qual; sem fila, mostre os epics e pergunte quais epics ou tarefas.
-3. Com o escopo: `previa <n>...` (com o `--limite` pedido). Mostre o que começa e o que espera, com o motivo, e faça **uma pergunta só, "abro?"**. Escopo novo é fila nova: as que já existem continuam como estão. Nada é aberto antes do sim.
+3. Com o escopo: `previa <n>...` (com o `--limit` pedido). Mostre o que começa e o que espera, com o motivo, e faça **uma pergunta só, "abro?"**. Escopo novo é fila nova: as que já existem continuam como estão. Nada é aberto antes do sim.
 4. Com o sim: `inicia <n>...`, com as opções que o dev pediu e mais nenhuma. A saída traz a linha `fila: <nome>`.
 
-**Este chat cuida de uma fila só**, a da linha `fila: <nome>`: daí em diante, todo subcomando leva `--fila <nome>`, menos o `abrir <n>`, que acha a fila pela tarefa. Outra fila é outro chat. `--fila <nome>` no `previa` e no `inicia` só quando o dev pedir para trocar o escopo daquela fila ou der o nome da nova.
+**Este chat cuida de uma fila só**, a da linha `fila: <nome>`: daí em diante, todo subcomando leva `--queue <nome>`, menos o `abrir <n>`, que acha a fila pela tarefa. Outra fila é outro chat. `--queue <nome>` no `previa` e no `inicia` só quando o dev pedir para trocar o escopo daquela fila ou der o nome da nova.
 
 ## Acompanhar
 Saída com a linha "continuar: rode `acompanha`": rode o `acompanha` em segundo plano (`run_in_background`) e encerre o turno, sem esperar nem consultar o processo. Quando ele acabar, leia só a saída dele, repasse e rode-o de novo se ela trouxer a linha. Recusa porque já há um rodando para esta fila: nada a fazer.
@@ -31,7 +31,7 @@ A autorização que o app pede para o `abrir` é a pergunta ao dev, e o sim dele
 ## Quando o dev responde
 | O dev | Subcomando |
 |---|---|
-| responde uma parada, ou pede mudança antes de a PR abrir | `responde <n> -`, com o texto dele, sem mudar, pela entrada padrão: no `Bash`, heredoc com o delimitador entre aspas (`<<'FIM'`; troque o `FIM` se ele aparecer no texto); `--teto USD` se ele aumentar o teto |
+| responde uma parada, ou pede mudança antes de a PR abrir | `responde <n> -`, com o texto dele, sem mudar, pela entrada padrão: no `Bash`, heredoc com o delimitador entre aspas (`<<'FIM'`; troque o `FIM` se ele aparecer no texto); `--budget USD` se ele aumentar o teto |
 | quer abrir a sessão da tarefa | `sessao <n>`; mostre os comandos que ele imprimir |
 | manda parar a tarefa que está rodando | `sessao <n> --para`: interrompe o turno e a tarefa fica com ele |
 | pergunta como está a fila ou uma tarefa | o programa sem subcomando; repasse o quadro |

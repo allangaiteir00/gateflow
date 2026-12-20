@@ -134,7 +134,7 @@ class Relatorio(Checagem):
 
     def test_nada_parecido(self):
         saida = self.saida(self.projeto())
-        self.assertIn("## Parecidos com o gateflow\n- nenhum", saida)
+        self.assertIn("## Parecidos com a Yuni\n- nenhum", saida)
         self.assertIn("Escolha registrada: nenhuma", saida)
 
     def test_code_review_local_toma_o_lugar_do_nativo(self):
@@ -151,12 +151,12 @@ class Relatorio(Checagem):
         raiz = self.projeto(".claude/skills/review-pr/SKILL.md", ".claude/agents/outro.md")
         self.escreve(self.casa, ".claude/agents/ui-tester.md")
         self.escreve(self.casa, ".claude/plugins/synced/conta/outro/skills/evidence/SKILL.md")
-        self.escreve(self.casa, ".claude/plugins/synced/conta/gateflow/skills/evaluate/SKILL.md")
+        self.escreve(self.casa, ".claude/plugins/synced/conta/yuni/skills/cost/SKILL.md")
         saida = self.saida(raiz)
         self.assertIn("- revisão de PR: `review-pr` (skills, repositório", saida)
         self.assertIn("- teste de tela: `ui-tester` (agents, máquina", saida)
         self.assertIn("- evidência: `outro:evidence` (skills, plugin da conta)", saida)
-        self.assertNotIn("gateflow:evaluate", saida)
+        self.assertNotIn("yuni:cost", saida)
         self.assertIn("skills do repositório: review-pr", saida)
         self.assertIn("agents do repositório: outro", saida)
 
@@ -170,8 +170,8 @@ class Relatorio(Checagem):
 class Escolha(Checagem):
     def test_grava_e_mostra_a_escolha(self):
         raiz = self.projeto()
-        arquivo = self.escreve(self.casa, ".gateflow/choices.json", '{"outro/projeto": "maquina"}')
-        for valor in ("gateflow", "maquina", "projeto"):
+        arquivo = self.escreve(self.casa, ".yuni/choices.json", '{"outro/projeto": "maquina"}')
+        for valor in ("yuni", "maquina", "projeto"):
             with self.subTest(valor):
                 r = self.checa(raiz, "--escolha", valor)
                 self.assertEqual(r.codigo, 0, r.saida)
@@ -188,7 +188,7 @@ class Escolha(Checagem):
                 r = self.checa(raiz, *args)
                 self.assertEqual(r.codigo, 1, r.saida)
                 self.assertIn("use: --escolha", r.saida)
-        self.assertFalse((self.casa / ".gateflow/choices.json").exists())
+        self.assertFalse((self.casa / ".yuni/choices.json").exists())
 
 
 class Pendencias(Checagem):
@@ -445,7 +445,7 @@ class Ferramentas(Checagem):
     def test_so_diz_que_o_arquivo_existe(self):
         raiz = self.projeto()
         self.assertIn("- ferramentas da máquina: não registradas", self.saida(raiz))
-        arquivo = self.escreve(self.casa, ".gateflow/ferramentas.md", "python: chame por py -3\n")
+        arquivo = self.escreve(self.casa, ".yuni/ferramentas.md", "python: chame por py -3\n")
         saida = self.saida(raiz)
         self.assertIn(f"- ferramentas da máquina: {arquivo.as_posix()}", saida)
         self.assertNotIn("chame por py -3", saida)

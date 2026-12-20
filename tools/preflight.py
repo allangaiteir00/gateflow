@@ -26,16 +26,17 @@ def roda(*cmd):
 
 
 raiz = Path(roda("git", "rev-parse", "--show-toplevel") or Path.cwd())
-ESCOLHAS = Path.home() / ".gateflow/choices.json"
+ESCOLHAS = Path.home() / ".yuni/choices.json"
 try:
     escolhas = json.loads(ESCOLHAS.read_text(encoding="utf-8"))
 except (OSError, ValueError):
     escolhas = {}
+escolhas = {k: "yuni" if v == "gateflow" else v for k, v in escolhas.items()}  # nome antigo do plugin
 chave = raiz.resolve().as_posix().lower()
 if "--escolha" in sys.argv:
     valor = sys.argv[sys.argv.index("--escolha") + 1 :][:1]
-    if not valor or valor[0] not in ("gateflow", "projeto", "maquina"):
-        sys.exit("use: --escolha gateflow | projeto | maquina")
+    if not valor or valor[0] not in ("yuni", "projeto", "maquina"):
+        sys.exit("use: --escolha yuni | projeto | maquina")
     escolhas[chave] = valor[0]
     ESCOLHAS.parent.mkdir(parents=True, exist_ok=True)
     ESCOLHAS.write_text(json.dumps(escolhas, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -193,15 +194,15 @@ FUNCOES = {
     "processo": ["implementation-workflow"],
     "evidência": ["evidence", "evidencia"],
     "revisão de PR": ["review-pr", "revisar-pr", "ai-local-review"],
-    "retrospectiva e avaliação": ["retro-implementacao", "evaluate", "avaliar"],
-    "entrada do fluxo": ["start"],
+    "retrospectiva e avaliação": ["retro-implementacao", "evaluate", "cost", "avaliar"],
+    "entrada do fluxo": ["start", "task"],
     "auditoria de issue": ["issue-auditor", "auditor-issue"],
     "teste de tela": ["ui-tester", "qa"],
     "UX": ["ux-designer"],
     "revisor": ["code-review", "multi-angle-reviewer", "revisor-multiangulo"],
 }
 LOCAIS = [("repositório", raiz / ".claude"), ("repositório", raiz / "docs"), ("máquina", HOME)]
-print("\n## Parecidos com o gateflow")
+print("\n## Parecidos com a Yuni")
 algum, vistos = False, set()
 for onde, base in LOCAIS:
     for tipo in ("skills", "agents", "commands"):
@@ -216,9 +217,9 @@ for onde, base in LOCAIS:
                 toma = item.stem == "code-review" and tipo != "agents" and base.name == ".claude"
                 aviso = " — toma o lugar do /code-review do Claude Code" if toma else ""
                 print(f"- {funcao}: `{item.stem}` ({tipo}, {onde}: {pasta}){aviso}")
-# plugins sincronizados da conta (o próprio gateflow fica de fora)
+# plugins sincronizados da conta (a própria Yuni fica de fora)
 for pasta in sorted((HOME / "plugins/synced").glob("*/*/")):
-    if pasta.name == "gateflow":
+    if pasta.name in ("yuni", "gateflow"):
         continue
     for tipo in ("skills", "agents", "commands"):
         for item in sorted((pasta / tipo).glob("*")):
@@ -254,5 +255,5 @@ if prepush:
     onde = prepush.relative_to(raiz) if prepush.is_relative_to(raiz) else prepush
     print(f"- pré-push do projeto: {onde.as_posix()} (parte do gate: rode as conferências dele antes da evidência)")
 # só diz que existe: o texto é do dev
-FERRAMENTAS = Path.home() / ".gateflow/ferramentas.md"
+FERRAMENTAS = Path.home() / ".yuni/ferramentas.md"
 print(f"- ferramentas da máquina: {FERRAMENTAS.as_posix() if FERRAMENTAS.is_file() else 'não registradas'}")

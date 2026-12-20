@@ -33,7 +33,7 @@ def pedido(ident, minuto, cwd=LOJA, branch=BRANCH, modelo=OPUS, entrada=0, saida
 
 def carga(ident, minuto, versao, cwd=LOJA, branch=BRANCH, comando=False, skill="evaluate", **extra):
     """O texto que o plugin carrega na conversa, por skill ou pelo comando start."""
-    pasta = f"C:\\Users\\pessoa\\.claude\\plugins\\cache\\mercado\\gateflow\\{versao}"
+    pasta = f"C:\\Users\\pessoa\\.claude\\plugins\\cache\\mercado\\yuni\\{versao}"
     texto = (f"Argumento: `1`\n\nPasta do plugin: `{pasta}`." if comando
              else f"Base directory for this skill: {pasta}\\skills\\{skill}\n\ntexto")
     return {"type": "user", "uuid": ident, "timestamp": hora(minuto), "cwd": cwd, "gitBranch": branch,
@@ -71,10 +71,10 @@ class Avaliacao(unittest.TestCase):
         return self.registros()[-1]
 
     def avalia_loja(self, *extra):
-        return self.avalia("--branch", BRANCH, "--projeto", "loja", *extra)
+        return self.avalia("--branch", BRANCH, "--project", "loja", *extra)
 
     def registros(self):
-        arquivo = self.casa / ".gateflow/evaluations.jsonl"
+        arquivo = self.casa / ".yuni/evaluations.jsonl"
         return [json.loads(x) for x in arquivo.read_text(encoding="utf-8").splitlines()]
 
     def repositorio(self, nome):
@@ -95,19 +95,19 @@ class FiltroDeProjeto(Avaliacao):
     def test_mesma_branch_em_dois_projetos_com_duas_versoes(self):
         loja = self.avalia_loja()
         self.assertEqual((loja["projetos"], loja["versoes_plugin"], loja["total"]["saida"]), ([LOJA], ["0.7.0"], 100))
-        blog = self.avalia("--branch", BRANCH, "--projeto", "blog")
+        blog = self.avalia("--branch", BRANCH, "--project", "blog")
         self.assertEqual((blog["projetos"], blog["versoes_plugin"], blog["total"]["saida"]), ([BLOG], ["0.8.0"], 7000))
         self.assertEqual(len(self.registros()), 2)
 
     def test_trecho_que_casa_com_dois_projetos_para_e_lista(self):
-        r = self.roda("--branch", BRANCH, "--projeto", "exemplo", "--salva")
+        r = self.roda("--branch", BRANCH, "--project", "exemplo", "--salva")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn(LOJA, r.stderr)
         self.assertIn(BLOG, r.stderr)
-        self.assertFalse((self.casa / ".gateflow").exists())
+        self.assertFalse((self.casa / ".yuni").exists())
 
     def test_trecho_sem_a_branch_avisa(self):
-        r = self.roda("--branch", BRANCH, "--projeto", "nada")
+        r = self.roda("--branch", BRANCH, "--project", "nada")
         self.assertIn("nenhuma pasta com a branch", r.stderr)
 
     def test_sem_projeto_vale_o_repositorio_atual_com_worktrees_e_subpastas(self):
@@ -122,7 +122,7 @@ class FiltroDeProjeto(Avaliacao):
         self.assertEqual(registro["total"]["saida"], 1111)
         self.assertEqual(registro["projetos"], [app.as_posix()])
         # o mesmo projeto, informado pela pasta, cai no mesmo registro
-        self.avalia("--branch", BRANCH, "--projeto", str(app))
+        self.avalia("--branch", BRANCH, "--project", str(app))
         self.assertEqual(len(self.registros()), 1)
 
     def test_dentro_de_um_submodulo_vale_a_pasta_do_codigo(self):
@@ -140,7 +140,7 @@ class FiltroDeProjeto(Avaliacao):
     def test_caixa_e_barras_do_windows_nao_separam_o_projeto(self):
         self.conversa("dddd1111", pedido("j1", 1, cwd="C:\\Obra\\Painel", saida=1))
         self.conversa("dddd2222", pedido("j2", 1, cwd="c:\\obra\\painel\\src", saida=2))
-        self.assertEqual(self.avalia("--branch", BRANCH, "--projeto", "painel")["total"]["saida"], 3)
+        self.assertEqual(self.avalia("--branch", BRANCH, "--project", "painel")["total"]["saida"], 3)
 
     def test_base_de_outro_projeto_fica_de_fora_e_pasta_sem_git_acompanha(self):
         self.conversa("eeee1111", pedido("b1", 1, saida=1), pedido("b2", 2, branch="develop", saida=2),
@@ -168,13 +168,13 @@ class FiltroDeProjeto(Avaliacao):
         solta.mkdir()
         self.conversa("abab2222", pedido("t1", 1, cwd=str(app), saida=1), pedido("t2", 2, cwd=str(outra), saida=2),
                       pedido("t3", 3, cwd=str(solta), saida=4))
-        registro = self.avalia("--branch", BRANCH, "--projeto", "painel")
+        registro = self.avalia("--branch", BRANCH, "--project", "painel")
         self.assertEqual((registro["projetos"], registro["total"]["saida"]), ([app.as_posix()], 7))
 
     def test_nome_igual_a_subpasta_daqui_e_trecho(self):
         atual = self.repositorio("atual")
         (atual / "loja").mkdir()
-        self.assertEqual(self.avalia("--branch", BRANCH, "--projeto", "loja", onde=atual)["projetos"], [LOJA])
+        self.assertEqual(self.avalia("--branch", BRANCH, "--project", "loja", onde=atual)["projetos"], [LOJA])
 
     def test_fora_de_um_repositorio_pede_o_projeto(self):
         r = self.roda("--branch", BRANCH)
@@ -190,7 +190,7 @@ class FiltroDeProjeto(Avaliacao):
         self.assertEqual(self.avalia_loja()["total"]["saida"], 100 + 1 + 2 + 4)
 
     def test_relatorio_avisa_a_branch_vista_em_outro_projeto(self):
-        r = self.roda("--branch", BRANCH, "--projeto", "loja")
+        r = self.roda("--branch", BRANCH, "--project", "loja")
         self.assertIn(f"sem contar: {BLOG}", r.stdout)
         vazio = self.roda("--branch", BRANCH, onde=self.repositorio("vazio"))
         self.assertIn(LOJA, vazio.stderr)
@@ -255,16 +255,16 @@ class Registro(Avaliacao):
         self.conversa("bbbb2222", pedido("m2", 2, saida=7))
         self.assertEqual(self.avalia_loja()["total"]["saida"], 12)
         self.assertEqual(len(self.registros()), 1)
-        texto = (self.casa / ".gateflow/evaluations.md").read_text(encoding="utf-8")
+        texto = (self.casa / ".yuni/evaluations.md").read_text(encoding="utf-8")
         self.assertEqual(texto.count("## Avaliação"), 2)
 
     def test_linha_ilegivel_e_outras_branches_ficam(self):
-        historico = self.casa / ".gateflow/evaluations.jsonl"
+        historico = self.casa / ".yuni/evaluations.jsonl"
         historico.parent.mkdir()
         historico.write_text('anotação à mão\n[1]\n{"chave": "outra"}\n', encoding="utf-8")
         self.conversa("aaaa1111", pedido("m1", 1, saida=5))
-        self.roda("--branch", BRANCH, "--projeto", "loja", "--salva")
-        self.roda("--branch", BRANCH, "--projeto", "loja", "--salva")
+        self.roda("--branch", BRANCH, "--project", "loja", "--salva")
+        self.roda("--branch", BRANCH, "--project", "loja", "--salva")
         linhas = historico.read_text(encoding="utf-8").splitlines()
         self.assertEqual(linhas[:3], ["anotação à mão", "[1]", '{"chave": "outra"}'])
         self.assertEqual(len(linhas), 4)
@@ -273,36 +273,36 @@ class Registro(Avaliacao):
         self.conversa("aaaa1111", pedido("m1", 1, saida=5))
         self.conversa("bbbb2222", pedido("m2", 2, saida=7))
         self.avalia_loja()
-        self.avalia_loja("--sessao", "aaaa")
+        self.avalia_loja("--session", "aaaa")
         self.assertEqual([(r["total"]["saida"], r["sessao"]) for r in self.registros()], [(12, None), (5, "aaaa")])
 
     def test_por_sessao_leva_projeto_e_branches_da_conversa(self):
         self.conversa("aaaa1111", pedido("m1", 1, saida=5), pedido("m2", 2, cwd=LOJA + "/src", branch="main", saida=1))
-        registro = self.avalia("--sessao", "aaaa")
+        registro = self.avalia("--session", "aaaa")
         self.assertEqual((registro["tipo"], registro["projetos"], registro["branches"]),
                          ("sessao", [LOJA], [BRANCH, "main"]))
-        self.avalia("--sessao", "aaaa1111")
+        self.avalia("--session", "aaaa1111")
         self.assertEqual(len(self.registros()), 1)
 
     def test_sessao_nao_lista_pasta_sem_git_como_projeto(self):
         app = self.repositorio("app")
         self.conversa("aaaa1111", pedido("m1", 1, cwd=str(app), saida=5),
                       pedido("m2", 2, cwd=str(self.fora_de_repositorio), saida=1))
-        self.assertEqual(self.avalia("--sessao", "aaaa")["projetos"], [app.as_posix()])
+        self.assertEqual(self.avalia("--session", "aaaa")["projetos"], [app.as_posix()])
 
     def test_por_dia_substitui_a_linha_do_mesmo_dia(self):
         self.conversa("aaaa1111", pedido("m1", 1, saida=5))
         for _ in range(2):
-            registro = self.avalia("--dia", "2026-03-10", "--projeto", "exemplo")
+            registro = self.avalia("--day", "2026-03-10", "--project", "exemplo")
         self.assertEqual((registro["tipo"], registro["alvo"]), ("dia", "2026-03-10"))
         self.assertEqual(len(self.registros()), 1)
 
     def test_sem_salva_nao_grava(self):
         self.conversa("aaaa1111", pedido("m1", 1, saida=5))
-        r = self.roda("--branch", BRANCH, "--projeto", "loja")
+        r = self.roda("--branch", BRANCH, "--project", "loja")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("versão do plugin: desconhecida", r.stdout)
-        self.assertFalse((self.casa / ".gateflow").exists())
+        self.assertFalse((self.casa / ".yuni").exists())
 
 
 class VersaoDoPlugin(Avaliacao):
@@ -368,12 +368,12 @@ def compactou(ident, minuto, antes, depois, como="auto"):
 class OrigemDoGasto(Avaliacao):
     """Uma tarefa de exemplo: dev, conversa principal, um subagente, uma compactação e uma pergunta."""
 
-    REVISOR = "gateflow:multi-angle-reviewer"
+    REVISOR = "yuni:multi-angle-reviewer"
 
     def setUp(self):
         super().setUp()
         principal = (
-            mensagem("d1", 0, "/gateflow:start 1"),
+            mensagem("d1", 0, "/yuni:task 1"),
             usos(pedido("m1", 1, entrada=1_000, escrito=70_000, saida=1_000), ("t1", "Bash"), ("t2", "Read")),
             resultado("r1", 2, "t1", "b" * 600),
             resultado("r2", 2, "t2", [{"type": "text", "text": "r" * 300}, {"type": "image", "source": {}}]),
@@ -455,7 +455,7 @@ class OrigemDoGasto(Avaliacao):
         respostas = [resultado(f"v{i}", 2, f"x{i}", "z" * i * 10) for i in range(1, 8)]
         copia = {**respostas[-1], "uuid": "copia"}
         self.so_principal(usos(pedido("m1", 1, saida=1), *chamadas), *respostas, copia)
-        r = self.roda("--branch", BRANCH, "--projeto", "loja", "--salva")
+        r = self.roda("--branch", BRANCH, "--project", "loja", "--salva")
         saidas = self.registros()[-1]["saida_ferramentas"]
         self.assertEqual(saidas["caracteres"], 280)
         self.assertEqual([x["caracteres"] for x in saidas["maiores"]], [70, 60, 50, 40, 30])
@@ -479,7 +479,7 @@ class OrigemDoGasto(Avaliacao):
         isolada = [pedido("s1", 4, saida=1), chamada, *(pedido(f"s{m}", m, saida=1) for m in (12, 16, 20))]
         arquivo = self.meta.with_name("agent-abc.jsonl")
         arquivo.write_text("".join(json.dumps(e, separators=(",", ":")) + "\n" for e in isolada), encoding="utf-8")
-        r = self.roda("--branch", BRANCH, "--projeto", "loja", "--salva")
+        r = self.roda("--branch", BRANCH, "--project", "loja", "--salva")
         self.assertEqual(self.registros()[-1]["total"]["ativo_min"], 21, r.stdout + r.stderr)
         self.assertIn(f"agentes: {{'{self.REVISOR}': 1}}", r.stdout)
 
@@ -502,14 +502,14 @@ class OrigemDoGasto(Avaliacao):
         self.assertEqual(self.avalia_loja()["total"]["espera_dev_min"], 9)
 
     def test_intervalo_excluido_sai_do_corrido_e_da_espera(self):
-        exclusoes = self.casa / ".gateflow/exclusoes.json"
+        exclusoes = self.casa / ".yuni/exclusoes.json"
         exclusoes.parent.mkdir()
         exclusoes.write_text(json.dumps({"intervalos": [{"inicio": hora(10), "fim": hora(14)}]}), encoding="utf-8")
         registro = self.avalia_loja()
         self.assertEqual((registro["corrido_min"], registro["total"]["espera_dev_min"]), (23, 13))
 
     def test_exclusoes_sobrepostas_sao_descontadas_uma_vez(self):
-        exclusoes = self.casa / ".gateflow/exclusoes.json"
+        exclusoes = self.casa / ".yuni/exclusoes.json"
         exclusoes.parent.mkdir()
         intervalos = [{"inicio": hora(i), "fim": hora(f)} for i, f in ((10, 13), (11, 14), (10, 13))]
         exclusoes.write_text(json.dumps({"intervalos": intervalos}), encoding="utf-8")
@@ -531,7 +531,7 @@ class OrigemDoGasto(Avaliacao):
         self.assertEqual((estados["⚪ Planning"]["espera_dev_min"], estados["🔵 Coding"]["espera_dev_min"]), (10, 0))
 
     def test_relatorio_mostra_todos_os_itens(self):
-        r = self.roda("--branch", BRANCH, "--projeto", "loja")
+        r = self.roda("--branch", BRANCH, "--project", "loja")
         self.assertEqual(r.returncode, 0, r.stderr)
         for trecho in ("### Custo por agente", f"| {self.REVISOR} | 1 |", "### Custo por tipo de token",
                        "### Contexto (conversa principal)", "| 71k | 200k | 1: 190k → 30k (auto) |",
@@ -556,7 +556,7 @@ def barrado(ident, minuto, chamada):
 class BloqueioDeHook(Avaliacao):
     def barrados(self, *eventos, subagente=()):
         self.conversa("aaaa1111", pedido("m1", 1, saida=1), *eventos, subagente=subagente)
-        r = self.roda("--branch", BRANCH, "--projeto", "loja", "--salva")
+        r = self.roda("--branch", BRANCH, "--project", "loja", "--salva")
         self.assertEqual(r.returncode, 0, r.stderr)
         total = self.registros()[-1]["barrados"]
         self.assertIn(f"comandos barrados por hook: {total}", r.stdout)
@@ -611,7 +611,7 @@ class BranchDoWorktree(Avaliacao):
 
     def test_avaliar_a_propria_branch_do_worktree(self):
         self.planejou("claude/ideia-1")
-        registro = self.avalia("--branch", "claude/ideia-1", "--projeto", "loja")
+        registro = self.avalia("--branch", "claude/ideia-1", "--project", "loja")
         self.assertEqual(registro["total"]["saida"], 1)
 
 
@@ -622,10 +622,10 @@ class DoisProjetos(Avaliacao):
         self.conversa("bbbb2222", pedido("m2", 2, cwd=BLOG, saida=7000))
 
     def test_projeto_repetido_soma_e_a_ordem_nao_cria_outro_registro(self):
-        junto = self.avalia("--branch", BRANCH, "--projeto", "loja", "--projeto", "blog")
+        junto = self.avalia("--branch", BRANCH, "--project", "loja", "--project", "blog")
         self.assertEqual((junto["projetos"], junto["total"]["saida"]), ([LOJA, BLOG], 7100))
         self.assertEqual(sorted(junto["conversas"]), ["aaaa1111", "bbbb2222"])
-        r = self.roda("--branch", BRANCH, "--projeto", "blog", "--projeto", "loja", "--salva")
+        r = self.roda("--branch", BRANCH, "--project", "blog", "--project", "loja", "--salva")
         self.assertNotIn("sem contar", r.stdout)
         self.assertEqual(len(self.registros()), 1)
         self.avalia_loja()
@@ -635,23 +635,23 @@ class DoisProjetos(Avaliacao):
         app = self.repositorio("app")
         self.conversa("cccc3333", pedido("a1", 3, cwd=str(app), saida=1),
                       pedido("a2", 4, cwd="/exemplo/vizinha", saida=2))
-        registro = self.avalia("--branch", BRANCH, "--projeto", ".", "--projeto", "vizinha", onde=app)
+        registro = self.avalia("--branch", BRANCH, "--project", ".", "--project", "vizinha", onde=app)
         self.assertEqual((registro["total"]["saida"], registro["projetos"]), (3, [app.as_posix(), "/exemplo/vizinha"]))
 
     def test_o_mesmo_projeto_pedido_duas_vezes_conta_uma(self):
-        registro = self.avalia("--branch", BRANCH, "--projeto", "loja", "--projeto", "loja")
+        registro = self.avalia("--branch", BRANCH, "--project", "loja", "--project", "loja")
         self.assertEqual((registro["projetos"], registro["total"]["saida"]), ([LOJA], 100))
         self.avalia_loja()
         self.assertEqual(len(self.registros()), 1)
 
     def test_por_dia_o_mesmo_projeto_repetido_nao_cria_outro_registro(self):
-        for extra in ((), ("--projeto", "exemplo")):
-            self.avalia("--dia", "2026-03-10", "--projeto", "exemplo", *extra)
+        for extra in ((), ("--project", "exemplo")):
+            self.avalia("--day", "2026-03-10", "--project", "exemplo", *extra)
         self.assertEqual(len(self.registros()), 1)
 
     def test_por_dia_aceita_dois_projetos(self):
         self.conversa("aaaa1111", pedido("m1", 1, saida=100))
-        registro = self.avalia("--dia", "2026-03-10", "--projeto", "exemplo", "--projeto", "outro")
+        registro = self.avalia("--day", "2026-03-10", "--project", "exemplo", "--project", "outro")
         self.assertEqual(registro["total"]["saida"], 7100)
 
 
@@ -694,7 +694,7 @@ class Bifurcacao(Avaliacao):
     def test_avaliar_so_a_bifurcacao_conta_o_que_ela_tem(self):
         self.conversa("aaaa-copia", pedido("m1", 1, saida=100), pedido("m3", 15, saida=7))
         self.conversa("bbbb-original", pedido("m1", 1, saida=100))
-        self.assertEqual(self.avalia("--sessao", "aaaa")["total"]["saida"], 107)
+        self.assertEqual(self.avalia("--session", "aaaa")["total"]["saida"], 107)
 
 
 class PrecoPorModelo(Avaliacao):
@@ -723,7 +723,7 @@ class PrecoPorModelo(Avaliacao):
                        "claude-sonnet-5-7", "claude-sonnet-4-9", "claude-fable-5-3", "claude-haiku-5-6"):
             with self.subTest(modelo):
                 self.conversa("aaaa1111", pedido("m1", 1, modelo=modelo, saida=1_000))
-                r = self.roda("--branch", BRANCH, "--projeto", "loja")
+                r = self.roda("--branch", BRANCH, "--project", "loja")
                 self.assertIn(f"Sem preço na tabela (custo não somado): {modelo}", r.stdout)
 
 
@@ -783,7 +783,7 @@ def roda_decisao(ident, minuto, comando, saida, erro=False, ferramenta="Bash"):
 
 
 class RendimentoDaRevisao(Avaliacao):
-    REVISOR = "gateflow:multi-angle-reviewer"
+    REVISOR = "yuni:multi-angle-reviewer"
 
     def revisao(self, principal, *execucoes):
         """Grava a conversa com uma execução do revisor por lista de eventos e devolve o registro."""
@@ -833,7 +833,7 @@ class RendimentoDaRevisao(Avaliacao):
     def test_tabela_no_relatorio(self):
         principal, execucoes = self.duas_rodadas()
         self.grava(principal, *execucoes)
-        r = self.roda("--branch", BRANCH, "--projeto", "loja")
+        r = self.roda("--branch", BRANCH, "--project", "loja")
         self.assertIn("| revisor | ângulo | rodadas | chamadas | sem contagem | achados | impeditivos | aceitos | "
                       "descartados | sem decisão | US$ |", r.stdout)
         self.assertIn(f"| {self.REVISOR} | 2 | 1 | 1 | 0 | 2 | 0 | 1 | 0 | 1 | 0.80 |", r.stdout)
@@ -855,7 +855,7 @@ class RendimentoDaRevisao(Avaliacao):
 
     def test_sem_nenhum_relatorio_contavel_a_tabela_mostra_traco(self):
         self.grava([pedido("m1", 0, saida=1)], [pedido("a1", 1, saida=1)])
-        r = self.roda("--branch", BRANCH, "--projeto", "loja")
+        r = self.roda("--branch", BRANCH, "--project", "loja")
         self.assertIn(f"| {self.REVISOR} | total | 1 | 1 | 1 | - | - | - | - | - |", r.stdout)
 
     def test_zero_achados_e_contagem(self):
@@ -1007,8 +1007,8 @@ class RendimentoDaRevisao(Avaliacao):
 
     def test_outro_agente_nao_e_revisor(self):
         self.grava([pedido("m1", 0, saida=1)], [devolve("a1", 1, relatorio("1", "sugestão"))],
-                   agente="gateflow:issue-auditor")
-        r = self.roda("--branch", BRANCH, "--projeto", "loja", "--salva")
+                   agente="yuni:issue-auditor")
+        r = self.roda("--branch", BRANCH, "--project", "loja", "--salva")
         self.assertNotIn("Rendimento da revisão", r.stdout)
         self.assertEqual(self.registros()[-1]["revisao"], {})
 
@@ -1102,7 +1102,7 @@ def do_app(ident, minuto, texto="aviso", **extra):
 
 
 def no_corte(minuto):
-    """O mesmo instante de hora(minuto), escrito como o --ate espera."""
+    """O mesmo instante de hora(minuto), escrito como o --until espera."""
     return datetime.fromisoformat(hora(minuto).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%dT%H:%M")
 
 
@@ -1111,7 +1111,7 @@ class Onda(Avaliacao):
         self.conversa(GERENTE, *eventos, **extra)
 
     def onda(self, *extra):
-        return self.avalia("--onda", GERENTE[:8], *extra)
+        return self.avalia("--wave", GERENTE[:8], *extra)
 
     def recusa(self, *args):
         r = self.roda(*args)
@@ -1167,7 +1167,7 @@ class Coordenacao(Onda):
         self.assertEqual(c["regravacoes"], {"pedidos": 1, "usd": 1.0})
 
     def test_relatorio(self):
-        saida = self.roda("--onda", GERENTE[:8]).stdout
+        saida = self.roda("--wave", GERENTE[:8]).stdout
         for trecho in ("| gerenciador, desde a 1ª abertura | 1 | 6 | 33k | 3.50 | 47% |",
                        "| tarefas | 3 | 3 | 0 | 4.00 | 53% |", "fora da onda: US$ 1.00.",
                        "| aviso do app | 1 | 1 | 1.00 | 0 | 1 |",
@@ -1181,7 +1181,7 @@ class Coordenacao(Onda):
         self.assertNotIn("coordenacao", registro)
         self.assertNotIn("ate", registro)
         self.assertNotIn("onda=", registro["chave"])
-        self.assertNotIn("Coordenação da onda", self.roda("--branch", BRANCH, "--projeto", "loja").stdout)
+        self.assertNotIn("Coordenação da onda", self.roda("--branch", BRANCH, "--project", "loja").stdout)
 
 
 class OrigemDoTurno(Onda):
@@ -1208,7 +1208,7 @@ class OrigemDoTurno(Onda):
     def test_recusa_depois_do_corte_vale(self):
         self.gerente(mensagem("d1", 0), abre("g1", 1), mensagem("d2", 2), abre("g2", 3),
                      decidido("r-g2", 5, "c-g2", "recusado", "reject", "user"))
-        self.assertEqual(self.onda("--ate", no_corte(4))["coordenacao"]["origens"]["mensagem do dev"]["abriram"], 1)
+        self.assertEqual(self.onda("--until", no_corte(4))["coordenacao"]["origens"]["mensagem do dev"]["abriram"], 1)
 
     def test_evento_do_proprio_app_nao_abre_turno(self):
         origens = self.origens(mensagem("i1", 2, "[Request interrupted by user]", origem=None),
@@ -1272,7 +1272,7 @@ class LigacaoDasSessoes(Onda):
 
     def test_sem_conversa_o_relatorio_diz_quantas_faltam(self):
         self.abriu(do_app("a1", 12, aceitou("local_nuvem")), pedido("g2", 13, saida=1))
-        r = self.roda("--onda", GERENTE[:8])
+        r = self.roda("--wave", GERENTE[:8])
         self.assertIn("Sessões abertas sem conversa achada (na nuvem, por exemplo), fora da conta: 2.", r.stdout)
 
     def test_aviso_citado_fora_do_lembrete_nao_liga(self):
@@ -1293,7 +1293,7 @@ class Corte(Onda):
                       pedido("t3", 22, saida=500_000))
 
     def test_o_instante_entra_e_o_aviso_posterior_ainda_liga(self):
-        registro = self.onda("--ate", no_corte(20))
+        registro = self.onda("--until", no_corte(20))
         c = registro["coordenacao"]
         self.assertEqual((c["tarefas"]["usd"], c["gerenciador"]["usd"], c["sem_transcricao"]), (1.1, 0.10002, 0))
         corte = datetime.strptime(no_corte(20), "%Y-%m-%dT%H:%M").astimezone().isoformat(timespec="minutes")
@@ -1301,33 +1301,33 @@ class Corte(Onda):
         self.assertTrue(registro["chave"].endswith(f"|onda={GERENTE}|ate={corte}"), registro["chave"])
         self.onda()
         self.assertEqual(len(self.registros()), 2)
-        self.assertIn("Corte: eventos até", self.roda("--onda", GERENTE[:8], "--ate", no_corte(20)).stdout)
+        self.assertIn("Corte: eventos até", self.roda("--wave", GERENTE[:8], "--until", no_corte(20)).stdout)
 
     def test_corta_qualquer_recorte(self):
-        self.assertEqual(self.avalia_loja("--ate", no_corte(2))["total"]["saida"], 1 + 5_000 + 50_000)
+        self.assertEqual(self.avalia_loja("--until", no_corte(2))["total"]["saida"], 1 + 5_000 + 50_000)
 
     def test_sem_abertura_no_recorte_nao_ha_onda(self):
-        self.assertIn("não abriu sessão no recorte", self.recusa("--onda", GERENTE[:8], "--ate", no_corte(0)))
+        self.assertIn("não abriu sessão no recorte", self.recusa("--wave", GERENTE[:8], "--until", no_corte(0)))
 
 
 class ErrosDaOnda(Onda):
     def test_argumentos(self):
-        for outro in (("--branch", BRANCH), ("--dia", "2026-03-10"), ("--sessao", "1"), ("--projeto", "loja")):
-            self.assertIn("--onda não combina", self.recusa("--onda", "1", *outro))
-        self.assertIn("informe o começo do id", self.recusa("--onda", ""))
+        for outro in (("--branch", BRANCH), ("--day", "2026-03-10"), ("--session", "1"), ("--project", "loja")):
+            self.assertIn("--wave não combina", self.recusa("--wave", "1", *outro))
+        self.assertIn("informe o começo do id", self.recusa("--wave", ""))
         for ate in ("2026-03-10", "ontem", ""):
-            self.assertIn("--ate: use", self.recusa("--onda", "1", "--ate", ate))
+            self.assertIn("--until: use", self.recusa("--wave", "1", "--until", ate))
 
     def test_conversa(self):
         self.gerente(mensagem("d1", 0), pedido("g1", 1, saida=1))
         self.conversa(GERENTE[:-1] + "1", pedido("g2", 1, saida=1))
-        self.assertIn("nenhuma conversa com esse id", self.recusa("--onda", "9"))
-        self.assertIn("mais de uma conversa", self.recusa("--onda", GERENTE[:8]))
-        self.assertIn("não abriu sessão no recorte", self.recusa("--onda", GERENTE))
-        exclusoes = self.casa / ".gateflow/exclusoes.json"
+        self.assertIn("nenhuma conversa com esse id", self.recusa("--wave", "9"))
+        self.assertIn("mais de uma conversa", self.recusa("--wave", GERENTE[:8]))
+        self.assertIn("não abriu sessão no recorte", self.recusa("--wave", GERENTE))
+        exclusoes = self.casa / ".yuni/exclusoes.json"
         exclusoes.parent.mkdir()
         exclusoes.write_text(json.dumps({"sessoes": [GERENTE]}), encoding="utf-8")
-        self.assertIn("está nas exclusões", self.recusa("--onda", GERENTE))
+        self.assertIn("está nas exclusões", self.recusa("--wave", GERENTE))
 
 
 def permitido(evento):
@@ -1390,9 +1390,9 @@ class Sinais(Avaliacao):
 
     def test_linha_do_registro_so_com_sinal_e_configuracao(self):
         self.conversa("aaaa1111", pedido("m0", 0, saida=1), chamou("m1", 1, "t1"), barrado("r1", 2, "t1"))
-        comando = ("--branch", BRANCH, "--projeto", "loja", "--salva")
+        comando = ("--branch", BRANCH, "--project", "loja", "--salva")
         self.assertNotIn("Registro de sinais:", self.roda(*comando).stdout)
-        configuracao = self.casa / ".gateflow/registro.json"
+        configuracao = self.casa / ".yuni/registro.json"
         configuracao.write_text(json.dumps({"repositorio": "dono/plugin"}), encoding="utf-8")
         saida = self.roda(*comando).stdout
         self.assertIn(f"registro.py\" --recorte {self.registros()[-1]['avaliado_em']}", saida)
@@ -1524,11 +1524,11 @@ class Sinais(Avaliacao):
     def test_relatorio_lista_o_sinal_com_o_que_validar(self):
         self.conversa("aaaa1111", carga("c1", 1, "0.9.0", comando=True), chamou("m1", 2, "t1"),
                       resultado("r1", 3, "t1", "ok"))
-        r = self.roda("--branch", BRANCH, "--projeto", "loja")
+        r = self.roda("--branch", BRANCH, "--project", "loja")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("### Sinais de problema", r.stdout)
         linha = next(x for x in r.stdout.splitlines() if x.startswith("| titulo-sem-estado |"))
-        for trecho in ("etapa pulada", "sem_titulo 1", "0.9.0", "commands/start.md", "set_session_title"):
+        for trecho in ("etapa pulada", "sem_titulo 1", "0.9.0", "commands/task.md", "set_session_title"):
             self.assertIn(trecho, linha)
         self.assertIn("Sinais não medidos", r.stdout)
         self.assertIn("comando-barrado (", r.stdout)
@@ -1537,7 +1537,7 @@ class Sinais(Avaliacao):
     def test_recorte_sem_sinal_diz_nenhum_e_nao_abre_a_secao(self):
         self.conversa("aaaa1111", carga("c1", 1, "0.9.0", comando=True), trocou_o_titulo("m1", 2),
                       permitido(resultado("r1", 3, "t-m1", "ok")))
-        r = self.roda("--branch", BRANCH, "--projeto", "loja")
+        r = self.roda("--branch", BRANCH, "--project", "loja")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("Sinais de problema: nenhum.", r.stdout)
         self.assertNotIn("### Sinais de problema", r.stdout)
@@ -1545,7 +1545,7 @@ class Sinais(Avaliacao):
 
     def test_linha_salva_no_formato_anterior_e_substituida(self):
         self.sinais()
-        historico = self.casa / ".gateflow/evaluations.jsonl"
+        historico = self.casa / ".yuni/evaluations.jsonl"
         antiga = {k: v for k, v in self.registros()[-1].items() if k != "sinais"} | {"formato": 2}
         historico.write_text(json.dumps(antiga, ensure_ascii=False) + "\n", encoding="utf-8")
         registro = self.avalia_loja()
@@ -1553,7 +1553,7 @@ class Sinais(Avaliacao):
         self.assertEqual((registro["formato"], len(registro["sinais"])), (3, len(self.CATALOGO)))
 
     def test_skill_manda_nao_analisar_recorte_sem_sinal(self):
-        skill = (EVALUATE.parents[1] / "skills/evaluate/SKILL.md").read_text(encoding="utf-8")
+        skill = (EVALUATE.parents[1] / "skills/cost/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("Sinais de problema: nenhum", skill)
 
 

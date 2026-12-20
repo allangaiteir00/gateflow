@@ -3,7 +3,7 @@
 Dois comandos do `tools/gerente.py` deixam um programa (o painel) falar com uma tarefa sem abrir o Claude: `mensagem` envia e `conversa` lê. O chat da fila continua usando o `responde`.
 
 ## Enviar: `mensagem <n> -`
-O texto vai pela entrada padrão e chega à tarefa sem mudança. `--teto USD` aumenta o teto da tarefa. A fila é achada pelo número da tarefa.
+O texto vai pela entrada padrão e chega à tarefa sem mudança. `--budget USD` aumenta o teto da tarefa. A fila é achada pelo número da tarefa.
 
 | A tarefa | O que acontece | Saída |
 |---|---|---|
@@ -27,7 +27,7 @@ Regras da entrega:
 Texto como "pode abrir" é só texto. O envio continua sendo liberado apenas pelo `abrir <n>`, com a pergunta do portão ([decisão 0009](decisions/0009-uma-confirmacao-para-abrir-a-pr-na-fila.md)), ou pelo `abrir-hello <n>`, com a confirmação do dev no Windows Hello ([decisão 0013](decisions/0013-liberar-pelo-painel-com-windows-hello.md)). O turno aberto por mensagem não leva a liberação e roda com `git push`, `gh pr create` e `gh pr merge` proibidos. Como no `responde`, a mensagem enviada antes de a PR existir retira a liberação que um `abrir` anterior deu. Com a PR da tarefa já aberta, a liberação é mantida, para o ajuste pedido chegar à PR.
 
 ## Ler: `conversa <n> --json`
-Só lê arquivos do disco: não consulta o GitHub, não chama modelo e não grava nada. Pode ser chamado a cada poucos segundos. Com `--fila <nome>`, procura só nela. Sem o `--json`, saída 2. Tarefa que o programa não abriu: saída 1. Registro ilegível: saída 2.
+Só lê arquivos do disco: não consulta o GitHub, não chama modelo e não grava nada. Pode ser chamado a cada poucos segundos. Com `--queue <nome>`, procura só nela. Sem o `--json`, saída 2. Tarefa que o programa não abriu: saída 1. Registro ilegível: saída 2.
 
 ```json
 {
@@ -36,7 +36,7 @@ Só lê arquivos do disco: não consulta o GitHub, não chama modelo e não grav
  "fila": "1",
  "rodando": true,
  "mensagens": [
-  {"de": "programa", "texto": "/gateflow:start 148\n…", "quando": "2026-12-03T14:00:02Z", "turno": 1},
+  {"de": "programa", "texto": "/yuni:task 148\n…", "quando": "2026-12-03T14:00:02Z", "turno": 1},
   {"de": "tarefa", "texto": "Parei em …", "quando": "2026-12-03T14:21:40Z", "turno": 1, "erro": false},
   {"de": "dev", "texto": "troque a opção B", "quando": "2026-12-03T14:25:10Z", "turno": 2}
  ],

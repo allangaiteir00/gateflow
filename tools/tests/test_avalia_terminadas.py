@@ -66,11 +66,11 @@ class Base(Caso):
         self.assertEqual((r.codigo, r.saida), (0, ""))
 
     def registros(self):
-        arquivo = self.casa / ".gateflow/evaluations.jsonl"
+        arquivo = self.casa / ".yuni/evaluations.jsonl"
         return [json.loads(x) for x in arquivo.read_text(encoding="utf-8").splitlines()] if arquivo.is_file() else []
 
     def tentativas(self):
-        arquivo = self.casa / ".gateflow/avaliacao-no-inicio.json"
+        arquivo = self.casa / ".yuni/avaliacao-no-inicio.json"
         if not arquivo.is_file():
             return []
         return [x["tentativas"] for x in json.loads(arquivo.read_text(encoding="utf-8")).values()]
@@ -85,12 +85,12 @@ class Terminada(Base):
         self.assertEqual((registro["tipo"], registro["branches"]), ("branch", [BRANCH]))
         self.assertEqual(registro["total"]["entrada"], 10)
         self.assertTrue(registro["sinais"])
-        self.assertFalse((self.casa / ".gateflow/avaliacao-no-inicio.lock").exists())
+        self.assertFalse((self.casa / ".yuni/avaliacao-no-inicio.lock").exists())
 
     def test_com_o_registro_ligado_o_recorte_gravado_vai_ao_registro(self):
         self.poe()
         self.conversa()
-        self.escreve(self.casa, ".gateflow/registro.json", '{"repositorio": "dono/nome"}')
+        self.escreve(self.casa, ".yuni/registro.json", '{"repositorio": "dono/nome"}')
         self.inicia()
         registro, = self.registros()
         self.assertEqual(self.registros_de_sinal, [registro["avaliado_em"]])
@@ -100,7 +100,7 @@ class Terminada(Base):
         self.conversa()
         self.inicia()
         self.poe(plano(numero="15", branch="feat/15-sem-conversa"), nome="plano-15.md")
-        self.escreve(self.casa, ".gateflow/registro.json", '{"repositorio": "dono/nome"}')
+        self.escreve(self.casa, ".yuni/registro.json", '{"repositorio": "dono/nome"}')
         self.inicia()
         self.assertEqual(self.registros_de_sinal, [])
 
@@ -146,7 +146,7 @@ class NaoAvalia(Base):
         self.poe()
         self.conversa()
         linha = {"tipo": "branch", "chave": f"{BRANCH}|||/outro/projeto", "branches": [BRANCH]}
-        self.escreve(self.casa, ".gateflow/evaluations.jsonl", json.dumps(linha) + "\nlinha ilegível\n")
+        self.escreve(self.casa, ".yuni/evaluations.jsonl", json.dumps(linha) + "\nlinha ilegível\n")
         self.inicia()
         self.assertEqual(self.avaliacoes, [BRANCH])
 
@@ -195,7 +195,7 @@ class NaoAvalia(Base):
             with self.subTest(pasta.name):
                 self.inicia(pasta)
                 self.assertEqual(self.avaliacoes, [])
-        self.assertFalse((self.casa / ".gateflow").exists())
+        self.assertFalse((self.casa / ".yuni").exists())
 
 
 class Falha(Base):
@@ -232,7 +232,7 @@ class Falha(Base):
         self.inicia()
         self.assertEqual(self.registros(), [])
         self.assertEqual(self.tentativas(), [1])
-        self.assertFalse((self.casa / ".gateflow/avaliacao-no-inicio.lock").exists())
+        self.assertFalse((self.casa / ".yuni/avaliacao-no-inicio.lock").exists())
 
     def test_git_lento_num_worktree_nao_derruba_os_outros(self):
         self.lenta = self.tmp / "lento"
@@ -245,7 +245,7 @@ class Falha(Base):
     def test_registro_de_tentativas_ilegivel(self):
         self.poe()
         self.conversa()
-        self.escreve(self.casa, ".gateflow/avaliacao-no-inicio.json", "[isto não é o registro")
+        self.escreve(self.casa, ".yuni/avaliacao-no-inicio.json", "[isto não é o registro")
         self.inicia()
         self.assertEqual(len(self.registros()), 1)
 
@@ -273,7 +273,7 @@ class Limites(Base):
     def test_outra_avaliacao_rodando_segura_esta(self):
         self.poe()
         self.conversa()
-        trava = self.escreve(self.casa, ".gateflow/avaliacao-no-inicio.lock", str(os.getpid()))
+        trava = self.escreve(self.casa, ".yuni/avaliacao-no-inicio.lock", str(os.getpid()))
         self.inicia()
         self.assertEqual(self.avaliacoes, [])
         self.assertTrue(trava.exists())
@@ -285,7 +285,7 @@ class Limites(Base):
         for nome, pid, idade in (("morto", morto.pid, 60), ("velha", os.getpid(), 3600)):
             with self.subTest(nome):
                 self.avaliacoes.clear()
-                trava = self.escreve(self.casa, ".gateflow/avaliacao-no-inicio.lock", str(pid))
+                trava = self.escreve(self.casa, ".yuni/avaliacao-no-inicio.lock", str(pid))
                 os.utime(trava, (time.time() - idade,) * 2)
                 self.inicia()
                 self.assertEqual(self.avaliacoes, [BRANCH])

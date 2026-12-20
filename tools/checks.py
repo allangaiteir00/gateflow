@@ -1,4 +1,4 @@
-"""Validações do gateflow. Só lê (git e gh).
+"""Validações da Yuni. Só lê (git e gh).
 
   python checks.py task <issue>
   python checks.py pr --issue <n> [--base develop | --base-opcional] [--head BRANCH] [--body-file ARQ]

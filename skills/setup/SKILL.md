@@ -1,6 +1,6 @@
 ---
-name: setup-project
-description: "[Gateflow] Cria a documentação de um projeto novo ou existente: detecta ou recomenda as tecnologias e propõe README, instruções para a IA, guias, ADRs e skills do projeto; cria só o que o dev aprovar"
+name: setup
+description: "[Yuni] Cria a documentação de um projeto novo ou existente: detecta ou recomenda as tecnologias e propõe README, instruções para a IA, guias, ADRs e skills do projeto; cria só o que o dev aprovar"
 argument-hint: "[o que é o projeto — vazio: olha a pasta]"
 ---
 
@@ -44,4 +44,4 @@ Arquivo que já existe: proponha o acréscimo (em JSON, só a chave); não sobre
 - Não instale dependência, não crie repositório e não comite sem pedido.
 
 ## 5. Fechar
-Rode o preflight de novo, mostre o que foi criado e o que ficou faltando, e indique o próximo passo: `/gateflow:assess-project` para revisar ou `/gateflow:start` para a primeira tarefa.
+Rode o preflight de novo, mostre o que foi criado e o que ficou faltando, e indique o próximo passo: `/yuni:check` para revisar ou `/yuni:task` para a primeira tarefa.

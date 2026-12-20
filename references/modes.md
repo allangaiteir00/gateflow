@@ -17,4 +17,4 @@
 6. Mínimo de documentação: `README.md` (rodar e testar), `CLAUDE.md` (stack, comandos, regras) e um ADR para cada escolha difícil de desfazer. Não exija mais que isso num MVP.
 
 ## Do MVP para o repositório
-Quando o MVP virar produto: rode `/gateflow:assess-project produto`, complete o que faltar com `/gateflow:setup-project`, e só então proponha criar o repositório remoto. Criar repositório e fazer o primeiro push exigem o sim do dev.
+Quando o MVP virar produto: rode `/yuni:check produto`, complete o que faltar com `/yuni:setup`, e só então proponha criar o repositório remoto. Criar repositório e fazer o primeiro push exigem o sim do dev.

@@ -1,8 +1,8 @@
-"""Previsto contra realizado de uma estimativa gravada (~/.gateflow/estimativas.jsonl, de estima.py), quando as
-tarefas dela terminam. O realizado vem do histórico por tarefa (~/.gateflow/historico.jsonl, de historico.py); a conta
+"""Previsto contra realizado de uma estimativa gravada (~/.yuni/estimativas.jsonl, de estima.py), quando as
+tarefas dela terminam. O realizado vem do histórico por tarefa (~/.yuni/historico.jsonl, de historico.py); a conta
 é toda daqui.
 
-  python compara.py [ALVO] [--projeto PASTA] [--issue POSICAO=NUMERO]... [--salva]
+  python compara.py [ALVO] [--project PASTA] [--issue POSICAO=NUMERO]... [--salva]
 ALVO é o número do epic (`9` ou `#9`) ou o nome da estimativa, só entre as do projeto; sem ALVO vale a única que
 houver. --issue dá a issue de uma tarefa da estimativa pela posição dela (`--issue 2=57`), para a estimativa feita
 antes de as issues existirem.
@@ -15,7 +15,7 @@ Veredito, de custo e de tempo da IA: o realizado das tarefas estimadas e medidas
 soma das faixas dessas mesmas tarefas estimadas: dentro, acima ou abaixo da faixa, com a distância até a ponta dela e
 o erro contra a mediana. Com tarefa não medida o total é incompleto, e o veredito vale só para as medidas. Linhas são
 as adicionadas (código, teste e texto) contra as esperadas, sem faixa.
---salva grava a comparação em ~/.gateflow/comparacoes.jsonl, uma linha por projeto e nome; a mesma substitui a
+--salva grava a comparação em ~/.yuni/comparacoes.jsonl, uma linha por projeto e nome; a mesma substitui a
 anterior. É dela que o estima.py tira quantas estimativas já foram comparadas e em quantas o real ficou na faixa.
 Código de saída 1 sem estimativa que sirva ou com argumento inválido.
 """
@@ -264,7 +264,7 @@ def principal():
     sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("alvo", nargs="?")
-    ap.add_argument("--projeto", default=".")
+    ap.add_argument("--project", dest="projeto", default=".")
     ap.add_argument("--issue", action="append", default=[])
     ap.add_argument("--salva", action="store_true")
     a = ap.parse_args()

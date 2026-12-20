@@ -40,13 +40,13 @@ try {
         return 'SemResposta'
     }
     $pode = Espera ([Windows.Security.Credentials.UI.UserConsentVerifier]::CheckAvailabilityAsync()) ([Windows.Security.Credentials.UI.UserConsentVerifierAvailability]) 15000
-    Write-Output "gateflow-hello disponibilidade=$pode"
+    Write-Output "yuni-hello disponibilidade=$pode"
     if ($pode -eq 'Available') {
         $r = Espera ([Windows.Security.Credentials.UI.UserConsentVerifier]::RequestVerificationAsync($texto)) ([Windows.Security.Credentials.UI.UserConsentVerificationResult]) ($prazo * 1000)
-        Write-Output "gateflow-hello resultado=$r"
+        Write-Output "yuni-hello resultado=$r"
     }
 } catch {
-    Write-Output 'gateflow-hello erro'
+    Write-Output 'yuni-hello erro'
 }
 """
 
@@ -68,17 +68,17 @@ def powershell():
 def le(saida):
     """O resultado que a saída do script diz; fora do formato exato, ERRO."""
     linhas = [linha.strip() for linha in saida.splitlines() if linha.strip()]
-    if not linhas or any(not linha.startswith("gateflow-hello ") for linha in linhas):
+    if not linhas or any(not linha.startswith("yuni-hello ") for linha in linhas):
         return ERRO
-    achado = re.fullmatch(r"gateflow-hello disponibilidade=(\w+)", linhas[0])
+    achado = re.fullmatch(r"yuni-hello disponibilidade=(\w+)", linhas[0])
     if not achado:
         return ERRO
     if achado[1] != "Available":
         return SEM_RESPOSTA if achado[1] == "SemResposta" else INDISPONIVEL
     if len(linhas) != 2:
         return ERRO
-    return {"gateflow-hello resultado=Verified": CONFIRMADO, "gateflow-hello resultado=Canceled": CANCELADO,
-            "gateflow-hello resultado=SemResposta": SEM_RESPOSTA}.get(linhas[1], ERRO)
+    return {"yuni-hello resultado=Verified": CONFIRMADO, "yuni-hello resultado=Canceled": CANCELADO,
+            "yuni-hello resultado=SemResposta": SEM_RESPOSTA}.get(linhas[1], ERRO)
 
 
 def confirma(mensagem, prazo=PRAZO):

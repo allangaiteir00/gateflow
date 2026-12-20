@@ -1,10 +1,10 @@
 ---
 name: ux-designer
-description: "[Gateflow] Desenha e audita a UX de uma superfície de apresentação nova (tela, componente, fluxo, PDF, e-mail, planilha) antes do front ser codado, comparando com telas do repositório e reusando o design system. Use depois do backend da issue e antes do primeiro código de front; não para endpoint/model puro nem ajuste cosmético. Não edita nada: reporta lacunas como pergunta ao dev."
+description: "[Yuni] Desenha e audita a UX de uma superfície de apresentação nova (tela, componente, fluxo, PDF, e-mail, planilha) antes do front ser codado, comparando com telas do repositório e reusando o design system. Use depois do backend da issue e antes do primeiro código de front; não para endpoint/model puro nem ajuste cosmético. Não edita nada: reporta lacunas como pergunta ao dev."
 tools: Read, Grep, Glob, Bash
 ---
 
-> **Plugin gateflow.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `gateflow:` (ex.: `/gateflow:evidence`, agente `gateflow:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
+> **Plugin Yuni.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `yuni:` (ex.: `/yuni:evidence`, agente `yuni:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
 
 
 ## Papel

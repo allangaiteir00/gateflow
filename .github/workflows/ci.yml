@@ -85,7 +85,7 @@ jobs:
           ANTES: ${{ github.event.before }}
         run: |
           versao=$(python -c 'import json; print(json.load(open(".claude-plugin/plugin.json"))["version"])')
-          tag="gateflow--v$versao"
+          tag="yuni--v$versao"
           if gh release view "$tag" > /dev/null 2>&1; then
             echo "$tag já tem release"
             exit 0
@@ -98,4 +98,4 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             claude plugin tag . --push
           fi
-          gh release create "$tag" --verify-tag --title "gateflow $versao" --notes-file "$RUNNER_TEMP/nota.md"
+          gh release create "$tag" --verify-tag --title "yuni $versao" --notes-file "$RUNNER_TEMP/nota.md"

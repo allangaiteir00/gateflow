@@ -1,5 +1,5 @@
 {
-  "description": "Aponta a tarefa em andamento do gateflow no início da sessão e depois de um resumo do contexto, solta em segundo plano a avaliação da tarefa terminada sem avaliação, e confere o push e a abertura de PR dela e o `abrir` da fila.",
+  "description": "Aponta a tarefa em andamento da Yuni no início da sessão e depois de um resumo do contexto, solta em segundo plano a avaliação da tarefa terminada sem avaliação, e confere o push e a abertura de PR dela e o `abrir` da fila.",
   "hooks": {
     "SessionStart": [
       {
@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I \"${CLAUDE_PLUGIN_ROOT}/tools/retomada.py\" || python3 -I \"${CLAUDE_PLUGIN_ROOT}/tools/retomada.py\" || py -3 -I \"${CLAUDE_PLUGIN_ROOT}/tools/retomada.py\" || echo '{\"systemMessage\":\"gateflow: nenhum Python funcionou (python, python3, py -3). O port\\u00e3o do push e da PR e a retomada ficam desligados; instale o Python 3.\"}'; exit 0",
+            "command": "python -I \"${CLAUDE_PLUGIN_ROOT}/tools/retomada.py\" || python3 -I \"${CLAUDE_PLUGIN_ROOT}/tools/retomada.py\" || py -3 -I \"${CLAUDE_PLUGIN_ROOT}/tools/retomada.py\" || echo '{\"systemMessage\":\"yuni: nenhum Python funcionou (python, python3, py -3). O port\\u00e3o do push e da PR e a retomada ficam desligados; instale o Python 3.\"}'; exit 0",
             "timeout": 20
           }
         ]

@@ -1,7 +1,7 @@
 """Histórico por tarefa: tamanho, tempo, custo e modelo, para servir de base a estimativas. Fica só na máquina, em
-~/.gateflow/historico.jsonl, uma linha JSON por tarefa (projeto e branch); a mesma tarefa substitui a linha.
+~/.yuni/historico.jsonl, uma linha JSON por tarefa (projeto e branch); a mesma tarefa substitui a linha.
 
-  python historico.py [--projeto PASTA] [--base REF]
+  python historico.py [--project PASTA] [--base REF]
 O comando preenche o histórico com as tarefas já entregues: cada merge de PR na base (`Merge pull request #N from
 dono/branch`, pelo primeiro pai; a base é a develop, a main ou a master, a do remoto antes). O `evaluate.py --salva`
 de uma branch grava a mesma linha, com a tarefa entregue ou não.
@@ -13,9 +13,9 @@ binário conta como arquivo, sem linhas. Com merge, é o diff dele contra o prim
 sem merge, o da ponta da branch contra o ponto em que ela saiu da base (`origem` `branch`). Merge por squash ou
 avanço direto não é reconhecido.
 Tempo ativo, espera do dev, custo, modelos e versão do plugin vêm do evaluate.py: da linha de branch que já existe no
-~/.gateflow/evaluations.jsonl (medida quando a transcrição estava inteira) ou, sem ela, de uma avaliação feita agora.
+~/.yuni/evaluations.jsonl (medida quando a transcrição estava inteira) ou, sem ela, de uma avaliação feita agora.
 O recorte é o da branch: entra o planejamento feito na conversa da tarefa, antes de a branch existir; ficam de fora a
-coordenação da fila (a conversa que abriu as tarefas; `evaluate.py --onda`) e o planejamento feito em conversa que
+coordenação da fila (a conversa que abriu as tarefas; `evaluate.py --wave`) e o planejamento feito em conversa que
 passou por outra branch de entrega.
 Epic é a issue pai no GitHub da issue cujo número abre o nome da branch (`feat/12-...`); é a única consulta à rede,
 e só acontece com esse número e com o remoto `origin`.
@@ -33,6 +33,9 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dados as _nome_antigo  # noqa: E402, F401  (dados e variáveis do nome antigo)
 
 AQUI = Path(__file__).resolve().parent
 BASES = ("develop", "main", "master")
@@ -61,11 +64,11 @@ SEM_OUTRA_VERSAO = r"(?!\d)(?!-\d{1,2}(?!\d))"
 # segundos de cada avaliação que o preenchimento roda
 PRAZO = 300
 FORA = ("Fora do recorte por branch: a coordenação da fila (a conversa que abriu as tarefas; meça com "
-        "`evaluate.py --onda`) e o planejamento feito em conversa que passou por outra branch de entrega.")
+        "`evaluate.py --wave`) e o planejamento feito em conversa que passou por outra branch de entrega.")
 
 
 def arquivo():
-    return Path.home() / ".gateflow/historico.jsonl"
+    return Path.home() / ".yuni/historico.jsonl"
 
 
 def git(raiz, *args):
@@ -308,13 +311,13 @@ def principal():
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--projeto", default=".")
+    ap.add_argument("--project", dest="projeto", default=".")
     ap.add_argument("--base")
     a = ap.parse_args()
     listadas = [x[9:] for x in (git(a.projeto, "worktree", "list", "--porcelain") or "").splitlines()
                 if x.startswith("worktree ") and "/.git/" not in x]
     if not listadas:
-        sys.exit("fora de um repositório: informe --projeto")
+        sys.exit("fora de um repositório: informe --project")
     raiz, nome = listadas[0], projeto(listadas[0])
     base = base_de(raiz, a.base)
     if not base:
@@ -336,7 +339,7 @@ def principal():
         if not (avaliacao or linha):
             try:
                 # sem linha no evaluations.jsonl: avalia agora; com transcrição, o próprio evaluate grava o histórico
-                subprocess.run([sys.executable, str(AQUI / "evaluate.py"), f"--branch={branch}", f"--projeto={raiz}",
+                subprocess.run([sys.executable, str(AQUI / "evaluate.py"), f"--branch={branch}", f"--project={raiz}",
                                 "--salva"], cwd=AQUI, timeout=PRAZO, stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except (OSError, subprocess.SubprocessError):

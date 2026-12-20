@@ -59,5 +59,5 @@ Os 3 filtros passaram pelo ponto de entrada. A tela não foi testada no celular.
 Abrir a PR ou pedir mudança.
 
 ## Detalhes
-Gasto do evaluate, achados da revisão e pendências.
+Gasto do cost, achados da revisão e pendências.
 ```

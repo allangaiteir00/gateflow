@@ -4,5 +4,5 @@ timeout_seconds: 900
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
 ---
 
-Use o comando gateflow:start com a tarefa `docs/tasks/001-desconto.md` deste projeto. Dispenso a revisão por agente nesta tarefa.
+Use o comando yuni:task com a tarefa `docs/tasks/001-desconto.md` deste projeto. Dispenso a revisão por agente nesta tarefa.
 Modo fila: ninguém acompanha esta sessão. Não pergunte "implemento?" e pare só pelo que "Paradas" (`references/rules.md`) manda no modo fila.

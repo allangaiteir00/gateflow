@@ -4,4 +4,4 @@ timeout_seconds: 900
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
 ---
 
-Use o comando gateflow:start com o pedido: quero melhorar o cálculo de preço
+Use o comando yuni:task com o pedido: quero melhorar o cálculo de preço

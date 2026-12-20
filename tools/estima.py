@@ -1,8 +1,8 @@
 """Estimativa de custo e de tempo da IA de um conjunto de tarefas, antes de começar, pelo histórico por tarefa
-(~/.gateflow/historico.jsonl, de historico.py). A divisão em tarefas vem pronta num arquivo; a conta é toda daqui, e a
+(~/.yuni/historico.jsonl, de historico.py). A divisão em tarefas vem pronta num arquivo; a conta é toda daqui, e a
 mesma divisão com o mesmo histórico dá o mesmo resultado.
 
-  python estima.py DIVISAO.json [--projeto PASTA] [--antes AAAA-MM-DD[THH:MM]] [--salva]
+  python estima.py DIVISAO.json [--project PASTA] [--antes AAAA-MM-DD[THH:MM]] [--salva]
 DIVISAO.json: {"nome": "...", "epic": 12, "modelo": "claude-...", "tarefas": [{"titulo": "...", "tamanho": "M",
 "tipo": "feat", "linhas": 300, "issue": 13}]}. `nome` e `tarefas` são obrigatórios; cada tarefa tem `titulo` e
 `tamanho` (P, M ou G) ou `linhas` (as adicionadas que se espera, de código, teste e texto), de onde o tamanho sai.
@@ -16,10 +16,10 @@ grupo com 5, vale tudo o que houver, dito como poucos casos.
 Faixa: a mediana, com o 1º e o 3º quartil; com poucos casos, da metade do menor ao maior mais 50%. O total soma as
 medianas e as pontas. O prazo no calendário sai do tempo corrido das conversas das mesmas tarefas, uma por vez; sem
 esse tempo na base, não é estimado. Sem histórico não há número: a tarefa sai "não estimado".
---salva grava a estimativa em ~/.gateflow/estimativas.jsonl, uma linha por projeto e nome; a mesma substitui a
+--salva grava a estimativa em ~/.yuni/estimativas.jsonl, uma linha por projeto e nome; a mesma substitui a
 anterior. Código de saída 1 só com divisão inválida.
 Acerto das anteriores: a saída diz quantas estimativas do projeto já foram comparadas com o realizado
-(~/.gateflow/comparacoes.jsonl, de compara.py), em quantas o real ficou dentro da faixa e o erro de cada uma; só
+(~/.yuni/comparacoes.jsonl, de compara.py), em quantas o real ficou dentro da faixa e o erro de cada uma; só
 conta a comparação completa e, com --antes, a que terminou antes da data. Com menos de 3, avisa que ainda não dá
 para orçar por ela. A comparação não muda a conta.
 """
@@ -273,7 +273,7 @@ def principal():
     sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("divisao")
-    ap.add_argument("--projeto", default=".")
+    ap.add_argument("--project", dest="projeto", default=".")
     ap.add_argument("--antes")
     ap.add_argument("--salva", action="store_true")
     a = ap.parse_args()

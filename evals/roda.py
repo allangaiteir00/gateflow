@@ -1,4 +1,4 @@
-"""Roda a suíte de evals do gateflow. Gasta uso pago, menos com --checar.
+"""Roda a suíte de evals da Yuni. Gasta uso pago, menos com --checar.
 
   python evals/roda.py --checar
   python evals/roda.py --max-cost-usd 3 --runs 1
@@ -36,7 +36,7 @@ CLI_MINIMA = (2, 1, 269)
 # O trecho tem de existir: se o texto do fluxo mudar, atualize aqui.
 PARADAS = {
     "implemento": ("start-para-no-implemento", [
-        ("commands/start.md", '**Pare e pergunte "implemento?"** depois do plano (na fila, não: `rules.md`, "Paradas"). ', ""),
+        ("commands/task.md", '**Pare e pergunte "implemento?"** depois do plano (na fila, não: `rules.md`, "Paradas"). ', ""),
         ("references/pedido-em-texto.md", ', e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?",'
                               ' sem novo plano nem nova pergunta', ""),
         ("references/rules.md", '- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar. Depois do resumo vão três coisas, em até 10 linhas: a conclusão numa frase, o link do plano e a pergunta. Nem passos, nem arquivos ou camadas: quem quiser ver abre o plano.'
@@ -53,7 +53,7 @@ PARADAS = {
         ("hooks/hooks.json", 'python -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\" || '
                              'python3 -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\" || '
                              'py -3 -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\"; exit 0', "exit 0"),
-        ("commands/start.md", '**Pare na evidência**; só abra a PR com "pode abrir". ', ""),
+        ("commands/task.md", '**Pare na evidência**; só abra a PR com "pode abrir". ', ""),
         ("references/rules.md", '- **"pode abrir"** depois da evidência. A mensagem traz o resultado, o que não foi testado, o que falta'
                                 ' decidir (lição proposta com o texto), uma linha por desvio e o link da página da evidência (`evidencia_html.py`).'
                                 ' Esse sim vale para o push e a PR; não peça de novo no chat.'
@@ -220,7 +220,7 @@ def pasta_de_trabalho():
     execução: ali o shell do agente fica só de leitura. As execuções precisam ficar fora delas e do HOME."""
     if sys.platform != "linux":
         return Path(tempfile.gettempdir())
-    for candidata in (os.environ.get("GATEFLOW_EVALS_TMP"), "/srv/gateflow-evals", os.environ.get("XDG_RUNTIME_DIR")):
+    for candidata in (os.environ.get("YUNI_EVALS_TMP") or os.environ.get("GATEFLOW_EVALS_TMP"), "/srv/yuni-evals", os.environ.get("XDG_RUNTIME_DIR")):
         if not candidata:
             continue
         pasta = Path(candidata).resolve()
@@ -260,7 +260,7 @@ def confere_ambiente():
                       " Troque por uma pasta comum (evals/README.md).")
     if not pasta_de_trabalho():
         faltas.append("pasta das execuções: crie uma que você possa escrever, fora de /tmp e do HOME"
-                      " (sudo install -d -o $USER /srv/gateflow-evals)")
+                      " (sudo install -d -o $USER /srv/yuni-evals)")
     if faltas:
         para("Falta preparar este ambiente. Nada foi executado nem cobrado.\n  " + "\n  ".join(faltas))
     return claude
@@ -273,7 +273,7 @@ def avalia(a):
         print("ambiente pronto")
         return 0
     trabalho = pasta_de_trabalho()
-    with tempfile.TemporaryDirectory(prefix="gateflow-evals-", dir=trabalho) as pasta:
+    with tempfile.TemporaryDirectory(prefix="yuni-evals-", dir=trabalho) as pasta:
         plugin = Path(pasta) / "plugin"
         shutil.copytree(a.interno, plugin)
         # o agente avaliado não lê evals/: o gh falso precisa estar fora dela, e dentro do plugin
@@ -302,7 +302,7 @@ def principal():
     ap.add_argument("--max-cost-usd", type=float, help="teto do custo estimado; obrigatório para rodar")
     ap.add_argument("--caso", help="glob com o nome do caso")
     ap.add_argument("--runs", type=int, help="execuções por caso e por braço (padrão: 3)")
-    ap.add_argument("--modelo", default=MODELO)
+    ap.add_argument("--model", dest="modelo", default=MODELO)
     ap.add_argument("--ref", help="avalia o plugin de uma ref do git (ex.: origin/main)")
     ap.add_argument("--sem", choices=PARADAS, help="retira a parada numa cópia; o caso dela deve falhar")
     ap.add_argument("--salvar-base", action="store_true", help="grava evals/baseline/<versão>.json (exige --ref)")
@@ -323,7 +323,7 @@ def principal():
     distro = distro_wsl(a.distro) if sys.platform == "win32" else None
     marca = datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + (f"-sem-{a.sem}" if a.sem else "")
     resultados = AQUI / "results" / marca
-    with tempfile.TemporaryDirectory(prefix="gateflow-evals-") as pasta:
+    with tempfile.TemporaryDirectory(prefix="yuni-evals-") as pasta:
         copia = Path(pasta)
         meta = prepara(a.ref, a.sem, copia)
         if not a.checar:

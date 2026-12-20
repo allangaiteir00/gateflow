@@ -1,6 +1,6 @@
 # Situação das filas em JSON
 
-`python tools/gerente.py situacao --json` imprime a situação de todas as filas com escopo do projeto. Com `--fila <nome>`, só a dela. É o que o painel lê. Para falar com uma tarefa e ler o que ela respondeu, veja [`conversa.md`](conversa.md).
+`python tools/gerente.py situacao --json` imprime a situação de todas as filas com escopo do projeto. Com `--queue <nome>`, só a dela. É o que o painel lê. Para falar com uma tarefa e ler o que ela respondeu, veja [`conversa.md`](conversa.md).
 
 O comando só lê arquivos do disco: não consulta o GitHub, não chama modelo e não grava nada. Pode ser chamado a cada 5 segundos.
 
@@ -60,7 +60,7 @@ A tarefa aparece como `rodando` enquanto o turno dela não foi colhido. Quem col
 ### Fila
 | Campo | Tipo | O que é |
 |---|---|---|
-| `nome` | texto | o nome da fila (`--fila`) |
+| `nome` | texto | o nome da fila (`--queue`) |
 | `limite` | número | quantas tarefas a fila roda ao mesmo tempo |
 | `teto` | número | US$ por tarefa |
 | `acompanhando` | booleano | há um `acompanha` rodando para a fila |

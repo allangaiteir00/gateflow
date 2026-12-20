@@ -5,8 +5,8 @@
   python evidencia_html.py --copiar-modelo [--do-projeto]
 
 <pasta>: a evidência, com o RESUMO.md e os prints. A saída é um arquivo só, com os prints dentro, em
-temp/evidencia/<nome da pasta>.html. O modelo usado é o primeiro que existir: ~/.gateflow/modelos/<projeto>.html,
-~/.gateflow/modelos/evidencia.html (os dois são seus, fora do repositório) e references/evidencia.html.
+temp/evidencia/<nome da pasta>.html. O modelo usado é o primeiro que existir: ~/.yuni/modelos/<projeto>.html,
+~/.yuni/modelos/evidencia.html (os dois são seus, fora do repositório) e references/evidencia.html.
 """
 
 import argparse
@@ -258,7 +258,7 @@ def do_git(raiz, base, medir):
         # o evaluate grava a linha da branch no histórico; sem transcrição, fica "não medido"
         try:
             subprocess.run([sys.executable, str(AQUI / "evaluate.py"), f"--branch={branch}",
-                            f"--projeto={historico.projeto(raiz)}", "--salva"], cwd=AQUI, timeout=historico.PRAZO,
+                            f"--project={historico.projeto(raiz)}", "--salva"], cwd=AQUI, timeout=historico.PRAZO,
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except (OSError, subprocess.SubprocessError):
             pass
@@ -323,7 +323,7 @@ def da_semana(raiz, dias):
 
 
 def modelos(raiz):
-    meus = Path.home() / ".gateflow/modelos"
+    meus = Path.home() / ".yuni/modelos"
     return meus / f"{Path(historico.projeto(raiz)).name}.html", meus / "evidencia.html"
 
 
