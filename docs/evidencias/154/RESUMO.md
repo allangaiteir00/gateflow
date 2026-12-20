@@ -77,7 +77,7 @@ O plugin tinha o nome antigo e comandos e opções misturando português e ingl�
 ### O que sustenta isso
 - Diff contra a `develop`: 103 arquivos, 866 linhas a mais e 709 a menos (código 260, teste 437, texto 169).
 - Gate: `verifica.py` (11 componentes), 33 grupos de `unittest`, `teste-check.mjs` (32 casos), `claude plugin validate`.
-- Sem lint, tipos nem cobertura no projeto. `ui-tester`: não se aplica, não há tela.
+- Lint (`ruff` e `biome`): o CI roda e eu não tinha rodado antes da PR; ele acusou um nome de import repetido, já corrigido. Sem tipos nem cobertura no projeto. `ui-tester`: não se aplica, não há tela.
 
 ### Para colar
 Closes #154
