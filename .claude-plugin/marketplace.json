@@ -1,12 +1,12 @@
 {
-  "name": "gateflow",
-  "description": "Marketplace do plugin gateflow.",
+  "name": "yuni",
+  "description": "Marketplace do plugin yuni.",
   "owner": {
     "name": "allangaiteir00"
   },
   "plugins": [
     {
-      "name": "gateflow",
+      "name": "yuni",
       "source": "./",
       "description": "Fluxo da tarefa até a entrega com paradas de aprovação, validações, modo MVP, avaliação de guias do projeto e de consumo de tokens."
     }

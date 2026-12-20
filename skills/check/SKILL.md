@@ -1,6 +1,6 @@
 ---
-name: assess-project
-description: "[Gateflow] Avalia se o projeto está pronto para desenvolvimento assistido por IA: guias, ADRs, instruções, skills locais, testes e CI; aponta lacunas por prioridade e mostra o contexto inicial; não cria arquivos"
+name: check
+description: "[Yuni] Avalia se o projeto está pronto para desenvolvimento assistido por IA: guias, ADRs, instruções, skills locais, testes e CI; aponta lacunas por prioridade e mostra o contexto inicial; não cria arquivos"
 argument-hint: "[mvp | produto]"
 ---
 
@@ -34,9 +34,9 @@ Confira os guias contra o código: regra que o código não segue é "fraco". Pr
 ## 3. Relatar
 Entregue uma tabela com item, estado, evidência e o que fazer, ordenada por prioridade, e diga em uma frase se o projeto está pronto para o fluxo.
 
-Mostre o contexto inicial medido e como abri-lo: `/context` (no terminal, `/context all`) e `/skill-doctor`, para skills paradas (documentado só para o terminal). Para reduzir, aponte o roteiro `${CLAUDE_PLUGIN_ROOT}/skills/assess-project/references/context-cleanup.md`; leia-o e passe os passos só se o dev quiser limpar. Quem desliga skill, plugin ou conector é o dev.
+Mostre o contexto inicial medido e como abri-lo: `/context` (no terminal, `/context all`) e `/skill-doctor`, para skills paradas (documentado só para o terminal). Para reduzir, aponte o roteiro `${CLAUDE_PLUGIN_ROOT}/skills/check/references/context-cleanup.md`; leia-o e passe os passos só se o dev quiser limpar. Quem desliga skill, plugin ou conector é o dev.
 
 **Pare e pergunte o que o dev quer resolver.**
 
 ## 4. Encaminhar
-Esta skill só lê: não crie nem edite arquivo. Para criar o que faltar, indique `/gateflow:setup-project` e passe a ele a lista aprovada.
+Esta skill só lê: não crie nem edite arquivo. Para criar o que faltar, indique `/yuni:setup` e passe a ele a lista aprovada.

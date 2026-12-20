@@ -11,7 +11,7 @@ from apoio import TOOLS
 sys.path.insert(0, str(TOOLS))
 import hello  # noqa: E402  (é módulo, sem linha de comando: o comando que o usa é testado em test_gerente.py)
 
-SIM = "gateflow-hello disponibilidade=Available\r\ngateflow-hello resultado="
+SIM = "yuni-hello disponibilidade=Available\r\nyuni-hello resultado="
 
 
 class Confirma(unittest.TestCase):
@@ -31,14 +31,14 @@ class Confirma(unittest.TestCase):
             (SIM + "Canceled", hello.CANCELADO), (SIM + "SemResposta", hello.SEM_RESPOSTA),
             (SIM + "DeviceBusy", hello.ERRO), (SIM + "RetriesExhausted", hello.ERRO),
             (SIM + "verified", hello.ERRO), (SIM + "Verified extra", hello.ERRO),
-            ("gateflow-hello disponibilidade=DeviceNotPresent", hello.INDISPONIVEL),
-            ("gateflow-hello disponibilidade=NotConfiguredForUser", hello.INDISPONIVEL),
-            ("gateflow-hello disponibilidade=DisabledByPolicy", hello.INDISPONIVEL),
-            ("gateflow-hello disponibilidade=SemResposta", hello.SEM_RESPOSTA),
-            ("gateflow-hello erro", hello.ERRO), ("", hello.ERRO), ("Verified", hello.ERRO),
-            ("gateflow-hello resultado=Verified", hello.ERRO),  # sem a linha da disponibilidade
-            ("gateflow-hello disponibilidade=Available", hello.ERRO),
-            (SIM + "Canceled\r\ngateflow-hello resultado=Verified", hello.ERRO),
+            ("yuni-hello disponibilidade=DeviceNotPresent", hello.INDISPONIVEL),
+            ("yuni-hello disponibilidade=NotConfiguredForUser", hello.INDISPONIVEL),
+            ("yuni-hello disponibilidade=DisabledByPolicy", hello.INDISPONIVEL),
+            ("yuni-hello disponibilidade=SemResposta", hello.SEM_RESPOSTA),
+            ("yuni-hello erro", hello.ERRO), ("", hello.ERRO), ("Verified", hello.ERRO),
+            ("yuni-hello resultado=Verified", hello.ERRO),  # sem a linha da disponibilidade
+            ("yuni-hello disponibilidade=Available", hello.ERRO),
+            (SIM + "Canceled\r\nyuni-hello resultado=Verified", hello.ERRO),
             ("aviso do PowerShell\r\n" + SIM + "Verified", hello.ERRO),
         )
         for saida, esperado in casos:
@@ -74,8 +74,8 @@ class Confirma(unittest.TestCase):
             self.assertEqual(hello.confirma("x" * hello.TEXTO), hello.CONFIRMADO)
 
     def test_nenhuma_variavel_muda_a_resposta(self):
-        with mock.patch.dict("os.environ", {"GATEFLOW_ENVIO": "2:feat/2-algo:develop", "GATEFLOW_PORTOES": "0",
-                                            "GATEFLOW_HELLO": "confirmado"}):
+        with mock.patch.dict("os.environ", {"YUNI_SEND": "2:feat/2-algo:develop", "YUNI_GATES": "0",
+                                            "YUNI_HELLO": "confirmado"}):
             self.assertEqual(self.pede(SIM + "Canceled")[0], hello.CANCELADO)
 
 

@@ -2,7 +2,7 @@
 
 Instruções, ferramentas, skills, agentes, conectores e memória entram na conversa antes de qualquer trabalho e são relidos a cada pedido. Quem desliga é o dev.
 
-1. **Meça antes.** Abra uma sessão nova no projeto, mande `/gateflow:assess-project` e guarde o número.
+1. **Meça antes.** Abra uma sessão nova no projeto, mande `/yuni:check` e guarde o número.
 2. **Veja o que ocupa.** App desktop: `/context`. Terminal: `/context all`, que lista item por item.
 3. **Ache o que está parado.** `/skill-doctor` mostra o custo e o uso das skills e os plugins sem uso recente; não cobre as skills nativas nem as corporativas. Pede Claude Code 2.1.252 ou mais novo. A documentação não o cita no app desktop: se o app não o reconhecer, rode no terminal.
 4. **Desligue o que não usa.** Tudo se religa pelo mesmo caminho.

@@ -89,7 +89,7 @@ class Pagina(Caso):
         raiz = self.prepara()
         self.assertEqual(self.roda("evidencia_html.py", "--copiar-modelo", cwd=raiz).codigo, 0)
         self.assertEqual(self.roda("evidencia_html.py", "--copiar-modelo", cwd=raiz).codigo, 1)
-        meu = self.casa / ".gateflow/modelos/evidencia.html"
+        meu = self.casa / ".yuni/modelos/evidencia.html"
         meu.write_text("MEU {{titulo}}", encoding="utf-8")
         saida, pagina = self.gera(raiz)
         self.assertTrue(pagina.startswith("MEU "))
@@ -104,7 +104,7 @@ class Pagina(Caso):
         base = {"projeto": nome, "usd": 1.5, "ativo_min": 10, "datas": {"merge": agora}}
         linhas = [{**base, "branch": "7-a"}, {**base, "branch": "velha", "datas": {"merge": "2000-01-01T00:00:00+00:00"}},
                   {**base, "branch": "outra", "projeto": "x"}]
-        self.escreve(self.casa, ".gateflow/historico.jsonl", "".join(json.dumps(x) + "\n" for x in linhas))
+        self.escreve(self.casa, ".yuni/historico.jsonl", "".join(json.dumps(x) + "\n" for x in linhas))
         r = self.roda("evidencia_html.py", "--semana", cwd=raiz)
         self.assertEqual(r.codigo, 0, r.saida)
         pagina = next((raiz / "temp/evidencia").glob("semana-*.html")).read_text(encoding="utf-8")

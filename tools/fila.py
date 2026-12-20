@@ -2,15 +2,15 @@
 
   python fila.py                              estado do escopo gravado (sem escopo, os epics)
   python fila.py epics                        epics com pendência e quantas tarefas soltas
-  python fila.py escopo <n>... [--limite K]   grava o escopo (epics, tarefas soltas, ou os dois)
+  python fila.py escopo <n>... [--limit K]   grava o escopo (epics, tarefas soltas, ou os dois)
   python fila.py limite <K>                   quantas sessões simultâneas (padrão 5)
-  python fila.py abriu <n> [--sessao ID]      registra a sessão aberta para a tarefa
+  python fila.py abriu <n> [--session ID]      registra a sessão aberta para a tarefa
   python fila.py libera <n>                   solta a tarefa em andamento só por branch ou registro
   python fila.py inclui <n>...                põe na fila a sub-issue nova ou o bloqueio de fora
   python fila.py pedido <n>                   o pedido da sessão da tarefa
-Aceita --base e --fila <nome>. Só lê o GitHub e o git (com `git fetch`) e só escreve o registro da fila, em
-<pasta comum do git>/gateflow/filas/<nome>/fila.json (o `--base` do `escopo` fica nele). Um projeto tem
-quantas filas quiser, cada uma com o próprio registro; sem `--fila`, vale a única que existir (ou a `1`).
+Aceita --base e --queue <nome>. Só lê o GitHub e o git (com `git fetch`) e só escreve o registro da fila, em
+<pasta comum do git>/yuni/filas/<nome>/fila.json (o `--base` do `escopo` fica nele). Um projeto tem
+quantas filas quiser, cada uma com o próprio registro; sem `--queue`, vale a única que existir (ou a `1`).
 A tarefa que está em duas filas é aberta só pela mais antiga, e o limite é de cada fila. `libera` e
 `inclui` só com o sim do dev.
 Código de saída 1: pedido recusado. 2: não deu para ler.
@@ -29,6 +29,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from dados import pasta_do_git  # noqa: E402
 from retomada import vivo  # noqa: E402
 
 from checks import FORA_DO_TEXTO, NENHUMA, SECAO_DE_PENDENCIAS, TIPOS_DE_PENDENCIA, base_de, cita  # noqa: E402
@@ -240,13 +241,13 @@ def pasta_das_filas():
     comum = git("rev-parse", "--path-format=absolute", "--git-common-dir")
     if not comum:
         encerra(2, "rode dentro do repositório da tarefa")
-    raiz = Path(comum) / "gateflow" / "filas"
+    raiz = pasta_do_git(comum) / "filas"
     migra(raiz)
     return raiz
 
 
 def migra(raiz):
-    """A fila única da versão anterior (`gateflow/fila.json` e `gerente.json`) vira a fila `1`."""
+    """A fila única da versão anterior (`yuni/fila.json` e `gerente.json`) vira a fila `1`."""
     antigos = [raiz.parent / nome for nome in ("fila.json", "gerente.json")]
     if (raiz / "1").exists() or not any(a.is_file() for a in antigos):
         return
@@ -303,10 +304,10 @@ class Registro:
         self.le()
 
     def padrao(self):
-        """Sem `--fila`: a única fila que existe."""
+        """Sem `--queue`: a única fila que existe."""
         todas, com_escopo = nomes(self.raiz), ativas(self.raiz)
         if len(com_escopo) > 1:
-            encerra(1, f"há mais de uma fila ({', '.join(com_escopo)}): diga qual com --fila <nome>")
+            encerra(1, f"há mais de uma fila ({', '.join(com_escopo)}): diga qual com --queue <nome>")
         if com_escopo:
             return com_escopo[0]
         return todas[0] if len(todas) == 1 else "1"  # sem fila com escopo: a que sobrou, ou a primeira
@@ -950,7 +951,7 @@ class Fila:
             (" Já recebeu por merge a ponta da PR #%d (#%d): no corpo da PR diga de quais tarefas e PRs depende e "
              "que o merge vai na ordem, anterior primeiro." if i == 0 else " E a da PR #%d (#%d).")
             % (pr["number"], t) for i, (t, pr) in enumerate(self.anteriores(n)))
-        return (f"/gateflow:start {n}\n"
+        return (f"/yuni:task {n}\n"
                 f"Você já está num worktree próprio desta tarefa, criado da `origin/{self.base}` atualizada: crie "
                 f"nele a branch. PR contra a `{self.base}`, com `Closes #{n}` e a seção `## Pendências`. Siga as "
                 f"regras de PR do repositório{regras}.{depende}")
@@ -976,17 +977,17 @@ def principal():
     comum = argparse.ArgumentParser(add_help=False)
     # sem SUPPRESS, o padrão do subcomando apagaria o --base escrito antes dele
     comum.add_argument("--base", default=argparse.SUPPRESS)
-    comum.add_argument("--fila", type=nome_de_fila, default=argparse.SUPPRESS)
+    comum.add_argument("--queue", dest="fila", type=nome_de_fila, default=argparse.SUPPRESS)
     ap = argparse.ArgumentParser(parents=[comum])
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("epics", parents=[comum])
     p = sub.add_parser("escopo", parents=[comum])
     p.add_argument("issues", nargs="+", type=numero)
-    p.add_argument("--limite", type=positivo)
+    p.add_argument("--limit", dest="limite", type=positivo)
     sub.add_parser("limite", parents=[comum]).add_argument("valor", type=positivo)
     p = sub.add_parser("abriu", parents=[comum])
     p.add_argument("issue", type=numero)
-    p.add_argument("--sessao")
+    p.add_argument("--session", dest="sessao")
     sub.add_parser("libera", parents=[comum]).add_argument("issue", type=numero)
     sub.add_parser("inclui", parents=[comum]).add_argument("issues", nargs="+", type=numero)
     sub.add_parser("pedido", parents=[comum]).add_argument("issue", type=numero)

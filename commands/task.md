@@ -1,5 +1,5 @@
 ---
-description: "[Gateflow] Conduz uma tarefa (issue do GitHub ou tarefa local de MVP) da checagem do projeto até a evidência e a PR, com o estado no título da sessão"
+description: "[Yuni] Conduz uma tarefa (issue do GitHub ou tarefa local de MVP) da checagem do projeto até a evidência e a PR, com o estado no título da sessão"
 argument-hint: "<issue | arquivo de tarefa | pedido em texto | MVP: descrição | revisar PR>"
 ---
 
@@ -13,9 +13,9 @@ Rode `python "${CLAUDE_PLUGIN_ROOT}/tools/preflight.py"` na raiz do projeto e mo
 - os guias que faltam;
 - **skills, agentes e comandos parecidos** no repositório ou na máquina.
 
-Havendo parecidos e **sem escolha registrada** na saída do preflight, pergunte qual vale e grave a resposta com `python "${CLAUDE_PLUGIN_ROOT}/tools/preflight.py" --escolha gateflow` (ou `projeto`, ou `maquina`). Com escolha registrada, siga-a sem perguntar. Faltando guia essencial, ofereça `/gateflow:setup-project` e pergunte se segue assim mesmo; se seguir, registre a falta no plano e na evidência. Não invente padrão do projeto: onde não há guia, siga o código vizinho e diga isso.
+Havendo parecidos e **sem escolha registrada** na saída do preflight, pergunte qual vale e grave a resposta com `python "${CLAUDE_PLUGIN_ROOT}/tools/preflight.py" --escolha yuni` (ou `projeto`, ou `maquina`). Com escolha registrada, siga-a sem perguntar. Faltando guia essencial, ofereça `/yuni:setup` e pergunte se segue assim mesmo; se seguir, registre a falta no plano e na evidência. Não invente padrão do projeto: onde não há guia, siga o código vizinho e diga isso.
 
-**Ferramentas da máquina:** com o caminho na saída do preflight, leia o arquivo antes de chamar ferramenta. O que o dev disser sobre uma (o que existe, como chamar), ou você descobrir depois de errar, vai para `~/.gateflow/ferramentas.md` com o sim dele (na fila, vira pendência): texto livre, sem segredo nem nome de cliente.
+**Ferramentas da máquina:** com o caminho na saída do preflight, leia o arquivo antes de chamar ferramenta. O que o dev disser sobre uma (o que existe, como chamar), ou você descobrir depois de errar, vai para `~/.yuni/ferramentas.md` com o sim dele (na fila, vira pendência): texto livre, sem segredo nem nome de cliente.
 
 ## 2. Resolver o argumento
 Veja `${CLAUDE_PLUGIN_ROOT}/references/modes.md`.
@@ -38,7 +38,7 @@ Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança 
 Os estados são os de `${CLAUDE_PLUGIN_ROOT}/references/session-states.md` (no modo Local, os de `references/modes.md`); antes da PR são ⚪ Planning, 🔵 Coding e 🔴 Blocked; **aberta a PR**, leia-o antes de mudar o título: quem leva a cada estado, com e sem revisão por IA no CI.
 
 ## 4. Fluxo
-O dev só usa `start`, `fila`, `assess-project`, `setup-project` e `evaluate`; as demais skills são internas e você as chama, menos `implementation-workflow`, que não se invoca: leia o arquivo `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md`. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `gateflow:evidence` ou `gateflow:review-pr`.
+O dev só usa `task`, `queue`, `check`, `setup` e `cost`; as demais skills são internas e você as chama, menos `implementation-workflow`, que não se invoca: leia o arquivo `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md`. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `yuni:evidence` ou `yuni:review-pr`.
 
 Siga esse arquivo como roteiro (já existindo o plano da tarefa, é retomada, seção 0 dele): onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é a local (`implementation-workflow` §6).
 

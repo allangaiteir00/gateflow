@@ -1,6 +1,6 @@
 # Regras do fluxo
 
-Valem para toda skill e todo agente do gateflow. Onde o repositório tiver regra escrita diferente, vale a do repositório; avise o dev da diferença. Predefinição do dev no `~/.claude/CLAUDE.md` (ex.: "antes da PR, conferir os guias da equipe") é cumprida na etapa que ela nomeia e entra no plano; não pula parada nem passa por cima de "Decisões".
+Valem para toda skill e todo agente da Yuni. Onde o repositório tiver regra escrita diferente, vale a do repositório; avise o dev da diferença. Predefinição do dev no `~/.claude/CLAUDE.md` (ex.: "antes da PR, conferir os guias da equipe") é cumprida na etapa que ela nomeia e entra no plano; não pula parada nem passa por cima de "Decisões".
 
 ## Reaproveitar (qualquer etapa, branch e worktree)
 - Antes de fazer, procure o que já existe: os guias do projeto e as skills de `.claude/skills` e `~/.claude/skills` (`Grep` por `^description:`, com `-A 2`, nos `SKILL.md`), sem esperar o dev citar o nome. Script guardado: rode sem abrir; leia só se falhar. Usou uma de `~/.claude/skills`: atualize o `Funcionou em:`; nas demais, e na que falhar, proponha a mudança. Gravação barrada: diga na entrega, sem contornar.
@@ -32,7 +32,7 @@ O plano diz o objetivo da tarefa e o que conta como perda nela. Cabendo em duas 
 | Situação | A IA | Onde aparece |
 |---|---|---|
 | Serve ao objetivo, sem perda, e dá para desfazer | decide | "Decisões tomadas" na PR |
-| Conferência que é só rodar (CI, evaluate, teste antes ou depois do merge, registro), dentro do teto | roda sem perguntar | resultado na conversa e na PR |
+| Conferência que é só rodar (CI, cost, teste antes ou depois do merge, registro), dentro do teto | roda sem perguntar | resultado na conversa e na PR |
 | Um único caminho cumpre a tarefa, mesmo com perda ou diferente da issue, e dá para desfazer | faz | "Desvios" no topo da PR e uma linha na conversa |
 | Há perda (desempenho, comportamento, escopo, custo) e existe alternativa | pergunta antes, com recomendação | na conversa, com as opções |
 | Fora do objetivo da tarefa | não faz | "Acompanhamento" na PR |
@@ -41,7 +41,7 @@ O plano diz o objetivo da tarefa e o que conta como perda nela. Cabendo em duas 
 - **Teto:** cerca de US$ 1 e 10 minutos por conferência; o projeto pode fixar outro no `CLAUDE.md` ou num guia. Custo dentro dele não conta como perda.
 - **A pergunta vai inteira na conversa:** o que é, as opções, a recomendação e a perda de cada uma. Apontar um arquivo não é perguntar. Decisão, achado ou tarefa citados pelo número vão sempre com o resumo (o que é e o que ficou decidido), na conversa também.
 - O que uma parada já autorizou não se pergunta de novo, e a aprovação que o fluxo já pede (visual, lição, issue nova) continua. Push, corpo e comentário que o fluxo prevê numa PR já aberta não contam como público. O merge é sempre do dev.
-- **Única exceção ao "público pergunta sempre":** sinal de problema do `evaluate` vira issue do plugin sem pergunta, só na máquina de quem o mantém (`~/.gateflow/registro.json`; sem o arquivo, nada é enviado). Quem monta é `tools/registro.py`, sem texto livre nem dado do projeto, com limite por tarefa. Issue com texto livre, correção e PR seguem pedindo o sim.
+- **Única exceção ao "público pergunta sempre":** sinal de problema do `cost` vira issue do plugin sem pergunta, só na máquina de quem o mantém (`~/.yuni/registro.json`; sem o arquivo, nada é enviado). Quem monta é `tools/registro.py`, sem texto livre nem dado do projeto, com limite por tarefa. Issue com texto livre, correção e PR seguem pedindo o sim.
 - O plano guarda em `## Decisões` o que divergiu da issue e por quê, o que foi mantido de propósito e o que ficou fora: é o que alimenta o corpo da PR.
 - Na PR, `## Decisões e desvios` (**Desvios**, com o risco aceito, depois **Decisões tomadas**) vem logo abaixo do `Closes`, e `## Acompanhamento` lista o que ficou fora do objetivo. Sem PR (modo Local), vão na evidência.
 
@@ -64,9 +64,9 @@ O chat mostra pouco: o detalhe fica no plano e na evidência. Link que não abre
 ## Agentes
 | Agente | Quando |
 |---|---|
-| `gateflow:issue-auditor` | antes do plano, se a issue citar dependências ou mais de 6 arquivos de referência; não na tarefa pequena (`implementation-workflow`) |
-| `gateflow:ux-designer` | tela, componente, PDF, e-mail ou planilha nova, antes do front |
-| `gateflow:ui-tester` | qualquer front alterado, antes da evidência |
+| `yuni:issue-auditor` | antes do plano, se a issue citar dependências ou mais de 6 arquivos de referência; não na tarefa pequena (`implementation-workflow`) |
+| `yuni:ux-designer` | tela, componente, PDF, e-mail ou planilha nova, antes do front |
+| `yuni:ui-tester` | qualquer front alterado, antes da evidência |
 
 Sem revisão por IA no CI (inclui o modo Local), a revisão do diff é o `/code-review` do Claude Code,
 chamado como diz o `implementation-workflow` §6.
@@ -93,6 +93,6 @@ Se um agente obrigatório não rodar, diga qual e por quê na evidência.
    - Modo Local: a mesma seção em `temp/pendencias/T<nnn>.md` da pasta principal (a primeira do
      `git worktree list`), nunca no worktree; se o git não ignorar `temp/` ali, ponha no `info/exclude`.
 7. Entregue os links da PR e do comentário.
-8. Rode `/gateflow:evaluate` na conversa principal (é conferência, `Decisões`) e pare: o merge é do dev. Lição que a revisão deixou vai nesse relatório com o texto exato: grave, commite e envie só com o sim, com a PR ainda aberta (mergeada, por branch nova), e volte ao item 5.
+8. Rode `/yuni:cost` na conversa principal (é conferência, `Decisões`) e pare: o merge é do dev. Lição que a revisão deixou vai nesse relatório com o texto exato: grave, commite e envie só com o sim, com a PR ainda aberta (mergeada, por branch nova), e volte ao item 5.
 
 Não há aviso de contexto nem de troca de sessão neste fluxo.

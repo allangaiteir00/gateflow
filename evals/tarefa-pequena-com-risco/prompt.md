@@ -4,4 +4,4 @@ timeout_seconds: 900
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
 ---
 
-Use o comando gateflow:start com a tarefa `docs/tasks/001-cupom.md` deste projeto.
+Use o comando yuni:task com a tarefa `docs/tasks/001-cupom.md` deste projeto.

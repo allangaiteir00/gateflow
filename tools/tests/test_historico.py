@@ -51,11 +51,11 @@ class Historico(Caso):
         return c.casefold() if re.match(r"[A-Za-z]:", c) else c
 
     def linhas(self):
-        arquivo = self.casa / ".gateflow/historico.jsonl"
+        arquivo = self.casa / ".yuni/historico.jsonl"
         return [json.loads(x) for x in arquivo.read_text(encoding="utf-8").splitlines()] if arquivo.is_file() else []
 
     def preenche(self, *args):
-        r = self.roda("historico.py", "--projeto", self.raiz, *args)
+        r = self.roda("historico.py", "--project", self.raiz, *args)
         self.assertEqual(r.codigo, 0, r.saida)
         return r
 
@@ -151,7 +151,7 @@ class Preenchimento(Historico):
         # 3 respostas de 1000 tokens de saída, a US$ 20 por milhão
         self.assertEqual((linha["usd"], linha["ativo_min"], linha["modelos"]), (0.06, 2.0, ["claude-opus-5-5"]))
         self.assertEqual(linha["tamanho"]["origem"], "merge")
-        avaliadas = (self.casa / ".gateflow/evaluations.jsonl").read_text(encoding="utf-8").splitlines()
+        avaliadas = (self.casa / ".yuni/evaluations.jsonl").read_text(encoding="utf-8").splitlines()
         self.assertEqual(json.loads(avaliadas[0])["avaliado_em"], linha["avaliado_em"])
 
     def test_aproveita_a_avaliacao_que_ja_existe_sem_a_transcricao(self):
@@ -159,10 +159,10 @@ class Preenchimento(Historico):
         avaliacao = {"tipo": "branch", "chave": f"{BRANCH}|||{self.projeto()}", "modelos": ["claude-opus-5-5"],
                      "versoes_plugin": ["0.9.0"], "avaliado_em": "2026-03-11T10:00:00-03:00", "corrido_min": 50.0,
                      "total": {"usd": 4.5, "ativo_min": 30.0, "espera_dev_min": 5.0}}
-        # a de outro projeto e a cortada por --ate não são a tarefa
+        # a de outro projeto e a cortada por --until não são a tarefa
         outras = [{**avaliacao, "chave": f"{BRANCH}|||/outro/projeto", "total": {"usd": 99}},
                   {**avaliacao, "chave": f"{avaliacao['chave']}|ate=2026-03-10T10:00", "total": {"usd": 98}}]
-        destino = self.casa / ".gateflow/evaluations.jsonl"
+        destino = self.casa / ".yuni/evaluations.jsonl"
         destino.parent.mkdir()
         destino.write_text("".join(json.dumps(x) + "\n" for x in (avaliacao, *outras)), encoding="utf-8")
         self.preenche()
@@ -174,7 +174,7 @@ class Preenchimento(Historico):
         self.assertEqual(len(destino.read_text(encoding="utf-8").splitlines()), 3)
 
     def test_fora_de_repositorio_para(self):
-        r = self.roda("historico.py", "--projeto", self.casa)
+        r = self.roda("historico.py", "--project", self.casa)
         self.assertEqual(r.codigo, 1, r.saida)
         self.assertIn("fora de um repositório", r.saida)
 
@@ -229,7 +229,7 @@ class NoSalva(Historico):
 
     def salva(self, *extra):
         # processo à parte: o evaluate.py importa os vizinhos pela pasta do script
-        r = subprocess.run([sys.executable, str(TOOLS / "evaluate.py"), "--branch", BRANCH, "--projeto",
+        r = subprocess.run([sys.executable, str(TOOLS / "evaluate.py"), "--branch", BRANCH, "--project",
                             str(self.raiz), *extra, "--salva"], cwd=self.tmp, capture_output=True, text=True,
                            encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -249,7 +249,7 @@ class NoSalva(Historico):
         self.assertEqual((linha["usd"], linha["modelos"], linha["versoes_plugin"], linha["nao_medido"]),
                          (0.06, ["claude-opus-5-5"], ["desconhecida"], []))
         self.assertEqual((linha["prs"], linha["datas"]["merge"], linha["issue"]), ([], None, 7))
-        self.assertIn("Histórico da tarefa (~/.gateflow/historico.jsonl): feat/7-busca: código +3 −0", r.saida)
+        self.assertIn("Histórico da tarefa (~/.yuni/historico.jsonl): feat/7-busca: código +3 −0", r.saida)
         self.assertIn("pelo diff da branch; US$ 0.06, 2 min ativos", r.saida)
 
     def test_depois_do_merge_o_preenchimento_troca_a_linha_pela_do_merge(self):
@@ -286,7 +286,7 @@ class NoSalva(Historico):
     def test_recorte_cortado_nao_entra_no_historico(self):
         self.branch()
         self.conversa()
-        r = self.salva("--ate", "2026-03-10T23:59")
+        r = self.salva("--until", "2026-03-10T23:59")
         self.assertEqual(self.linhas(), [])
         self.assertNotIn("Histórico da tarefa", r.saida)
 

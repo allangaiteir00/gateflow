@@ -1,4 +1,4 @@
-# gateflow
+# Yuni
 Plugin do Claude Code que conduz uma tarefa até a entrega. Este repositório é o plugin e também o marketplace que o distribui.
 
 ## Comandos

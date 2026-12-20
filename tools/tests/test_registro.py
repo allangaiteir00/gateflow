@@ -64,14 +64,14 @@ class Registro(Caso):
         return ""
 
     def liga(self):
-        self.escreve(self.casa, ".gateflow/registro.json", json.dumps({"repositorio": REPO}))
+        self.escreve(self.casa, ".yuni/registro.json", json.dumps({"repositorio": REPO}))
 
     def avaliacao(self, *sinais, chave="feat/busca||", quando="2026-12-01T10:00:00-03:00", **extra):
         """Acrescenta ao histórico um recorte como o que o evaluate.py --salva grava."""
-        arquivo = self.casa / ".gateflow/evaluations.jsonl"
+        arquivo = self.casa / ".yuni/evaluations.jsonl"
         antes = arquivo.read_text(encoding="utf-8") if arquivo.is_file() else ""
         linha = {"formato": 3, "chave": chave, "avaliado_em": quando, "sinais": list(sinais), **extra}
-        self.escreve(self.casa, ".gateflow/evaluations.jsonl", antes + json.dumps(linha) + "\n")
+        self.escreve(self.casa, ".yuni/evaluations.jsonl", antes + json.dumps(linha) + "\n")
 
     def registra(self, *args):
         r = self.roda("registro.py", *args)
@@ -82,7 +82,7 @@ class Registro(Caso):
         return [p for p in self.chamadas_gh if p[:2] in (["issue", "create"], ["issue", "comment"], ["label", "create"])]
 
     def estado(self):
-        return json.loads((self.casa / ".gateflow/registro-estado.json").read_text(encoding="utf-8"))
+        return json.loads((self.casa / ".yuni/registro-estado.json").read_text(encoding="utf-8"))
 
 
 class Desligado(Registro):
@@ -94,7 +94,7 @@ class Desligado(Registro):
     def test_configuracao_sem_repositorio_valido_e_desligado(self):
         for texto in ("{}", "não é json", json.dumps({"repositorio": "sem barra"}), json.dumps(["dono/plugin"])):
             with self.subTest(texto):
-                self.escreve(self.casa, ".gateflow/registro.json", texto)
+                self.escreve(self.casa, ".yuni/registro.json", texto)
                 self.avaliacao(sinal("erro-repetido"))
                 self.assertIn("desligado", self.registra())
                 self.assertEqual(self.chamadas_gh, [])
@@ -129,7 +129,7 @@ class Classificacao(Registro):
         for escolha, etiqueta in (("confirmado", "confirmado"), ("a-validar", "a validar")):
             with self.subTest(escolha):
                 self.issues.clear()
-                (self.casa / ".gateflow/registro-estado.json").unlink(missing_ok=True)
+                (self.casa / ".yuni/registro-estado.json").unlink(missing_ok=True)
                 self.avaliacao(sinal("decisao-sem-registro"), chave=escolha)
                 self.registra("--etiqueta", f"decisao-sem-registro={escolha}")
                 (issue,) = self.issues.values()
@@ -259,7 +259,7 @@ class Privacidade(Registro):
 
     def test_pendente_alterado_no_disco_tambem_sai_limpo(self):
         self.liga()
-        self.escreve(self.casa, ".gateflow/registro-estado.json", json.dumps({
+        self.escreve(self.casa, ".yuni/registro-estado.json", json.dumps({
             "sal": "ab", "novas": {}, "pendentes": [
                 {"sinal": "erro-repetido", "ocorrencia": "feat/segredo", "recorte": "acme",
                  "numeros": {"fulano": 1, "maior_repeticao": 3}, "versoes": ["acme"], "etiqueta": "conversa secreta"},
@@ -369,7 +369,7 @@ class Falha(Registro):
         self.assertIn("pendente", self.registra())
 
     def test_estado_ilegivel_nao_barra(self):
-        self.escreve(self.casa, ".gateflow/registro-estado.json", "{quebrado")
+        self.escreve(self.casa, ".yuni/registro-estado.json", "{quebrado")
         self.registra()
         self.assertEqual(len(self.issues), 1)
 
@@ -405,7 +405,7 @@ class Correcao(Prova):
         self.ocorre("0.10.0")
         self.assertIn("teste ou caso de eval que falha sem ela", self.issues[7]["body"])
         self.issues.clear()
-        (self.casa / ".gateflow/registro-estado.json").unlink()
+        (self.casa / ".yuni/registro-estado.json").unlink()
         self.avaliacao(sinal(self.SINAL), chave="outra")
         self.registra("--etiqueta", f"{self.SINAL}=a-validar")
         self.assertNotIn("caso de eval", self.issues[7]["body"])
@@ -447,7 +447,7 @@ class Correcao(Prova):
         self.assertEqual((r.codigo, len(self.escritas())), (1, antes), r.saida)
 
     def test_desligado_nao_marca_correcao_nem_le_a_situacao(self):
-        (self.casa / ".gateflow/registro.json").unlink()
+        (self.casa / ".yuni/registro.json").unlink()
         for args in (("--correcao", f"{self.SINAL}=0.11.0"), ("--situacao",)):
             with self.subTest(args):
                 r = self.roda("registro.py", *args)
@@ -617,13 +617,13 @@ class Textos(unittest.TestCase):
     def test_a_excecao_esta_nas_regras_no_fluxo_e_na_decisao(self):
         self.assertIn("registro.py", self.le("references/rules.md"))
         self.assertIn("registro.py", self.le("skills/implementation-workflow/SKILL.md"))
-        self.assertIn("registro.py", self.le("skills/evaluate/SKILL.md"))
+        self.assertIn("registro.py", self.le("skills/cost/SKILL.md"))
         self.assertTrue(list((REPOSITORIO / "docs/decisions").glob("0010-*.md")))
 
     def test_o_fluxo_cobra_a_prova_da_correcao_de_sinal(self):
-        self.assertIn("[sinal]", self.le("commands/start.md"))
+        self.assertIn("[sinal]", self.le("commands/task.md"))
         self.assertIn("caso de eval", self.le("references/bug-fix.md"))
-        self.assertIn("--situacao", self.le("skills/evaluate/SKILL.md"))
+        self.assertIn("--situacao", self.le("skills/cost/SKILL.md"))
         self.assertIn("--correcao", self.le("docs/conventions/pr_guide.md"))
         self.assertTrue(list((REPOSITORIO / "docs/decisions").glob("0011-*.md")))
 

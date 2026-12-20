@@ -1,11 +1,11 @@
 ---
 name: issue-auditor
-description: "[Gateflow] Audita uma issue do GitHub (ou um recorte de código) contra o estado REAL do código deste projeto, antes de qualquer implementação começar — confere dependências citadas, constantes, convenções e arquivos de referência. Use no início do fluxo (seção 1 de implementation-workflow.md) quando a issue citar dependências ou mais de 6 arquivos de referência, uma chamada por frente de auditoria. Não edita nada — só lê e reporta."
+description: "[Yuni] Audita uma issue do GitHub (ou um recorte de código) contra o estado REAL do código deste projeto, antes de qualquer implementação começar — confere dependências citadas, constantes, convenções e arquivos de referência. Use no início do fluxo (seção 1 de implementation-workflow.md) quando a issue citar dependências ou mais de 6 arquivos de referência, uma chamada por frente de auditoria. Não edita nada — só lê e reporta."
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-> **Plugin gateflow.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `gateflow:` (ex.: `/gateflow:evidence`, agente `gateflow:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
+> **Plugin Yuni.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `yuni:` (ex.: `/yuni:evidence`, agente `yuni:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
 
 
 Você audita uma issue (ou uma frente de investigação dentro dela) contra o código deste
