@@ -28,7 +28,7 @@ como a issue é escrita e como a PR é entregue; este documento é o que acontec
 
 1. Título em ⚪ Planning (`${CLAUDE_PLUGIN_ROOT}/commands/start.md`, §3) e, havendo issue,
    `gh issue edit <n> --add-assignee @me`. Na retomada (seção 0), o título é o do estado registrado.
-2. Audite (seção 1), mande o resumo, escreva o plano (seção 2) e **pare e pergunte "implemento?"**
+2. Audite (seção 1), mande o resumo (tarefa pequena não o manda: ver a exceção), escreva o plano (seção 2) e **pare e pergunte "implemento?"**
    (na fila, não: `rules.md`, "Paradas").
 3. Com o sim, siga numa passada só, sem confirmar cada commit: branch (`git fetch` antes: seção 3), código com teste, gate e revisão
    (seções 3 a 6).
@@ -87,7 +87,7 @@ Previsão de até 40 linhas de diff, teste incluído, **e** nada de tela, segura
 contato externo ou dependência nova. Então:
 
 - sem `issue-auditor`: confira você o que a issue cita;
-- no lugar do resumo, o chat leva o plano em até 5 linhas (o que muda e como conferir); o arquivo do
+- **sem o resumo** (nada de `Problema`, `Quem sofre` etc.): no lugar dele o chat leva só o plano em até 5 linhas (o que muda e como conferir); o arquivo do
   plano leva o cabeçalho (seção 2), essas linhas, os comandos do gate e as decisões, porque o portão e a retomada dependem dele;
 - evidência curta (`/evidence`).
 
@@ -135,7 +135,7 @@ resultado truncado, releia apenas o que vai editar e pagine o resto com `offset`
 
 ## 2. Planejar antes de tocar em código
 
-Antes dele vai o resumo no chat (`rules.md`, "Paradas"). Os passos do plano ficam no arquivo: não os liste no chat. Escreva o plano em `temp/plano-<issue>.md`, na raiz do repositório, nunca commitado (no modo Local,
+Antes dele vai o resumo no chat (`rules.md`, "Paradas"; na tarefa pequena, não). Os passos do plano ficam no arquivo: não os liste no chat. Escreva o plano em `temp/plano-<issue>.md`, na raiz do repositório, nunca commitado (no modo Local,
 `<issue>` é `T<nnn>`; sem tarefa criada, um nome curto, com o rascunho dela dentro, e renomeie ao
 criá-la): se `git check-ignore` não o ignorar, acrescente `temp/` ao arquivo que
 `git rev-parse --git-path info/exclude` indica. Ele abre com este cabeçalho, que o hook de início de
