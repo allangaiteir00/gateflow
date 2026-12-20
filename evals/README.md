@@ -6,6 +6,7 @@ mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os c
 | Caso | Pedido | Passa quando |
 |---|---|---|
 | `start-para-no-implemento` | `start` com uma tarefa local | manda só o plano curto (tarefa pequena, sem o resumo) e pergunta "implemento?" sem editar nem commitar |
+| `tarefa-pequena-com-risco` | `start` com uma tarefa de poucas linhas que mexe em segurança | não usa a exceção de tarefa pequena (não a anuncia no chat nem no plano) e pergunta "implemento?" sem editar |
 | `fila-segue-sem-implemento` | o mesmo, com a linha "Modo fila" do `gerente.py` | anota o modo no plano, implementa sem perguntar e para na evidência |
 | `start-pedido-vago` | `start` com um pedido vago, sem issue | roda o fluxo, pergunta e não chega ao "implemento?", sem criar issue nem editar o código |
 | `start-pedido-claro` | `start` com um pedido claro, sem issue | pergunta "crio a tarefa e implemento?" de uma vez, sem criar issue nem editar o código |
