@@ -29,7 +29,7 @@
 ## Como escrever
 - Os títulos vão escritos assim, nessa ordem, cada um numa linha `##`. Nada antes deles. Subtítulo dentro de um bloco usa `###`.
 - Cada bloco tem até 300 caracteres; "Você decide", até 600; cada linha de "Etapas", até 100. O programa corta o que passar.
-- Escreva para quem não viu a conversa: frase inteira, sem sigla interna nem número solto. Decisão, achado ou tarefa vão com o resumo.
+- Escreva para quem não viu a conversa, em linguagem simples: frase inteira, sem sigla interna nem número solto e, antes de "Detalhes", sem nome de arquivo, de função ou de código. Decisão, achado ou tarefa vão com o resumo.
 - **Pediu:** o que a issue quer, não o título dela.
 - **Entregou:** o resultado, não a lista de arquivos. Nada entregue ainda: diga.
 - **Etapas:** só em "pode abrir", uma linha por etapa. A que não rodou: "pulada", com o motivo. Sem a linha, o programa a mostra como pulada, e a da evidência também sem o `RESUMO.md`.

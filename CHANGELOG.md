@@ -2,6 +2,29 @@
 
 Uma seção `## X.Y.Z · AAAA-MM-DD` por versão liberada, a mais nova em cima. Ela é escrita na branch da versão ([guia de PR](docs/conventions/pr_guide.md)) e vira a nota do release. As versões até a 0.8.0 não têm tag.
 
+## 0.17.0 · 2026-12-19
+
+Gateflow enxuto: menos rito na tarefa pequena e conversa mais curta
+
+Conversa e paradas
+- Antes do plano vem um resumo em linguagem simples, e as mensagens de "implemento?" e "pode abrir" ficaram mais curtas. O relatório da fila segue o mesmo modelo.
+- Tarefa de até 40 linhas e sem risco ganha um plano curto no chat, sem auditoria e sem o resumo, e uma evidência curta. As paradas, os testes e a revisão continuam.
+
+Antes de codar e antes da PR
+- A IA procura os guias do repositório e as skills guardadas antes de fazer; depois de um trabalho repetido, propõe guardar como skill, só com o seu sim.
+- As conferências do pré-push rodam antes da evidência. O que envia ou publica não roda.
+- Uma predefinição escrita no `~/.claude/CLAUDE.md` é cumprida na etapa que ela nomeia.
+
+Evidência
+- Diz quem usa, o que faz e o que vê. O teste de tela confere API e tela juntas, pergunta o que falta e, em caminho repetido, propõe um mais curto quando o ganho dá para contar.
+
+Retomada
+- `/gateflow:start <n>` sem o plano na máquina reconstrói a tarefa, diz o que falta e pergunta antes de retomar.
+- As ferramentas da máquina ficam anotadas em `~/.gateflow/ferramentas.md`.
+
+Por dentro
+- O texto das skills, referências, comandos e agentes ficou menor que na 0.16.0.
+
 ## 0.16.0 · 2026-12-19
 
 Evidência para ler de relance, com página visual

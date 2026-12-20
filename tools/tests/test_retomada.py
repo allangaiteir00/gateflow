@@ -149,7 +149,7 @@ class Retomada(Base):
         for trecho in ("a branch atual tem uma tarefa em andamento", "Plano da issue #14 · tela inicial",
                        f"- Branch: {BRANCH}", "- Estado: 🔵 Coding", '- Parada pendente: "pode abrir"',
                        "- Próximo passo: rodar o gate", f"Plano: {arquivo.as_posix()}",
-                       "gateflow:implement-issue", "parada pendente continua pendente"):
+                       "gateflow:start", "parada pendente continua pendente"):
             self.assertIn(trecho, texto)
         self.assertNotIn("guardar a decisão", texto)
 

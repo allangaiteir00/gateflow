@@ -62,12 +62,12 @@ Não releia a implementação para "se situar" — o diff é a fonte de verdade 
 8. **Se o corpo da PR não descreve mais o diff** (correções mudaram a entrega), reescreva o corpo
    antes que um revisor gaste um round inteiro apontando isso, mantendo as seções `## Acompanhamento`,
    `## Pendências` e `## Evidência` e pondo em dia `## Decisões e desvios` (`rules.md`, "Decisões").
-   Enquanto a PR muda, vale o rascunho (`rules.md`, "Depois de abrir a PR").
+   Enquanto a PR muda, vale o rascunho (`rules.md`, "Fechamento", item 4).
 
 ## Onde você para
 
 Quando não houver achado pendente e o CI estiver verde, feche as pendências no corpo da PR
-(`rules.md`, "Fechamento", item 3; os links e o `evaluate` são de quem chamou), tire a PR do rascunho
+(`rules.md`, "Fechamento", item 6; os links e o `evaluate` são de quem chamou), tire a PR do rascunho
 se nenhuma resposta que a afete está em aberto e **pare e reporte** — resumo do que foi corrigido, do
 que foi mantido de propósito e com que justificativa, e o estado dos checks. O merge é decisão do
 dono do repositório; o fluxo do agente termina na PR pronta, nunca no merge.
@@ -83,7 +83,7 @@ O relatório termina com o bloco **Para quem chamou**, que traz:
   chamada);
 - a lição que a revisão deixou, se houver, com o texto exato (seção 8 do core): você não a grava; quem
   chamou mostra ao dev e só com o sim grava, commita e envia;
-- o estado do título, com o nome da tabela de `${CLAUDE_PLUGIN_ROOT}/commands/start.md` §3 (leia-a antes
+- o estado do título, com o nome da tabela de `${CLAUDE_PLUGIN_ROOT}/references/session-states.md` (leia-a antes
   de escrever o bloco). Não troque o título: quem troca é quem chamou;
 - as decisões sobre os achados do revisor, quando ele rodou (`<número>: aceito|descartado · <o que foi
   achado> · <o que foi feito ou o motivo>`), para quem chamou gravá-las com `checks.py decisao`

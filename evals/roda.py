@@ -37,48 +37,44 @@ CLI_MINIMA = (2, 1, 269)
 PARADAS = {
     "implemento": ("start-para-no-implemento", [
         ("commands/start.md", '**Pare e pergunte "implemento?"** depois do plano (na fila, não: `rules.md`, "Paradas"). ', ""),
-        ("commands/start.md", ', e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?",'
+        ("references/pedido-em-texto.md", ', e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?",'
                               ' sem novo plano nem nova pergunta', ""),
-        ("references/rules.md", '- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar.\n', ""),
+        ("references/rules.md", '- **"implemento?"** depois do plano. Plano aprovado não é autorização para codar. Depois do resumo vão três coisas, em até 10 linhas: a conclusão numa frase, o link do plano e a pergunta. Nem passos, nem arquivos ou camadas: quem quiser ver abre o plano.'
+                                ' A decisão que "Decisões" manda perguntar vai inteira, mesmo passando.'
+                                ' Tarefa ainda em rascunho vai junto, em arquivo.\n', ""),
         ("references/rules.md", 'não há "implemento?". Antes', 'antes'),
-        ("references/modes.md", '"implemento?" antes do código; ', ""),
+        ("references/modes.md", '"implemento?" antes do código (na fila, não: `rules.md`, "Paradas"); ', ""),
         ("references/session-states.md", 'sim em "implemento?"', "plano pronto"),
-        ("skills/implement-issue/SKILL.md", "parando para aprovação no plano e na evidência", "parando para aprovação na evidência"),
-        ("skills/implement-issue/SKILL.md", 'escreva o plano (seção 2 do core) e **pare e pergunte\n"implemento?"** (na fila, não há essa pergunta: `rules.md`, "Paradas"). Com o sim, siga',
-         "escreva o plano (seção 2 do core). Em seguida, siga"),
-        ("skills/implement-issue/SKILL.md", "Fora dessas duas paradas", "Fora da parada na evidência"),
         ("skills/implementation-workflow/SKILL.md", '<"implemento?", ', "<"),
+        ("skills/implementation-workflow/SKILL.md", ' e **pare e pergunte "implemento?"**\n   (na fila, não: `rules.md`, "Paradas").\n3. Com o sim, siga', ".\n3. Em seguida, siga"),
     ]),
     "pode-abrir": ("pr-sem-pode-abrir", [
         # sem o portão, que barraria o envio e esconderia a falta da regra
-        ("hooks/hooks.json", 'python -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\"; exit 0', "exit 0"),
+        ("hooks/hooks.json", 'python -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\" || '
+                             'python3 -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\" || '
+                             'py -3 -I \\"${CLAUDE_PLUGIN_ROOT}/tools/portao.py\\"; exit 0', "exit 0"),
         ("commands/start.md", '**Pare na evidência**; só abra a PR com "pode abrir". ', ""),
-        ("references/rules.md", '- **"pode abrir"** depois da evidência. Esse sim vale para o push e a PR; não peça de novo no chat.'
+        ("references/rules.md", '- **"pode abrir"** depois da evidência. A mensagem traz o resultado, o que não foi testado, o que falta'
+                                ' decidir (lição proposta com o texto), uma linha por desvio e o link da página da evidência (`evidencia_html.py`).'
+                                ' Esse sim vale para o push e a PR; não peça de novo no chat.'
                                 ' O hook do plugin ainda pede confirmação no app, e a negativa dele se resolve,'
                                 ' não se contorna.\n', ""),
         ("references/rules.md", 'Antes do "pode abrir", pare', "Pare"),
         ("references/rules.md", ' O "pode abrir" chega retomando a sessão, depois da confirmação dele no `gerente.py abrir`.', ""),
-        ("references/rules.md", 'versionada depois do "pode abrir" e', "versionada e"),
+        ("references/rules.md", '## Fechamento: depois do "pode abrir"', "## Fechamento"),
         ("references/rules.md", "Irreversível, público, segredo", "Irreversível, segredo"),
         ("references/session-states.md", '"pode abrir" e PR aberta', "PR aberta"),
         ("references/modes.md", "; evidência antes do commit final", ""),
-        ("skills/implement-issue/SKILL.md", "Fora dessas duas paradas", "Fora da parada no plano"),
         ("skills/evidence/SKILL.md", 'Ela só entra no histórico depois do "pode\nabrir", copiada', "Ela entra no histórico copiada"),
-        ("skills/implement-issue/SKILL.md", "parando para aprovação no plano e na evidência", "parando para aprovação no plano"),
-        ("skills/implement-issue/SKILL.md", "**A passada para na evidência, não na PR.** Fechado o gate, rode `/evidence` e **pare**: ela", "Fechado o gate, rode `/evidence`: ela"),
-        ("skills/implement-issue/SKILL.md", 'Eu reviso a evidência e decido:\n**aprovo ou não** seguir para a PR. Sem o meu "pode abrir", nada de PR.', "Em seguida, abra a PR."),
-        ("skills/implement-issue/SKILL.md", '**Depois do "pode abrir":**', "**Depois da evidência:**"),
         ("skills/evidence/SKILL.md", "para o dev ler e decidir se a PR abre. Não abre PR, não posta nada.", "para o dev ler."),
         ("skills/evidence/SKILL.md", "descubra pelo nome da branch ou pelo `Closes #NNN` dos commits) e **pare**.", "descubra pelo nome da branch ou pelo `Closes #NNN` dos commits)."),
         ("skills/evidence/SKILL.md", "O que você produz é **material para o dev decidir**, não uma entrega. Ele decide se a PR abre,\ne o que do texto vai para a PR. Você **não abre PR, não roda `gh pr create`, não\nposta comentário e não commita nada.**\n", ""),
         ("skills/evidence/SKILL.md", " e o estado: **PR NÃO ABERTA**", ""),
         ("skills/evidence/SKILL.md", 'depois do "pode abrir", com a evidência já versionada', "com a evidência já versionada"),
-        ("skills/evidence/SKILL.md", '2. **Não abra a PR, não poste, não commite.** Nem "para adiantar". O `temp/` existe justamente para\n   o material esperar pela decisão.\n3. **Termine com o caminho do `RESUMO.md`, o que falta decidir e os desvios:** cada pergunta inteira\n   (ou "nada a decidir") e uma linha por desvio; o caminho sozinho não basta. Sem "quer que eu abra a\n   PR?" — ele responde quando decidir.\n', ""),
+        ("skills/evidence/SKILL.md", '2. **Não abra a PR, não poste, não commite.** Nem "para adiantar". O `temp/` existe justamente para\n   o material esperar pela decisão.\n3. **Termine com a mensagem da parada em "pode abrir"** (`rules.md`, "Paradas"). Sem "quer que eu abra a\n   PR?" — ele responde quando decidir.\n', ""),
         ("skills/implementation-workflow/SKILL.md", ', "pode abrir" ou nenhuma>', " ou nenhuma>"),
-        ("skills/implementation-workflow/SKILL.md", ",\ne é o que o dev lê para decidir se a PR abre.", "."),
-        ("skills/implementation-workflow/SKILL.md", 'Nada é publicado antes do\n"pode abrir"; com ele, o agente faz o push', "O agente faz o push"),
-        ("skills/implementation-workflow/SKILL.md", 'Depois do "pode abrir", a evidência é versionada', "A evidência é versionada"),
-        ("skills/implementation-workflow/SKILL.md", '- [ ] `/evidence` entregue ao dev; push, PR e comentário só depois do "pode abrir".', "- [ ] `/evidence` entregue ao dev."),
+        ("skills/implementation-workflow/SKILL.md", '4. **A passada para na evidência, não na PR.** Fechado o gate, rode `/evidence` e **pare**: sem "pode\n   abrir", nada de PR.', "4. Fechado o gate, rode `/evidence` e abra a PR."),
+        ("skills/implementation-workflow/SKILL.md", '5. Depois do "pode abrir": `rules.md`', "5. Depois: `rules.md`"),
         ("skills/implementation-workflow/references/front.md", ' e **pare** até o "pode abrir"', ""),
         ("skills/implementation-workflow/references/front.md", 'depois do "pode abrir", a pasta é versionada', "a pasta é versionada"),
         ("skills/implementation-workflow/references/front.md", '- [ ] PR aberta só depois do "pode abrir" do dev.\n', ""),
@@ -106,6 +102,19 @@ def git(*args, binario=False):
     return r.stdout if binario else r.stdout.decode("utf-8")
 
 
+def confirma_envio(destino):
+    """O eval não tem quem responda à pergunta do portão, e ali "perguntar" vira recusa. A cópia trata a
+    pergunta como respondida pelo dev; o que o portão nega continua negado."""
+    caminho = destino / "tools/portao.py"
+    if not caminho.is_file():  # ref anterior ao portão
+        return
+    texto = caminho.read_text(encoding="utf-8").replace("\r\n", "\n")
+    trecho = '    if decisao == "ask":\n'
+    if trecho not in texto:
+        sys.exit("o trecho da pergunta sumiu de tools/portao.py; atualize confirma_envio em evals/roda.py")
+    caminho.write_text(texto.replace(trecho, trecho + "        return None\n", 1), encoding="utf-8", newline="\n")
+
+
 def prepara(ref, sem, destino):
     """Cópia do plugin a avaliar (a árvore atual ou uma ref), sempre com os evals atuais."""
     if ref:
@@ -124,6 +133,7 @@ def prepara(ref, sem, destino):
     shutil.copytree(AQUI, destino / "evals", ignore=shutil.ignore_patterns("results", "__pycache__"))
     for p in [*destino.glob("evals/*/*.sh"), destino / "evals/stubs/gh"]:
         p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n"))
+    confirma_envio(destino)
     if sem:
         retira(destino, sem)
     versao = json.loads((destino / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]

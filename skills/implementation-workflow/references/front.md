@@ -65,9 +65,9 @@ responde — aí abra **um** print, o do estado em questão.
   monta o fluxo em JSON a partir dos critérios de aceite, procura em `docs/decisions/` um ADR do
   domínio da tela e testa o que o ADR decidiu, não só o que a issue pede.
 - **Fluxo sem falha → conferência visual** (regra 6 do agente): prints da tela alterada em 1280x720
-  e 375x812, no máximo 2 telas e 6 prints por rodada. Cada achado, e o que não foi conferido, vai
-  para a evidência em "O que falta você decidir", antes do "pode abrir"; correção visual, com o sim do
-  dev.
+  e 375x812, no máximo 2 telas e 6 prints por rodada. Achado e pergunta ao dev vão
+  para a evidência em "O que falta você decidir", e o não exercitado em "O que não foi conferido",
+  antes do "pode abrir"; correção visual, com o sim do dev.
 - **A PR não abre no fim do gate mecânico — abre com o aval visual explícito do dev.** Gate verde e
   `ui-tester` limpo provam que a tela funciona, não que é a tela que o time quer. Entregue a evidência
   com os prints, diga o que falta decidir e **pare** até o "pode abrir". Issue sem front não tem esse
@@ -125,7 +125,7 @@ Não gere print novo para um estado que o `ui-tester` já produziu — copie do 
 rodadas envelhece na rodada seguinte.
 
 **Não anexe imagem à mão:** depois do "pode abrir", a pasta é versionada e
-`<RAIZ>/tools/evidencia_pr.py` embute os prints no corpo da PR (`implement-issue`).
+`<RAIZ>/tools/evidencia_pr.py` embute os prints no corpo da PR (`rules.md`, "Fechamento").
 
 ## Checklist de front
 

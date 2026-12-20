@@ -125,6 +125,14 @@ class Conteudo(Plugin):
         self.poe("skills/s/SKILL.md", componente(descricao="a" * 600))
         self.aprova()
 
+    def test_corpo_de_comando_e_skill_abaixo_de_500_linhas(self):
+        for caminho, nome in (("commands/c.md", None), ("skills/s/SKILL.md", "x")):
+            self.poe(caminho, componente(nome=nome) + "l\n" * 498)  # com "texto", 499
+            self.aprova()
+            self.poe(caminho, componente(nome=nome) + "l\n" * 499)
+            self.reprova(f"{caminho}: corpo com 500 linhas")
+            self.poe(caminho, componente(nome=nome))
+
     def test_caminho_citado_que_nao_existe(self):
         for marca in (RAIZ_DO_PLUGIN, "<plugin>", "<RAIZ>"):
             with self.subTest(marca):
