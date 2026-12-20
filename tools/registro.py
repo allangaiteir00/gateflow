@@ -2,9 +2,9 @@
 
   python registro.py [--recorte <avaliado_em>] [--etiqueta <sinal>=confirmado|a-validar]...
 
-Só age na máquina de quem mantém o plugin: precisa de ~/.gateflow/registro.json com
+Só age na máquina de quem mantém o plugin: precisa de ~/.yuni/registro.json com
 {"repositorio": "<dono>/<nome>"}. Sem o arquivo, que é o padrão de quem instala, não chama o gh nem para ler.
-Lê em ~/.gateflow/evaluations.jsonl o recorte com esse `avaliado_em` (sem a opção, o último) e, para cada sinal
+Lê em ~/.yuni/evaluations.jsonl o recorte com esse `avaliado_em` (sem a opção, o último) e, para cada sinal
 disparado que está no catálogo do sinais.py:
 - sinal que já tem issue (título `[sinal] <id> · …`, aberta ou fechada): a ocorrência entra como comentário, sem
   reabrir; ocorrência que já está lá não repete nada;
@@ -15,7 +15,7 @@ A issue e o comentário são montados aqui, só com o identificador, os textos d
 conhecido, versões do plugin no formato X.Y.Z e a marca da ocorrência. A marca é um resumo, com um sal que só existe
 nesta máquina, da chave do recorte e do sinal: não traz nem deixa descobrir projeto, branch ou conversa.
 Falha do gh (sem rede, sem permissão, sem o programa) não é erro: a ocorrência fica em `pendentes` de
-~/.gateflow/registro-estado.json e é tentada na rodada seguinte, como a que espera classificação. O estado guarda
+~/.yuni/registro-estado.json e é tentada na rodada seguinte, como a que espera classificação. O estado guarda
 também o número da issue de cada sinal, porque a busca do GitHub demora a enxergar issue recém-criada.
 A saída só é 1 com `--etiqueta` mal escrita.
 
@@ -44,6 +44,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dados  # noqa: E402, F401  (dados e variáveis do nome antigo)
 from sinais import CATALOGO, NUMEROS_GERAIS  # noqa: E402
 
 LIMITE = 2
@@ -75,7 +76,7 @@ class SemGitHub(Exception):
 
 
 def pasta():
-    return Path.home() / ".gateflow"
+    return Path.home() / ".yuni"
 
 
 def le_json(arquivo):
@@ -167,7 +168,7 @@ def titulo(ident):
 def corpo(ocorrencia, etiqueta):
     item = CATALOGO[ocorrencia["sinal"]]
     return "\n".join((
-        f"Sinal `{ocorrencia['sinal']}` ({item['tipo']}), apontado pelo `evaluate` e registrado por "
+        f"Sinal `{ocorrencia['sinal']}` ({item['tipo']}), apontado pelo `cost` e registrado por "
         f"`tools/registro.py`. Classificação: **{etiqueta}**.",
         "",
         f"- Condição: {item['condicao']}",
@@ -438,7 +439,7 @@ def main():
         if escolhas or a.recorte:
             sys.exit("--correcao e --situacao não registram ocorrência: rode sem --recorte e sem --etiqueta")
         if not repo:
-            sys.exit("registro de sinais: desligado (sem ~/.gateflow/registro.json com o repositório)")
+            sys.exit("registro de sinais: desligado (sem ~/.yuni/registro.json com o repositório)")
         try:
             faltou = marca_correcoes(correcoes, repo, le_estado()) if correcoes else 0
             if a.situacao:
@@ -447,13 +448,13 @@ def main():
             sys.exit(f"registro de sinais: sem acesso ao GitHub ({e})")
         sys.exit(1 if faltou else 0)
     if not repo:
-        print("registro de sinais: desligado (sem ~/.gateflow/registro.json com o repositório); nada foi enviado")
+        print("registro de sinais: desligado (sem ~/.yuni/registro.json com o repositório); nada foi enviado")
         return
     estado = le_estado()
     ocorrencias = estado["pendentes"]
     registro = le_recorte(a.recorte)
     if registro is None:
-        print(f"registro de sinais: não achei o recorte {a.recorte or 'mais recente'} em ~/.gateflow/evaluations.jsonl")
+        print(f"registro de sinais: não achei o recorte {a.recorte or 'mais recente'} em ~/.yuni/evaluations.jsonl")
     else:
         vistas = {o["ocorrencia"] for o in ocorrencias}
         ocorrencias = ocorrencias + [o for o in ocorrencias_do(registro, estado["sal"]) if o["ocorrencia"] not in vistas]

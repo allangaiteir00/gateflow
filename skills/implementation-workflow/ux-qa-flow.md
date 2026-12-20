@@ -1,4 +1,4 @@
-> `<RAIZ>` = pasta do plugin gateflow, informada na skill que mandou ler este arquivo.
+> `<RAIZ>` = pasta do plugin Yuni, informada na skill que mandou ler este arquivo.
 
 # Fluxo: auditar / codar / UX / codar front / QA
 

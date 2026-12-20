@@ -1,6 +1,6 @@
 # Estados da sessão
 
-O título começa sempre pelo estado: `<emoji Estado> · #<issue> · <título curto>` (`commands/start.md`, §3).
+O título começa sempre pelo estado: `<emoji Estado> · #<issue> · <título curto>` (`commands/task.md`, §3).
 
 | Estado no título | Quando | Vem de |
 |---|---|---|

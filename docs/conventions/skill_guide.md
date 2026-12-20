@@ -4,7 +4,7 @@ Antes de criar uma peça, veja como elas se ligam em [arquitetura](../architectu
 
 ## Regra nova entra curta, num lugar que já existe
 Por quê: o texto do fluxo é carregado durante a tarefa e custa contexto.
-Bom: o pedido que a skill `evaluate` faz a quem corrige o processo:
+Bom: o pedido que a skill `cost` faz a quem corrige o processo:
 > Regra nova entra curta, de preferência fundida a uma que já exista, geral (sem número de issue, medição ou nome de projeto) e sem agente novo.
 
 Evite: seção nova que narra o caso que motivou a regra; segredo, dado pessoal ou nome de empresa ou cliente.
@@ -24,7 +24,7 @@ bloqueios.append(f"falta a evidência: {resumo.relative_to(raiz).as_posix()}")
 Verificado por: revisão.
 
 ## A `description` diz o que faz e quando usar
-Por quê: é por ela que o modelo escolhe a peça. Começa com `[Gateflow]`.
+Por quê: é por ela que o modelo escolhe a peça. Começa com `[Yuni]`.
 Bom (`agents/ux-designer.md`, trecho):
 > Use depois do backend da issue e antes do primeiro código de front; não para endpoint/model puro nem ajuste cosmético.
 
@@ -56,7 +56,7 @@ Bom (as skills internas):
 ```markdown
 > **Antes de começar** leia `${CLAUDE_PLUGIN_ROOT}/references/rules.md`; onde divergir deste texto, valem as regras.
 ```
-Skills internas e agentes trazem ainda o bloco `> **Plugin gateflow.**`: copie de uma peça vizinha.
+Skills internas e agentes trazem ainda o bloco `> **Plugin Yuni.**`: copie de uma peça vizinha.
 Verificado por: revisão.
 
 ## Caminho do plugin leva o prefixo
@@ -66,7 +66,7 @@ Bom, em comando, skill e agente:
 python "${CLAUDE_PLUGIN_ROOT}/tools/preflight.py"
 ```
 Bom, em arquivo de apoio: usar `<RAIZ>` e declarar na primeira linha, como `references/front.md` da skill `implementation-workflow`:
-> `<RAIZ>` = pasta do plugin gateflow, informada na skill que mandou ler este arquivo.
+> `<RAIZ>` = pasta do plugin Yuni, informada na skill que mandou ler este arquivo.
 
 Evite: `python tools/preflight.py` numa skill, que procura a ferramenta no repositório de quem usa.
 Verificado por: `tools/verifica.py` falha se o arquivo citado com prefixo não existir; sem prefixo, nada é conferido.
@@ -83,7 +83,7 @@ Verificado por: revisão.
 
 ## Corpo de comando e skill com menos de 500 linhas
 Por quê: é o limite que a Anthropic recomenda para o `SKILL.md` ([boas práticas](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)); o texto carregado fica no contexto.
-Bom (`commands/start.md`): o que só vale num caso vai para um arquivo de apoio, lido quando o caso acontece:
+Bom (`commands/task.md`): o que só vale num caso vai para um arquivo de apoio, lido quando o caso acontece:
 > leia `${CLAUDE_PLUGIN_ROOT}/references/retomada-sem-plano.md` e siga-o antes de planejar.
 
 Evite: juntar linhas para caber.
@@ -92,9 +92,9 @@ Verificado por: `tools/verifica.py`.
 ## Passo com comando real, parada e limite
 Por quê: sem parada escrita o fluxo segue; sem limite a peça faz o que não é dela.
 Bom:
-> Arquivo que já existe: proponha o acréscimo; não sobrescreva. **Pare e pergunte o que criar.** (`setup-project`)
+> Arquivo que já existe: proponha o acréscimo; não sobrescreva. **Pare e pergunte o que criar.** (`setup`)
 
-> Esta skill só lê: não crie nem edite arquivo. (`assess-project`)
+> Esta skill só lê: não crie nem edite arquivo. (`check`)
 
 Evite: "ajuste o que for preciso", sem dizer o quê nem quando parar.
 Verificado por: revisão.

@@ -149,7 +149,7 @@ class Retomada(Base):
         for trecho in ("a branch atual tem uma tarefa em andamento", "Plano da issue #14 · tela inicial",
                        f"- Branch: {BRANCH}", "- Estado: 🔵 Coding", '- Parada pendente: "pode abrir"',
                        "- Próximo passo: rodar o gate", f"Plano: {arquivo.as_posix()}",
-                       "gateflow:start", "parada pendente continua pendente"):
+                       "yuni:task", "parada pendente continua pendente"):
             self.assertIn(trecho, texto)
         self.assertNotIn("guardar a decisão", texto)
 
@@ -283,7 +283,7 @@ class AvaliacaoDaTerminada(Base):
         evento = pedido("a-1", 1, cwd=str(self.projeto), branch=BRANCH, entrada=10, saida=5)
         self.escreve(self.casa, ".claude/projects/exemplo/aaaa1111.jsonl",
                      json.dumps(evento, separators=(",", ":")) + "\n")
-        registro, trava = (self.casa / ".gateflow" / n for n in ("evaluations.jsonl", "avaliacao-no-inicio.lock"))
+        registro, trava = (self.casa / ".yuni" / n for n in ("evaluations.jsonl", "avaliacao-no-inicio.lock"))
         entrada = json.dumps({"cwd": str(self.projeto), "source": "startup"}).encode()
         for nome, comando in shells(COMANDO, REPOSITORIO).items():
             with self.subTest(nome):
@@ -318,6 +318,7 @@ class Contrato(Base):
         plugin = self.tmp / "pasta do plugin ção"
         (plugin / "tools").mkdir(parents=True)
         shutil.copy(TOOLS / "retomada.py", plugin / "tools")
+        shutil.copy(TOOLS / "dados.py", plugin / "tools")
         projeto = self.worktree("projeto com ação", BRANCH)
         self.poe(raiz=projeto)
         # módulo do repositório com nome da biblioteca padrão, ao alcance de um PYTHONPATH relativo

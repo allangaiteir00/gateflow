@@ -1,13 +1,13 @@
 ---
 name: implementation-workflow
-description: "[Gateflow] Base de conhecimento acumulada de como implementar uma issue, do zero à PR, em qualquer projeto — alimentada pelo evaluate. Não é invocada diretamente; o start manda ler o arquivo e o evaluate escreve nele."
+description: "[Yuni] Base de conhecimento acumulada de como implementar uma issue, do zero à PR, em qualquer projeto — alimentada pelo cost. Não é invocada diretamente; o start manda ler o arquivo e o cost escreve nele."
 disable-model-invocation: true
 user-invocable: false
 ---
 
 > **Antes de começar** leia `${CLAUDE_PLUGIN_ROOT}/references/rules.md`; onde divergir deste texto, valem as regras.
 
-> **Plugin gateflow.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `gateflow:` (ex.: `/gateflow:evidence`, agente `gateflow:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
+> **Plugin Yuni.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `yuni:` (ex.: `/yuni:evidence`, agente `yuni:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
 
 
 # Fluxo de implementação de uma issue (do zero à PR)
@@ -26,7 +26,7 @@ como a issue é escrita e como a PR é entregue; este documento é o que acontec
 
 ## Começo e paradas
 
-1. Título em ⚪ Planning (`${CLAUDE_PLUGIN_ROOT}/commands/start.md`, §3) e, havendo issue,
+1. Título em ⚪ Planning (`${CLAUDE_PLUGIN_ROOT}/commands/task.md`, §3) e, havendo issue,
    `gh issue edit <n> --add-assignee @me`. Na retomada (seção 0), o título é o do estado registrado.
 2. Audite (seção 1), mande o resumo (tarefa pequena não o manda: ver a exceção), escreva o plano (seção 2) e **pare e pergunte "implemento?"**
    (na fila, não: `rules.md`, "Paradas").
@@ -277,7 +277,7 @@ não escolheu (o preflight avisa) ou relato sem a linha `REVISÃO` é etapa que 
 Ela não verifica o que acha: verifique cada achado (acima) e grave as decisões com
 `python <RAIZ>/tools/checks.py decisao '1.<n>: aceito · <o que foi achado> · <o que foi feito>'
 '1.<m>: descartado · <o que foi achado> · <motivo>'` (várias numa chamada, aspas duplas se o texto
-tiver apóstrofo; ele só imprime se todas estiverem no formato). A saída, que o `evaluate` conta, é a
+tiver apóstrofo; ele só imprime se todas estiverem no formato). A saída, que o `cost` conta, é a
 linha `DECISÃO`; texto escrito entre duas ferramentas pode não chegar à transcrição. Cole as linhas em
 `## Decisões` do plano. Aceito é o que procede, corrigido agora ou registrado.
 
@@ -313,7 +313,7 @@ do código nem dos guias; não haver lição é resposta válida. Lição do **p
 dado pessoal. O arquivo vai até 4 000 caracteres: cheio, junte ou troque uma antiga. Onde lição e
 guia divergem, vale o guia. Lição de **processo** (valeria em qualquer projeto) não entra no arquivo:
 é proposta ao plugin, com arquivo, seção e texto, sem nome de projeto, aplicada na pasta fonte ou
-aberta como issue do plugin só com o sim (o sinal do `evaluate` é exceção: `rules.md`, "Decisões"). **Nada é gravado sem o dev ver o texto**: ele vai na
+aberta como issue do plugin só com o sim (o sinal do `cost` é exceção: `rules.md`, "Decisões"). **Nada é gravado sem o dev ver o texto**: ele vai na
 evidência, e o arquivo só muda depois da aprovação. A proposta de guardar skill ou script (`rules.md`,
 "Reaproveitar") vai junto.
 
@@ -342,4 +342,4 @@ está lá.
 Conserto que tocaria código de outra issue já mergeada, ou que só faz sentido com um 3º caso parecido:
 documente na PR e deixe; extrair cedo demais erra a forma do helper. Abrir issue é ação pública: só
 com pedido explícito ou depois de perguntar ("corrija os pontos da revisão" não é pedido). Exceção: o
-sinal do `evaluate`, por `tools/registro.py` (`rules.md`, "Decisões").
+sinal do `cost`, por `tools/registro.py` (`rules.md`, "Decisões").

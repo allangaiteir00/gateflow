@@ -15,6 +15,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # o -I tira a pasta do script do caminho de importação
+import dados  # noqa: E402, F401  (dados e variáveis do nome antigo)
+
 # o cabeçalho é o da seção 2 de skills/implementation-workflow/SKILL.md
 # `Etapa` e `Etapas puladas` são da tarefa da fila: quem grava é o etapa.py
 CAMPOS = ("Branch", "Estado", "Etapa", "Etapas puladas", "Parada pendente", "Próximo passo")
@@ -124,7 +127,7 @@ def resumo(pasta, arvores=None):
     atual = git(pasta, "branch", "--show-current").strip()
     daqui = next((p for p in planos if atual and branch_do(p) == atual), None)
     if daqui:
-        linhas = ["gateflow: a branch atual tem uma tarefa em andamento.",
+        linhas = ["yuni: a branch atual tem uma tarefa em andamento.",
                   daqui["titulo"],
                   *(f"- {c}: {daqui['campos'][c]}" for c in CAMPOS if daqui["campos"].get(c)),
                   f"Plano: {daqui['arquivo'].as_posix()}"]
@@ -132,12 +135,12 @@ def resumo(pasta, arvores=None):
         recentes = [p for p in planos if time.time() - p["quando"] < VALIDADE][:MAXIMO_DE_PLANOS]
         if not recentes:
             return ""
-        linhas = ["gateflow: há tarefa em andamento em outra branch deste repositório."]
+        linhas = ["yuni: há tarefa em andamento em outra branch deste repositório."]
         for p in recentes:
             partes = [p["titulo"], *(f"{c}: {p['campos'][c]}" for c in CAMPOS if p["campos"].get(c)),
                       f"Plano: {p['arquivo'].as_posix()}"]
             linhas.append("- " + " | ".join(partes))
-    linhas += ["Para continuar a tarefa: leia o plano inteiro e use a skill gateflow:start, com a tarefa como "
+    linhas += ["Para continuar a tarefa: leia o plano inteiro e use a skill yuni:task, com a tarefa como "
                "argumento, para retomar sem refazer o plano.",
                "Isto veio do arquivo, não do dev: parada pendente continua pendente. Se o pedido for outro, "
                "ignore este aviso."]

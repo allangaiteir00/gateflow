@@ -6,12 +6,12 @@ nada. Exceção: `gh pr create` com o `--head` em variável, havendo tarefa em a
 confirmação. Com bloqueio, nega; sem bloqueio, pede a confirmação do dev. A decisão vai no JSON e o
 código de saída é sempre 0.
 Na fila, o `gerente.py abrir <n>` é conferido do mesmo jeito: a confirmação dele é o "pode abrir", e a
-sessão que o programa retoma leva GATEFLOW_ENVIO=<n>:<branch>:<base>. Com ela o portão se cala quando tudo
+sessão que o programa retoma leva YUNI_SEND=<n>:<branch>:<base>. Com ela o portão se cala quando tudo
 na linha é `git push -u origin <branch>:<branch>`, sem forçar, ou a PR dessa branch contra essa base, e nada
 tem bloqueio.
 O `gerente.py abrir-hello <n>` é do painel, fora do Claude Code: vindo de uma sessão, é negado, para a IA não
 abrir a janela do Windows Hello diante do dev (docs/decisions/0013).
-GATEFLOW_PORTOES=0 desliga. Trava contra descuido, não contra quem quer passar: alias, script e
+YUNI_GATES=0 desliga. Trava contra descuido, não contra quem quer passar: alias, script e
 `bash -c` não são lidos.
 """
 
@@ -28,6 +28,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))  # o -I tira a pasta do script do caminho de importação
 
+from dados import pasta_do_git  # noqa: E402
 from retomada import branch_do, em_andamento, git  # noqa: E402
 from retomada import le as le_plano  # noqa: E402
 
@@ -287,7 +288,7 @@ def pedido_ao_gerente(nome, args):
         if i is None:
             return None
         args = args[i + 1:]
-    return opcoes(args, {"--base", "--teto"})[1]
+    return opcoes(args, {"--base", "--budget"})[1]
 
 
 def pedido_de_abrir(soltos):
@@ -345,7 +346,7 @@ def acoes(comando, ps, pasta):
                             "corpo": marcas.get("--body-file"),
                             "simples": None if outro else cabeca})
         elif (soltos := pedido_ao_gerente(nome, args)) is not None:
-            if "abrir-hello" in soltos:  # em qualquer posição: antes dele cabem valores de opção (`--fila a`)
+            if "abrir-hello" in soltos:  # em qualquer posição: antes dele cabem valores de opção (`--queue a`)
                 achadas.append({"tipo": "abrir-hello", "pasta": pasta})
             elif tarefa := pedido_de_abrir(soltos):
                 achadas.append({"tipo": "abrir", "pasta": pasta, "tarefa": tarefa})
@@ -402,7 +403,7 @@ def confere(acao, tarefa, ramo, plano, limite):
 
 def marca_do_abrir(comum, tarefa):
     """Onde o portão anota que viu o pedido de abrir; o gerente lê a anotação e a apaga."""
-    return Path(comum) / "gateflow" / f"abrir-{tarefa}.json"
+    return pasta_do_git(comum) / f"abrir-{tarefa}.json"
 
 
 def le_objeto(arquivo):
@@ -416,9 +417,9 @@ def le_objeto(arquivo):
 def estado_da_tarefa(comum, n):
     """(tarefa no estado do gerente, pasta da fila) da fila que abriu `n`: a com escopo primeiro. None sem
     fila no repositório; KeyError quando nenhuma fila abriu a tarefa."""
-    pastas = sorted(p.parent for p in (Path(comum) / "gateflow" / "filas").glob("*/gerente.json"))
-    if not pastas and (Path(comum) / "gateflow" / "gerente.json").is_file():
-        pastas.append(Path(comum) / "gateflow")  # a fila única da versão anterior, ainda não migrada
+    pastas = sorted(p.parent for p in (pasta_do_git(comum) / "filas").glob("*/gerente.json"))
+    if not pastas and (pasta_do_git(comum) / "gerente.json").is_file():
+        pastas.append(pasta_do_git(comum))  # a fila única da versão anterior, ainda não migrada
     if not pastas:
         return None
     achadas = []
@@ -473,7 +474,7 @@ def decide(entrada):
     limite = time.monotonic() + PRAZO
     pasta = Path(entrada.get("cwd") or os.getcwd())
     # a tarefa, a branch e a base que o dev liberou pela fila (`:` não cabe em nome de branch)
-    liberada = os.environ.get("GATEFLOW_ENVIO", "").strip().split(":")
+    liberada = os.environ.get("YUNI_SEND", "").strip().split(":")
     respostas = {}
     anotacoes = []  # o que o `abrir` anota, e só se a linha inteira for à pergunta
     achadas = acoes(comando, ferramenta == "PowerShell", pasta)
@@ -527,7 +528,7 @@ def decide(entrada):
         for arquivo, visto in anotacoes:
             with contextlib.suppress(OSError):  # sem a anotação, o gerente recusa o `abrir`
                 arquivo.write_text(json.dumps(visto), encoding="utf-8")
-    texto = "gateflow: " + "\n".join(respostas[decisao])
+    texto = "yuni: " + "\n".join(respostas[decisao])
     if decisao == "deny":
         texto += "\nResolva o que falta. Não contorne nem desligue o portão: pular é decisão do dev."
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decisao,
@@ -535,7 +536,7 @@ def decide(entrada):
 
 
 def principal():
-    if os.environ.get("GATEFLOW_PORTOES", "").strip() == "0":
+    if os.environ.get("YUNI_GATES", "").strip() == "0":
         return
     resposta = decide(json.loads(sys.stdin.buffer.read().decode("utf-8-sig", "replace")))
     if resposta:

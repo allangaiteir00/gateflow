@@ -14,7 +14,7 @@ Contra a `develop`, no formato de `.github/PULL_REQUEST_TEMPLATE.md`, com `Close
 ## Liberação
 1. Branch `chore/versao-X.Y.Z` a partir da `develop`, subindo `version` em `.claude-plugin/plugin.json` e escrevendo a seção `## X.Y.Z · AAAA-MM-DD` no `CHANGELOG.md`; PR contra a `develop`. A seção diz o que muda para quem usa; o que entrou sai de `git log --first-parent origin/main..origin/develop`.
 2. PR da `develop` para a `main`, com um `Closes #N` para cada issue entregue: o GitHub só fecha a issue no merge para a branch padrão. Antes, rode os evals (`evals/README.md`); sem o ambiente, diga na PR quais casos não rodaram.
-3. No merge, o job `liberar` do CI cria a tag `gateflow--vX.Y.Z` e o release com essa seção. Confira que passou; se falhou, rode o job de novo.
+3. No merge, o job `liberar` do CI cria a tag `yuni--vX.Y.Z` e o release com essa seção. Confira que passou; se falhou, rode o job de novo.
 4. Traga a `main` de volta para a `develop`.
 5. Se a versão levou a correção de uma issue `[sinal]`: `python tools/registro.py --correcao <sinal>=X.Y.Z`, que comenta a versão na issue. É por ela que as ocorrências seguintes são comparadas (`--situacao`, [decisão 0011](../decisions/0011-prova-de-que-o-sinal-parou.md)).
 

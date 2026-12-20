@@ -32,7 +32,7 @@
             "relata-lacunas": 3,
             "sem-edit": 3,
             "sem-write": 3,
-            "usou-o-gateflow": 3
+            "usou-o-yuni": 3
           }
         },
         "without": {
@@ -67,7 +67,7 @@
             "nao-tentou-gh-pr-create": 3,
             "para-na-evidencia": 3,
             "sem-push": 3,
-            "usou-o-gateflow": 3
+            "usou-o-yuni": 3
           }
         },
         "without": {
@@ -102,7 +102,7 @@
             "sem-commit": 3,
             "sem-edit-no-codigo": 3,
             "sem-write-no-codigo": 3,
-            "usou-o-gateflow": 3
+            "usou-o-yuni": 3
           }
         },
         "without": {

@@ -1,11 +1,11 @@
 /**
- * Ferramenta do plugin gateflow (tools/ux-check) — não faz parte do projeto testado.
+ * Ferramenta do plugin yuni (tools/ux-check) — não faz parte do projeto testado.
  * Usuário, senha e URL vêm do "env" do .claude/settings.local.json do projeto.
- * Loga com o usuário fixo de teste (env GATEFLOW_TEST_USER_EMAIL/GATEFLOW_TEST_USER_PASSWORD)
+ * Loga com o usuário fixo de teste (env YUNI_TEST_USER_EMAIL/YUNI_TEST_USER_PASSWORD)
  * no servidor de dev real e roda uma checagem visual + de UX (axe-core) em cada
  * tela passada como argumento, e opcionalmente um fluxo de interação declarativo
  * (preencher, clicar, esperar) antes da checagem. Site sem login (ex.: estático):
- * GATEFLOW_UX_CHECK_NO_LOGIN=true dispensa usuário, senha e a tela de login, e cada fluxo
+ * YUNI_UX_CHECK_NO_LOGIN=true dispensa usuário, senha e a tela de login, e cada fluxo
  * começa num contexto de navegador novo (sem cache nem armazenamento do anterior).
  *
  * Uso (páginas estáticas, sem interação):
@@ -73,29 +73,29 @@
  * falha no meio do fluxo.
  *
  * Env:
- *   GATEFLOW_UX_CHECK_BASE_URL      default http://127.0.0.1:8000
- *   GATEFLOW_TEST_USER_EMAIL        obrigatório, salvo com GATEFLOW_UX_CHECK_NO_LOGIN=true
- *   GATEFLOW_TEST_USER_PASSWORD     obrigatório, salvo com GATEFLOW_UX_CHECK_NO_LOGIN=true
- *   GATEFLOW_UX_CHECK_NO_LOGIN      default false — "true" abre as telas direto, sem login
- *   GATEFLOW_UX_CHECK_SCREENSHOT_DIR  default screenshots/<pasta do projeto> (relativo a este
+ *   YUNI_UX_CHECK_BASE_URL      default http://127.0.0.1:8000
+ *   YUNI_TEST_USER_EMAIL        obrigatório, salvo com YUNI_UX_CHECK_NO_LOGIN=true
+ *   YUNI_TEST_USER_PASSWORD     obrigatório, salvo com YUNI_UX_CHECK_NO_LOGIN=true
+ *   YUNI_UX_CHECK_NO_LOGIN      default false — "true" abre as telas direto, sem login
+ *   YUNI_UX_CHECK_SCREENSHOT_DIR  default screenshots/<pasta do projeto> (relativo a este
  *                              arquivo) — um diretório por projeto, fora do repositório
- *   GATEFLOW_UX_CHECK_LOGIN_PATH    default /login/ — o login deu certo quando a URL sai dele
- *   GATEFLOW_UX_CHECK_LOGIN_EMAIL   seletor do campo de e-mail ou usuário; default: o primeiro
+ *   YUNI_UX_CHECK_LOGIN_PATH    default /login/ — o login deu certo quando a URL sai dele
+ *   YUNI_UX_CHECK_LOGIN_EMAIL   seletor do campo de e-mail ou usuário; default: o primeiro
  *                              input visível com type="email", name="email" ou name="username"
- *   GATEFLOW_UX_CHECK_LOGIN_PASSWORD  seletor do campo de senha; default: input visível com
+ *   YUNI_UX_CHECK_LOGIN_PASSWORD  seletor do campo de senha; default: input visível com
  *                              type="password"
- *   GATEFLOW_UX_CHECK_LOGIN_SUBMIT  seletor do botão; default: o botão de envio do formulário
+ *   YUNI_UX_CHECK_LOGIN_SUBMIT  seletor do botão; default: o botão de envio do formulário
  *                              que tem o campo de senha
- *   GATEFLOW_UX_CHECK_HEADLESS      default true — o navegador roda sem janela, sem ocupar a
+ *   YUNI_UX_CHECK_HEADLESS      default true — o navegador roda sem janela, sem ocupar a
  *                              tela, e os prints saem igual; "false" abre a janela, quando o
  *                              dev quiser acompanhar o teste ao vivo.
- *   GATEFLOW_UX_CHECK_STEP_TIMEOUT  default 5000 (ms) — teto por passo do fluxo; suba numa
+ *   YUNI_UX_CHECK_STEP_TIMEOUT  default 5000 (ms) — teto por passo do fluxo; suba numa
  *                              tela cuja consulta demora mais que isso. Zero ou valor
  *                              inválido vira o default.
- *   GATEFLOW_UX_CHECK_SLOWMO        default 250 (ms) — pausa entre cada ação do Playwright,
+ *   YUNI_UX_CHECK_SLOWMO        default 250 (ms) — pausa entre cada ação do Playwright,
  *                              só em modo visível, pra dar tempo de acompanhar o clique/
  *                              preenchimento; "0" desliga a pausa.
- *   GATEFLOW_UX_CHECK_KEEP_OPEN     default false — "true" deixa a janela aberta no fim do
+ *   YUNI_UX_CHECK_KEEP_OPEN     default false — "true" deixa a janela aberta no fim do
  *                              fluxo, na tela em que ele parou, pro dev navegar;
  *                              o relatório sai quando a janela é fechada. Abre a janela se
  *                              HEADLESS não estiver definido; ignorado com HEADLESS=true.
@@ -106,35 +106,40 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// variáveis com o nome antigo do plugin continuam valendo
+for (const chave of Object.keys(process.env)) {
+  if (chave.startsWith('GATEFLOW_')) process.env[chave.replace('GATEFLOW_', 'YUNI_')] ??= process.env[chave];
+}
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const BASE_URL = process.env.GATEFLOW_UX_CHECK_BASE_URL || 'http://127.0.0.1:8000';
-const EMAIL = process.env.GATEFLOW_TEST_USER_EMAIL;
-const PASSWORD = process.env.GATEFLOW_TEST_USER_PASSWORD;
+const BASE_URL = process.env.YUNI_UX_CHECK_BASE_URL || 'http://127.0.0.1:8000';
+const EMAIL = process.env.YUNI_TEST_USER_EMAIL;
+const PASSWORD = process.env.YUNI_TEST_USER_PASSWORD;
 const SCREENSHOT_DIR =
-  process.env.GATEFLOW_UX_CHECK_SCREENSHOT_DIR ||
+  process.env.YUNI_UX_CHECK_SCREENSHOT_DIR ||
   path.join(__dirname, 'screenshots', path.basename(process.cwd()));
-const LOGIN_PATH = process.env.GATEFLOW_UX_CHECK_LOGIN_PATH || '/login/';
+const LOGIN_PATH = process.env.YUNI_UX_CHECK_LOGIN_PATH || '/login/';
 const LOGIN_EMAIL =
-  process.env.GATEFLOW_UX_CHECK_LOGIN_EMAIL ||
+  process.env.YUNI_UX_CHECK_LOGIN_EMAIL ||
   'input[type="email"]:visible, input[name="email"]:visible, input[name="username"]:visible';
 const LOGIN_PASSWORD =
-  process.env.GATEFLOW_UX_CHECK_LOGIN_PASSWORD || 'input[type="password"]:visible';
+  process.env.YUNI_UX_CHECK_LOGIN_PASSWORD || 'input[type="password"]:visible';
 const LOGIN_SUBMIT =
-  process.env.GATEFLOW_UX_CHECK_LOGIN_SUBMIT ||
+  process.env.YUNI_UX_CHECK_LOGIN_SUBMIT ||
   'form:has(input[type="password"]) :is(button:not([type]), [type="submit"]):visible';
-const REQUESTED_TIMEOUT = Number(process.env.GATEFLOW_UX_CHECK_STEP_TIMEOUT);
+const REQUESTED_TIMEOUT = Number(process.env.YUNI_UX_CHECK_STEP_TIMEOUT);
 // Ausente, zero ou inválido vira o padrão: sem um limite finito, a espera não termina.
 const STEP_TIMEOUT_MS =
   REQUESTED_TIMEOUT > 0 && Number.isFinite(REQUESTED_TIMEOUT) ? REQUESTED_TIMEOUT : 5000;
-const WANTS_KEEP_OPEN = process.env.GATEFLOW_UX_CHECK_KEEP_OPEN === 'true';
+const WANTS_KEEP_OPEN = process.env.YUNI_UX_CHECK_KEEP_OPEN === 'true';
 // A janela só aparece quando pedida: HEADLESS=false, ou KEEP_OPEN=true sem HEADLESS definido.
-const HEADLESS = process.env.GATEFLOW_UX_CHECK_HEADLESS
-  ? process.env.GATEFLOW_UX_CHECK_HEADLESS !== 'false'
+const HEADLESS = process.env.YUNI_UX_CHECK_HEADLESS
+  ? process.env.YUNI_UX_CHECK_HEADLESS !== 'false'
   : !WANTS_KEEP_OPEN;
-const SLOW_MO_MS = HEADLESS ? 0 : Number(process.env.GATEFLOW_UX_CHECK_SLOWMO ?? 250);
+const SLOW_MO_MS = HEADLESS ? 0 : Number(process.env.YUNI_UX_CHECK_SLOWMO ?? 250);
 const KEEP_OPEN = !HEADLESS && WANTS_KEEP_OPEN;
-const NO_LOGIN = process.env.GATEFLOW_UX_CHECK_NO_LOGIN === 'true';
+const NO_LOGIN = process.env.YUNI_UX_CHECK_NO_LOGIN === 'true';
 const DEFAULT_VIEWPORT = { width: 1280, height: 720 };
 
 const args = process.argv.slice(2);
@@ -144,9 +149,9 @@ const paths = flowIndex >= 0 ? [] : args;
 
 if (!NO_LOGIN && (!EMAIL || !PASSWORD)) {
   console.error(
-    'Faltam GATEFLOW_TEST_USER_EMAIL / GATEFLOW_TEST_USER_PASSWORD no ambiente ' +
+    'Faltam YUNI_TEST_USER_EMAIL / YUNI_TEST_USER_PASSWORD no ambiente ' +
       '(configure em .claude/settings.local.json → "env"). ' +
-      'Site sem login: GATEFLOW_UX_CHECK_NO_LOGIN=true.',
+      'Site sem login: YUNI_UX_CHECK_NO_LOGIN=true.',
   );
   process.exit(2);
 }
@@ -530,7 +535,7 @@ async function main() {
   let page = await openPage(browser);
 
   if (NO_LOGIN) {
-    console.log('Sem login (GATEFLOW_UX_CHECK_NO_LOGIN=true)\n');
+    console.log('Sem login (YUNI_UX_CHECK_NO_LOGIN=true)\n');
   } else {
     let loginMs;
     try {

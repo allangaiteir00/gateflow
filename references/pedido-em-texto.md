@@ -1,6 +1,6 @@
 # Pedido em texto, sem issue nem arquivo de tarefa
 
-`<RAIZ>` = pasta do plugin gateflow, informada no comando `start`.
+`<RAIZ>` = pasta do plugin Yuni, informada no comando `task`.
 
 - **Claro** (dá para escrever objetivo e critérios de aceite sem decidir nada pelo dev): sem perguntas nem parada nova. O rascunho da tarefa vai com o plano, e a pergunta vira "crio a tarefa e implemento?"; esse sim vale pelo "implemento?", sem novo plano nem nova pergunta.
 - **Vago:** até três perguntas, de uma vez, só do que muda os critérios e o repositório não responde. Com a resposta, mostre o rascunho, pergunte "crio?" e **pare**.

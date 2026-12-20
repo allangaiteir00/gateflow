@@ -1,13 +1,13 @@
 ---
 user-invocable: false
 name: evidence
-description: "[Gateflow] Monta a evidência de uma issue implementada — um RESUMO.md em temp/ que conta o que foi feito, mostra as telas que ajudam a entender e explica os desvios — para o dev ler e decidir se a PR abre. Não abre PR, não posta nada."
+description: "[Yuni] Monta a evidência de uma issue implementada — um RESUMO.md em temp/ que conta o que foi feito, mostra as telas que ajudam a entender e explica os desvios — para o dev ler e decidir se a PR abre. Não abre PR, não posta nada."
 argument-hint: "[número da issue — vazio usa a issue da branch atual]"
 ---
 
 > **Antes de começar** leia `${CLAUDE_PLUGIN_ROOT}/references/rules.md`; onde divergir deste texto, valem as regras.
 
-> **Plugin gateflow.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `gateflow:` (ex.: `/gateflow:evidence`, agente `gateflow:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
+> **Plugin Yuni.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `yuni:` (ex.: `/yuni:evidence`, agente `yuni:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
 
 
 Monte a evidência do trabalho implementado nesta branch para a issue $ARGUMENTS (sem número:
@@ -178,7 +178,7 @@ python ${CLAUDE_PLUGIN_ROOT}/tools/evidencia_html.py temp/evidencia/evidencia-<i
 
 Ela sai em `temp/evidencia/evidencia-<issue>.html`, fora do que vai para o repositório: entregue o arquivo ao
 dev junto do `RESUMO.md`. Pedido de resumo semanal: `--semana` (`--dias N`). O dev quer outro visual só na
-máquina dele: `--copiar-modelo` (`--do-projeto` para um projeto só) e edite a cópia em `~/.gateflow/modelos/`,
+máquina dele: `--copiar-modelo` (`--do-projeto` para um projeto só) e edite a cópia em `~/.yuni/modelos/`,
 nunca o `references/evidencia.html`.
 
 ## Regras

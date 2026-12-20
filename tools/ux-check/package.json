@@ -1,5 +1,5 @@
 {
-  "name": "gateflow-ux-check",
+  "name": "yuni-ux-check",
   "private": true,
   "description": "Ferramenta local do Claude Code (fora do projeto) para checagem visual/UX de telas alteradas, via Playwright + axe-core.",
   "type": "module",

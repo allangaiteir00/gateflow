@@ -1,18 +1,18 @@
 """Tokens, custo estimado e tempo das conversas de uma entrega. Lê ~/.claude/projects.
 
-  python evaluate.py [--branch NOME | --dia AAAA-MM-DD | --sessao ID] [--projeto TRECHO]...
-                     [--ate AAAA-MM-DDTHH:MM] [--salva]
-  python evaluate.py --onda ID [--ate AAAA-MM-DDTHH:MM] [--salva]
+  python evaluate.py [--branch NOME | --day AAAA-MM-DD | --session ID] [--project TRECHO]...
+                     [--until AAAA-MM-DDTHH:MM] [--salva]
+  python evaluate.py --wave ID [--until AAAA-MM-DDTHH:MM] [--salva]
 
-Exclusões opcionais em ~/.gateflow/exclusoes.json:
+Exclusões opcionais em ~/.yuni/exclusoes.json:
   {"sessoes": ["<id da conversa>"], "intervalos": [{"inicio": "<ISO>", "fim": "<ISO>"}]}
 Com --branch, só entram os eventos dessa branch; os da base (main, master, develop) entram apenas em
 conversa que não passou por outra branch de entrega. A branch provisória de um worktree (claude/<pasta>
 ou worktree-<pasta>), onde o planejamento acontece, conta como a base. O estado de cada evento,
 inclusive dos subagentes, é o do título vigente no horário dele. Conversa copiada em duas pastas conta
 uma vez, e o histórico que uma bifurcação copia fica só com a original.
---branch só conta o projeto da pasta atual, ou o de --projeto (pasta ou trecho do caminho); repetido,
---projeto soma os projetos.
+--branch só conta o projeto da pasta atual, ou o de --project (pasta ou trecho do caminho); repetido,
+--project soma os projetos.
 Tempo: o ativo soma os intervalos de menos de 5 min da conversa principal e das skills isoladas dela
 (context: fork), que a deixam parada; o corrido vai do primeiro ao último evento; a espera pelo dev vai da
 última atividade do agente até a mensagem ou a resposta dele.
@@ -25,8 +25,8 @@ entregue com aquele número na mesma conversa. Rodada é um lote: abre outra a c
 começa depois de outra do lote terminar.
 Comando barrado por hook é o resultado cujo evento traz permissionDecision de recusa com origem hook; o texto do
 resultado não conta, e transcrição sem esse campo não soma.
---ate corta o recorte no horário local; o instante informado ainda entra.
---onda recebe o começo do id da conversa gerenciadora e junta a ela as sessões que ela abriu, e as que essas abriram,
+--until corta o recorte no horário local; o instante informado ainda entra.
+--wave recebe o começo do id da conversa gerenciadora e junta a ela as sessões que ela abriu, e as que essas abriram,
 pelo aviso do app que traz o id da conversa da filha (lido sem o corte). Sem o aviso, a aberta direto é a única
 conversa iniciada pelo app depois do pedido que o traz na primeira mensagem. O que não se acha (sessão na nuvem, por
 exemplo) fica fora, e o relatório diz quantas faltam. A coordenação é o gerenciador a partir do turno da primeira
@@ -39,10 +39,10 @@ dado, o sinal sai "não medido", nunca zero. Erro repetido é a mesma ferramenta
 seguidas vezes, na conversa ou no mesmo subagente: o acerto dela zera a conta, recusa de permissão não é erro e
 resultado sem a chamada gravada não entra. Troca de título é toda chamada de set_session_title, no formato ou não. Conversa de tarefa é a que carregou o comando
 start (antes da 0.17, também a skill implement-issue).
---salva grava o texto em ~/.gateflow/evaluations.md e uma linha JSON em ~/.gateflow/evaluations.jsonl;
-reavaliar o mesmo recorte do mesmo projeto substitui a linha. De branch, num projeto só e sem --ate, grava também a
+--salva grava o texto em ~/.yuni/evaluations.md e uma linha JSON em ~/.yuni/evaluations.jsonl;
+reavaliar o mesmo recorte do mesmo projeto substitui a linha. De branch, num projeto só e sem --until, grava também a
 linha da tarefa no histórico de tamanho, tempo e custo (historico.py). Com sinal disparado e o registro ligado
-(~/.gateflow/registro.json, só de quem mantém o plugin), imprime a linha `Registro de sinais:` com o comando do
+(~/.yuni/registro.json, só de quem mantém o plugin), imprime a linha `Registro de sinais:` com o comando do
 registro.py para esse recorte; sem a configuração, essa linha não sai.
 """
 
@@ -75,7 +75,7 @@ SEM_BRANCH = {"HEAD", None, ""}
 BASES = {"main", "master", "develop"} | SEM_BRANCH
 # texto que o próprio plugin carrega na conversa: o caminho da instalação traz a versão
 CARREGADO = re.compile(r"(?:^Base directory for this skill: |Pasta do plugin: `)[^`\n]*?"
-                       r"plugins[\\/]cache[\\/][^\\/`\n]+[\\/]gateflow[\\/](\d+\.\d+\.\d+)")
+                       r"plugins[\\/]cache[\\/][^\\/`\n]+[\\/](?:yuni|gateflow)[\\/](\d+\.\d+\.\d+)")
 # o que o comando start carrega (e a skill implement-issue carregava, nas conversas antigas): conduz uma tarefa
 DE_TAREFA = re.compile(r"Pasta do plugin: `|^Base directory for this skill: [^\n]*[\\/]skills[\\/]implement-issue\s*$",
                        re.M)
@@ -112,25 +112,25 @@ LINHA_DE_DECISAO = re.compile(r"DECISÃO \d+\.\d+: (?:aceito|descartado) · \S.*
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--branch")
-ap.add_argument("--dia")
-ap.add_argument("--projeto", action="append")
-ap.add_argument("--sessao")
-ap.add_argument("--onda")
-ap.add_argument("--ate")
+ap.add_argument("--day", dest="dia")
+ap.add_argument("--project", dest="projeto", action="append")
+ap.add_argument("--session", dest="sessao")
+ap.add_argument("--wave", dest="onda")
+ap.add_argument("--until", dest="ate")
 ap.add_argument("--salva", action="store_true")
 a = ap.parse_args()
 if a.onda is not None and (a.branch or a.dia or a.sessao or a.projeto):
-    sys.exit("--onda não combina com --branch, --dia, --sessao nem --projeto")
+    sys.exit("--wave não combina com --branch, --day, --session nem --project")
 if a.onda == "":
-    sys.exit("--onda: informe o começo do id da conversa gerenciadora")
+    sys.exit("--wave: informe o começo do id da conversa gerenciadora")
 try:
     ATE = datetime.strptime(a.ate, "%Y-%m-%dT%H:%M").astimezone() if a.ate is not None else None
 except ValueError:
-    sys.exit("--ate: use AAAA-MM-DDTHH:MM, na hora local")
+    sys.exit("--until: use AAAA-MM-DDTHH:MM, na hora local")
 if not (a.branch or a.dia or a.sessao or a.onda):
     a.branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
     if a.branch in ("", "main", "master", "develop"):
-        sys.exit("na branch base: informe --branch, --dia, --sessao ou --onda")
+        sys.exit("na branch base: informe --branch, --day, --session ou --wave")
 if a.dia and not (a.projeto or a.branch):
     a.projeto = [Path.cwd().name]
 
@@ -142,7 +142,7 @@ def hora(s):
         return None
 
 
-ARQ_EXCLUSOES = Path.home() / ".gateflow/exclusoes.json"
+ARQ_EXCLUSOES = Path.home() / ".yuni/exclusoes.json"
 exclusoes = json.loads(ARQ_EXCLUSOES.read_text(encoding="utf-8")) if ARQ_EXCLUSOES.is_file() else {}
 SESSOES_FORA = {str(s)[:8] for s in exclusoes.get("sessoes", [])}
 INTERVALOS_FORA = [(hora(i["inicio"]), hora(i["fim"])) for i in exclusoes.get("intervalos", [])]
@@ -216,15 +216,15 @@ def pastas_do_projeto(pedido):
         onde = Path(caminho).resolve()
         raizes = raizes_git(onde)
         if not (raizes or pedido):
-            sys.exit("fora de um repositório: informe --projeto")
+            sys.exit("fora de um repositório: informe --project")
         return raizes or [str(onde)]
     trecho = pedido.replace("\\", "/").casefold()
     achadas = topos((raizes_git(c) or [c])[0] for c in pastas_da_branch()
                     if trecho in limpa(c).casefold() and not sem_repositorio(c))
     if not achadas:
-        sys.exit(f"--projeto {pedido}: nenhuma pasta com a branch {a.branch}")
+        sys.exit(f"--project {pedido}: nenhuma pasta com a branch {a.branch}")
     if len(achadas) > 1:
-        sys.exit(f"--projeto {pedido}: mais de um projeto, informe o caminho: {', '.join(achadas)}")
+        sys.exit(f"--project {pedido}: mais de um projeto, informe o caminho: {', '.join(achadas)}")
     return raizes_git(achadas[0]) or achadas
 
 
@@ -357,11 +357,11 @@ def sessoes_da_onda(comeco):
         arquivos[f.stem].append(f)
     achadas = sorted(s for s in arquivos if s.startswith(comeco))
     if len(achadas) != 1:
-        sys.exit(f"--onda {comeco}: " + (f"mais de uma conversa: {', '.join(achadas)}" if achadas
+        sys.exit(f"--wave {comeco}: " + (f"mais de uma conversa: {', '.join(achadas)}" if achadas
                                          else "nenhuma conversa com esse id"))
     gerenciador = achadas[0]
     if gerenciador[:8] in SESSOES_FORA:
-        sys.exit(f"--onda {comeco}: a conversa está nas exclusões de {ARQ_EXCLUSOES.name}")
+        sys.exit(f"--wave {comeco}: a conversa está nas exclusões de {ARQ_EXCLUSOES.name}")
     onda, fila, abertas, ligadas = {gerenciador}, [gerenciador], set(), set()
     pedidas = {}  # sessão aberta direto: horário e texto do pedido
     while fila:
@@ -838,7 +838,7 @@ for sessao, arquivos in sorted(grupos.items(), key=ordem):
                        "marcas": len(compactacoes),
                        "resumos": lido["resumos"], "versoes": sorted(desta["versoes"])}})
 
-aviso = (f"A branch também aparece fora do projeto, sem contar: {', '.join(topos(alheias))} (--projeto <pasta>)."
+aviso = (f"A branch também aparece fora do projeto, sem contar: {', '.join(topos(alheias))} (--project <pasta>)."
          if alheias else "")
 if not por_conversa:
     sys.exit("nenhuma conversa encontrada"
@@ -901,7 +901,7 @@ def coordenacao():
     turnos = turnos_de(do_gerenciador, recusadas)
     primeiro = next((i for i, x in enumerate(turnos) if x["abriu"]), None)
     if not dele or primeiro is None:
-        sys.exit(f"--onda {a.onda}: a conversa não abriu sessão no recorte")
+        sys.exit(f"--wave {a.onda}: a conversa não abriu sessão no recorte")
     inicios = [x["quando"] for x in turnos]
     antes, depois = [], []
     # por horário, para o custo dos subagentes cair no turno em que rodaram
@@ -1073,7 +1073,7 @@ def medidas(s):
 
 
 if a.salva:
-    destino = Path.home() / ".gateflow/evaluations.md"
+    destino = Path.home() / ".yuni/evaluations.md"
     destino.parent.mkdir(parents=True, exist_ok=True)
     with destino.open("a", encoding="utf-8") as fh:
         fh.write(texto + "\n\n")
@@ -1124,7 +1124,7 @@ if a.salva:
     # a tarefa é a branch inteira num projeto só: o recorte cortado ou somado não é o tamanho dela
     if a.branch and len(PROJETOS) == 1 and not corte:
         try:
-            print("Histórico da tarefa (~/.gateflow/historico.jsonl): "
+            print("Histórico da tarefa (~/.yuni/historico.jsonl): "
                   + resumo(registra(PROJETOS[0], a.branch, registro)))
         except (OSError, ValueError, KeyError, TypeError) as erro:
             # a avaliação já foi salva: a falha do histórico não a derruba

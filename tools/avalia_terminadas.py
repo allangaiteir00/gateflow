@@ -6,10 +6,10 @@ Tarefa é o plano fora do git (temp/plano-*.md de cada worktree) com `Branch` e 
 velho, a transcrição pode já ter sido apagada. Terminada é a que tem o Estado concluído, a que a fila guardou ao
 limpar o worktree entregue (temp/fila/<n>/temp/ da pasta principal) ou a de PR aberta (🟣 🟡 🟠 🟢) cuja branch já
 está na base que o repositório conhece, sem `git fetch`. Já avaliada é a que tem linha de branch no
-~/.gateflow/evaluations.jsonl com a branch e a pasta principal do projeto na chave.
+~/.yuni/evaluations.jsonl com a branch e a pasta principal do projeto na chave.
 Roda `evaluate.py --salva` por tarefa, uma por vez, com prazo. A linha gravada leva os `sinais`. Com o registro
-ligado (~/.gateflow/registro.json, só de quem mantém o plugin), roda o registro.py desse recorte, com as proteções
-dele e sem classificar: o sinal novo com regra fica pendente lá. Sem o arquivo, nada sai da máquina. Sem linha gravada a tarefa não fica avaliada: a tentativa é contada em ~/.gateflow/avaliacao-no-inicio.json
+ligado (~/.yuni/registro.json, só de quem mantém o plugin), roda o registro.py desse recorte, com as proteções
+dele e sem classificar: o sinal novo com regra fica pendente lá. Sem o arquivo, nada sai da máquina. Sem linha gravada a tarefa não fica avaliada: a tentativa é contada em ~/.yuni/avaliacao-no-inicio.json
 e, no limite, ela deixa de ser tentada. Uma trava deixa um só destes rodando, porque o `--salva` regrava o arquivo
 inteiro. Não imprime nada, e o código de saída é sempre 0.
 """
@@ -150,7 +150,7 @@ def grava(arquivo, dados):
 
 
 def principal():
-    casa = Path.home() / ".gateflow"
+    casa = Path.home() / ".yuni"
     onde, branches = terminadas(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
     if not branches:
         return
@@ -174,7 +174,7 @@ def principal():
             try:
                 # fora da pasta do projeto, para não a segurar; -E e -s: nada do ambiente entra na importação
                 subprocess.run([sys.executable, "-E", "-s", str(AQUI / "evaluate.py"), f"--branch={branch}",
-                                f"--projeto={onde.as_posix()}", "--salva"], cwd=AQUI, timeout=PRAZO,
+                                f"--project={onde.as_posix()}", "--salva"], cwd=AQUI, timeout=PRAZO,
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 quando = avaliadas(casa / "evaluations.jsonl").get((branch, nome))
                 if isinstance(quando, str) and (casa / "registro.json").is_file():

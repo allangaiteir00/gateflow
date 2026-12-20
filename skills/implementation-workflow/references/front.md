@@ -1,4 +1,4 @@
-> `<RAIZ>` = pasta do plugin gateflow, informada na skill que mandou ler este arquivo.
+> `<RAIZ>` = pasta do plugin Yuni, informada na skill que mandou ler este arquivo.
 
 # Referência: issue que toca front (UX, QA, iteração visual, prints)
 
@@ -42,8 +42,8 @@ fluxo; `action` inventada não existe. **Clique no `<label>`, não no `<input>`*
 rádio for estilizado: o input fica invisível e o clique é recusado.
 
 O navegador roda **sem janela** por padrão, para não ocupar a tela do dev, e os prints saem igual.
-Só com o pedido do dev abra a janela (`GATEFLOW_UX_CHECK_HEADLESS=false`, com pausa de
-`GATEFLOW_UX_CHECK_SLOWMO=250` entre as ações).
+Só com o pedido do dev abra a janela (`YUNI_UX_CHECK_HEADLESS=false`, com pausa de
+`YUNI_UX_CHECK_SLOWMO=250` entre as ações).
 
 **Continua proibido:** instalar outro Playwright, banco descartável, script ad hoc, qualquer usuário
 além do fixo. Se a tela exigir permissão que o usuário fixo não tem, **pare e pergunte**.

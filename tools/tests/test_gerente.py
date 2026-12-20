@@ -36,7 +36,7 @@ sessao = args[args.index("--resume" if "--resume" in args else "--session-id") +
 registro = Path(os.environ["FALSO_REGISTRO"])
 abertas = json.loads(registro.read_text(encoding="utf-8"))["abertas"] if registro.exists() else {}
 chamada = {"pasta": pasta.name, "args": args, "pedido": pedido, "sessao": sessao,
-           "reservada": sessao in abertas.values(), "envio": os.environ.get("GATEFLOW_ENVIO")}
+           "reservada": sessao in abertas.values(), "envio": os.environ.get("YUNI_SEND")}
 feitas = len(list(dados.glob(f"chamada-{pasta.name}-*.json")))
 (dados / f"chamada-{pasta.name}-{feitas + 1}.json").write_text(json.dumps(chamada), encoding="utf-8")
 roteiro = dados / f"{pasta.name}.json"
@@ -74,13 +74,13 @@ class CasoGerente(CasoFila):
         (self.falso / "claude.py").write_text(CLAUDE_FALSO, encoding="utf-8")
         config = self.casa / ".claude"
         (config / "sessions").mkdir(parents=True)
-        self.registro = self.raiz / ".git" / "gateflow" / "filas" / "1" / "fila.json"
+        self.registro = self.raiz / ".git" / "yuni" / "filas" / "1" / "fila.json"
         ambiente = mock.patch.dict(os.environ, {
             "CLAUDE_CODE_EXECPATH": FALSO, "CLAUDE_CONFIG_DIR": str(config),
             "FALSO_DIR": str(self.falso), "FALSO_REGISTRO": str(self.registro)})
         ambiente.start()
         self.addCleanup(ambiente.stop)
-        for herdada in ("GATEFLOW_ENVIO", "GATEFLOW_PORTOES"):  # o `stop` as devolve
+        for herdada in ("YUNI_SEND", "YUNI_GATES"):  # o `stop` as devolve
             os.environ.pop(herdada, None)
         self.filhos = []
         self.ao_dormir = []
@@ -111,7 +111,7 @@ class CasoGerente(CasoFila):
         return self.claude_no_path if nome == "claude" else WHICH_REAL(nome, *args, **kwargs)
 
     def grava_estado(self, dados):
-        (self.raiz / ".git" / "gateflow" / "filas" / "1" / "gerente.json").write_text(json.dumps(dados), encoding="utf-8")
+        (self.raiz / ".git" / "yuni" / "filas" / "1" / "gerente.json").write_text(json.dumps(dados), encoding="utf-8")
 
     def fila_gravada(self):
         return json.loads(self.registro.read_text(encoding="utf-8"))
@@ -174,7 +174,7 @@ class CasoGerente(CasoFila):
         return [json.loads(a.read_text(encoding="utf-8")) for a in arquivos]
 
     def estado(self):
-        return json.loads((self.raiz / ".git" / "gateflow" / "filas" / "1" / "gerente.json").read_text(encoding="utf-8"))
+        return json.loads((self.raiz / ".git" / "yuni" / "filas" / "1" / "gerente.json").read_text(encoding="utf-8"))
 
     def pasta(self, n):
         return self.raiz / ".claude" / "worktrees" / f"fila-{n}"
@@ -190,7 +190,7 @@ class CasoGerente(CasoFila):
         """A anotação que o portão grava ao perguntar ao dev sobre a parada atual da tarefa."""
         tarefa = self.estado()["tarefas"][str(n)]
         visto = {"sessao": tarefa["sessao"], "turno": tarefa["turnos"][-1]["k"], "ramo": f"feat/{n}-algo", **trocas}
-        return self.escreve(self.raiz, f".git/gateflow/abrir-{n}.json", json.dumps(visto))
+        return self.escreve(self.raiz, f".git/yuni/abrir-{n}.json", json.dumps(visto))
 
     def trabalha(self, n):
         """Na pasta da tarefa: branch com um commit, enviado ao remoto."""
@@ -223,7 +223,7 @@ class Abertura(CasoGerente):
         self.assertIn("pronta #2", saida)
         self.assertIn("esperando #3 · espera #2", saida)
         self.assertFalse(self.registro.exists())
-        self.assertFalse((self.raiz / ".git" / "gateflow" / "filas" / "1" / "gerente.json").exists())
+        self.assertFalse((self.raiz / ".git" / "yuni" / "filas" / "1" / "gerente.json").exists())
         self.assertFalse((self.raiz / ".claude").exists())
         self.assertEqual(self.chamadas(), [])
 
@@ -236,7 +236,7 @@ class Abertura(CasoGerente):
     def test_abre_as_prontas_cada_uma_no_seu_worktree_com_a_reserva_gravada(self):
         self.epic(1, 2, 3, 4)
         self.issue(4, "- **Bloqueada por:** #2.")
-        saida = self.gerente("inicia", "1", "--modelo", "sonnet", "--esforco", "low")
+        saida = self.gerente("inicia", "1", "--model", "sonnet", "--effort", "low")
         self.espera_turnos()
         self.assertIn("rodando: #2, #3", saida)
         self.assertIn("esperando #4 · espera #2", saida)
@@ -245,7 +245,7 @@ class Abertura(CasoGerente):
         for n in (2, 3):
             (chamada,) = self.chamadas(f"fila-{n}")
             self.assertTrue(chamada["reservada"], "o processo abriu antes de a sessão ir para o registro")
-            self.assertTrue(chamada["pedido"].startswith(f"/gateflow:start {n}\n"), chamada["pedido"])
+            self.assertTrue(chamada["pedido"].startswith(f"/yuni:task {n}\n"), chamada["pedido"])
             args = " ".join(chamada["args"])
             for trecho in ("-p --output-format stream-json --verbose", "--permission-mode auto",
                            "--max-budget-usd 15.00", f"--session-id {chamada['sessao']}", "--model sonnet",
@@ -264,7 +264,7 @@ class Abertura(CasoGerente):
         args = chamada["args"]
         self.assertEqual(args[args.index("--plugin-dir") + 1], str(self.falso))
         trocados = json.loads(args[args.index("--settings") + 1])["enabledPlugins"]
-        self.assertEqual(trocados, {"gateflow@gateflow": False, "gateflow@inline": True})
+        self.assertEqual(trocados, {"yuni@yuni": False, "gateflow@gateflow": False, "yuni@inline": True})
 
     def test_temp_nao_ignorado_pelo_projeto_vai_para_o_exclude_da_raiz(self):
         self.escreve(self.raiz, ".gitignore", "")
@@ -286,7 +286,7 @@ class Abertura(CasoGerente):
         self.espera_turnos()
         dados = self.estado()
         dados["tarefas"]["2"]["turnos"] = []  # como se o programa tivesse caído antes de abrir o processo
-        arquivo = self.raiz / ".git" / "gateflow" / "filas" / "1" / "gerente.json"
+        arquivo = self.raiz / ".git" / "yuni" / "filas" / "1" / "gerente.json"
         arquivo.write_text(json.dumps(dados), encoding="utf-8")
         self.assertNotIn("não chegou a abrir", self.gerente("acompanha"))
         self.adiante += 61
@@ -323,7 +323,7 @@ class Abertura(CasoGerente):
 
     def test_um_acompanhamento_por_vez(self):
         self.abre(2)
-        arquivo = self.raiz / ".git" / "gateflow" / "filas" / "1" / "gerente.json"
+        arquivo = self.raiz / ".git" / "yuni" / "filas" / "1" / "gerente.json"
         dados = self.estado()
         pai = os.getppid()
         dados["espera"] = {"pid": pai, "batida": time.time()}
@@ -349,11 +349,11 @@ class Abertura(CasoGerente):
 
     def test_opcoes_da_fila_gravada_ficam_quando_nao_sao_pedidas(self):
         self.epic(1, 2)
-        self.gerente("inicia", "1", "--teto", "3", "--modelo", "sonnet")
+        self.gerente("inicia", "1", "--budget", "3", "--model", "sonnet")
         self.espera_turnos()
         saida = self.gerente("inicia", "1")
         self.assertIn("mantido da fila gravada: teto US$ 3,00, modelo sonnet", saida)
-        self.gerente("inicia", "1", "--modelo", "haiku")
+        self.gerente("inicia", "1", "--model", "haiku")
         opcoes = self.estado()["opcoes"]
         self.assertEqual((opcoes["teto"], opcoes["modelo"]), (3.0, "haiku"))
 
@@ -402,8 +402,8 @@ class Abertura(CasoGerente):
             with mock.patch.dict(os.environ, {**variaveis, "CLAUDE_CODE_ENTRYPOINT": entrada}):
                 self.assertEqual(set(variaveis) & set(ambiente()), esperadas, entrada)
         for dentro_do_claude in ("1", ""):  # a liberação nunca é herdada
-            with mock.patch.dict(os.environ, {"CLAUDECODE": dentro_do_claude, "GATEFLOW_ENVIO": "2:feat/2-algo"}):
-                self.assertNotIn("GATEFLOW_ENVIO", ambiente())
+            with mock.patch.dict(os.environ, {"CLAUDECODE": dentro_do_claude, "YUNI_SEND": "2:feat/2-algo"}):
+                self.assertNotIn("YUNI_SEND", ambiente())
 
 
 class Paradas(CasoGerente):
@@ -484,7 +484,7 @@ class Paradas(CasoGerente):
         etapas = runpy.run_path(str(TOOLS / "gerente.py"))["ETAPAS_DO_RELATORIO"]
         bloco = modelo.split("```markdown")[1].split("## Etapas")[1].split("##")[0]
         self.assertEqual(re.findall(r"(?m)^- (.+?):", bloco), list(etapas))
-        for quem in ("references/rules.md", "commands/fila.md"):
+        for quem in ("references/rules.md", "commands/queue.md"):
             self.assertIn("references/parada-da-fila.md", (raiz / quem).read_text(encoding="utf-8"), quem)
 
     def test_claude_fora_do_path_sai_com_o_caminho_do_executavel(self):
@@ -575,7 +575,7 @@ class Paradas(CasoGerente):
         self.assertNotIn('parou em "implemento?"', saida)
         self.assertIn("o teto de #3 acabou", self.gerente("responde", "3", "siga", codigo=1))
         self.roteiro("fila-3", custo=16.0)
-        self.gerente("responde", "3", "siga", "--teto", "20")
+        self.gerente("responde", "3", "siga", "--budget", "20")
         self.espera_turnos()
         self.assertIn("5.00", self.chamadas("fila-3")[1]["args"])
 
@@ -1030,7 +1030,7 @@ class PodeAbrir(CasoGerente):
         self.assertIsNone(self.chamadas("fila-3")[-1]["envio"])
 
     def test_a_variavel_de_fora_nao_chega_a_sessao(self):
-        with mock.patch.dict(os.environ, {"GATEFLOW_ENVIO": "2:feat/2-algo"}):
+        with mock.patch.dict(os.environ, {"YUNI_SEND": "2:feat/2-algo"}):
             self.parada()
             self.gerente("responde", "2", "mude")
             self.espera_turnos()
@@ -1119,7 +1119,7 @@ class PodeAbrir(CasoGerente):
     def test_recusa_com_o_portao_desligado(self):
         self.parada()
         self.marca(2)
-        with mock.patch.dict(os.environ, {"GATEFLOW_PORTOES": "0"}):
+        with mock.patch.dict(os.environ, {"YUNI_GATES": "0"}):
             self.recusa_o_abrir("o portão está desligado")
 
     def test_recusa_sem_branch_de_tarefa_no_plano(self):
@@ -1247,11 +1247,11 @@ class AbrirComHello(PodeAbrir):
         self.resposta = hello.CANCELADO
         tarefa = self.estado()["tarefas"]["2"]
         visto = {"sessao": tarefa["sessao"], "turno": tarefa["turnos"][-1]["k"], "ramo": "feat/2-algo"}
-        ambiente = {"GATEFLOW_ENVIO": "2:feat/2-algo:develop", "GATEFLOW_PORTOES": "0", "GATEFLOW_HELLO": "confirmado"}
+        ambiente = {"YUNI_SEND": "2:feat/2-algo:develop", "YUNI_GATES": "0", "YUNI_HELLO": "confirmado"}
         with mock.patch.dict(os.environ, ambiente):
             self.marca(2)
             for nome in ("hello-2.json", "abrir-hello-2.json", "confirmado-2.json"):
-                self.escreve(self.raiz, f".git/gateflow/{nome}", json.dumps({**visto, "resultado": "confirmado"}))
+                self.escreve(self.raiz, f".git/yuni/{nome}", json.dumps({**visto, "resultado": "confirmado"}))
             self.recusa("o Windows Hello não confirmou", janelas=1)
         for opcao in ("--confirmado", "--sim", "--sem-hello", "--hello=confirmado"):
             with self.subTest(opcao):
@@ -1504,7 +1504,7 @@ class DependenteEmPr(CasoGerente):
         self.escreve(self.raiz, "base.txt", "base")
         self.commita(self.raiz, "base nova")
         self.git("push", "-q", "origin", "develop", cwd=self.raiz)
-        saida = self.gerente("inicia", "1", "--limite", "2")
+        saida = self.gerente("inicia", "1", "--limit", "2")
         self.espera_turnos()
         self.assertIn("abri #3", saida)
         pasta = self.pasta(3)
@@ -1683,7 +1683,7 @@ class VariasFilas(CasoGerente):
     FEITO = "## Pendências\n\nNenhuma"
 
     def da_fila(self, nome):
-        return self.raiz / ".git" / "gateflow" / "filas" / nome
+        return self.raiz / ".git" / "yuni" / "filas" / nome
 
     def estado_de(self, nome):
         return json.loads((self.da_fila(nome) / "gerente.json").read_text(encoding="utf-8"))
@@ -1727,7 +1727,7 @@ class VariasFilas(CasoGerente):
         self.assertIn("fila 2: #10 · acompanhamento parado", saida)
         self.assertNotIn("título:", saida)
         self.assertEqual(len(self.chamadas_gh), lidas)  # a lista não lê o GitHub
-        um, dois = self.gerente("--fila", "1"), self.gerente("--fila", "2")
+        um, dois = self.gerente("--queue", "1"), self.gerente("--queue", "2")
         self.assertIn("título: 🟡 · fila 1 · 0/1 concluída(s) · com você #2 (implemento?)", um)
         self.assertIn("título: 🟡 · fila 2 · 0/1 concluída(s) · com você #11 (implemento?)", dois)
         self.assertNotIn("#11", um)
@@ -1739,12 +1739,12 @@ class VariasFilas(CasoGerente):
         dados = self.estado_de("1")
         dados["espera"] = {"pid": os.getppid(), "batida": time.time()}
         (self.da_fila("1") / "gerente.json").write_text(json.dumps(dados), encoding="utf-8")
-        self.assertIn("já há um acompanhamento", self.gerente("acompanha", "--fila", "1", codigo=1))
-        self.assertIn('#11 parou em "implemento?"', self.gerente("acompanha", "--fila", "2"))
+        self.assertIn("já há um acompanhamento", self.gerente("acompanha", "--queue", "1", codigo=1))
+        self.assertIn('#11 parou em "implemento?"', self.gerente("acompanha", "--queue", "2"))
 
     def test_resposta_vai_para_a_fila_da_tarefa_e_nao_muda_a_outra(self):
         antes, _ = self.duas()
-        self.gerente("acompanha", "--fila", "2")
+        self.gerente("acompanha", "--queue", "2")
         self.gerente("responde", "11", "sim")
         self.espera_turnos()
         self.assertEqual(len(self.estado_de("2")["tarefas"]["11"]["turnos"]), 2)
@@ -1762,14 +1762,14 @@ class VariasFilas(CasoGerente):
         self.assertIn("não abri #11", saida)
         self.assertIn("11", self.estado_de("2")["falhas"])
         self.assertEqual(self.foto("1"), antes)
-        self.assertNotIn("#11", self.gerente("--fila", "1"))
+        self.assertNotIn("#11", self.gerente("--queue", "1"))
 
     def test_encerrar_uma_fila_apaga_so_a_dela(self):
         antes, _ = self.duas()
-        self.gerente("acompanha", "--fila", "2")
+        self.gerente("acompanha", "--queue", "2")
         self.entrega(11, self.FEITO)
-        self.gerente("acompanha", "--fila", "2")
-        saida = self.gerente("encerra", "--fila", "2")
+        self.gerente("acompanha", "--queue", "2")
+        saida = self.gerente("encerra", "--queue", "2")
         self.assertIn("título: ✅ · fila 2 · encerrada · 1 entregue(s) · 0 pendência(s)", saida)
         self.assertFalse(self.da_fila("2").exists())
         self.assertEqual(self.foto("1"), antes)
@@ -1790,18 +1790,18 @@ class VariasFilas(CasoGerente):
         self.assertEqual(self.estado_de("2")["tarefas"], {})
         self.assertEqual(sorted(self.estado_de("1")["tarefas"]), ["2", "3"])
         # o comando com o número da tarefa acha a fila que a abriu
-        self.gerente("acompanha", "--fila", "1")
+        self.gerente("acompanha", "--queue", "1")
         self.gerente("responde", "3", "sim")
         self.espera_turnos()
         self.assertEqual(len(self.estado_de("1")["tarefas"]["3"]["turnos"]), 2)
         # entregue, conta como concluída nas duas
         self.entrega(3, self.FEITO)
-        self.assertIn("Fila concluída: 1 entregue(s)", self.gerente("acompanha", "--fila", "2"))
-        self.assertIn("resumo: faltam 1 de 2 · 1 concluída(s)", self.gerente("--fila", "1"))
+        self.assertIn("Fila concluída: 1 entregue(s)", self.gerente("acompanha", "--queue", "2"))
+        self.assertIn("resumo: faltam 1 de 2 · 1 concluída(s)", self.gerente("--queue", "1"))
 
     def test_tarefa_ainda_nao_aberta_espera_a_fila_mais_antiga(self):
         self.epic(1, 2, 3)
-        self.gerente("inicia", "1", "--limite", "1")
+        self.gerente("inicia", "1", "--limit", "1")
         self.espera_turnos()
         saida = self.gerente("inicia", "3")
         self.assertIn("esperando #3 · na fila 1, que a abre", saida)
@@ -1811,9 +1811,9 @@ class VariasFilas(CasoGerente):
     def test_o_limite_vale_em_cada_fila(self):
         self.epic(1, 2, 3)
         self.epic(10, 11, 12)
-        saida = self.gerente("inicia", "1", "--limite", "1")
+        saida = self.gerente("inicia", "1", "--limit", "1")
         self.assertIn("limite de 1 sessões", saida)
-        saida = self.gerente("inicia", "10", "--limite", "1")
+        saida = self.gerente("inicia", "10", "--limit", "1")
         self.espera_turnos()
         self.assertIn("abri #11", saida)  # a tarefa em andamento na fila 1 não ocupa o limite da 2
         self.assertIn("esperando #12 · limite de 1 sessões", saida)
@@ -1823,15 +1823,15 @@ class VariasFilas(CasoGerente):
     def test_fila_da_versao_anterior_vira_a_fila_1(self):
         self.abre(2)
         antes = self.foto("1")
-        gateflow = self.da_fila("1").parents[1]
+        yuni = self.da_fila("1").parents[1]
         for arquivo in ("fila.json", "gerente.json"):
-            os.replace(self.da_fila("1") / arquivo, gateflow / arquivo)
+            os.replace(self.da_fila("1") / arquivo, yuni / arquivo)
         (self.da_fila("1") / "leitura.json").unlink()  # a versão anterior não gravava a leitura
         self.da_fila("1").rmdir()
         saida = self.gerente()
         self.assertIn("título: 🟡 · fila 1 · 0/1 concluída(s) · com você #2 (implemento?)", saida)
         self.assertEqual(self.foto("1")[0], antes[0])
-        self.assertFalse((gateflow / "gerente.json").exists())
+        self.assertFalse((yuni / "gerente.json").exists())
         self.gerente("responde", "2", "sim")
         self.espera_turnos()
         self.assertEqual(len(self.estado()["tarefas"]["2"]["turnos"]), 2)
@@ -1840,18 +1840,18 @@ class VariasFilas(CasoGerente):
         self.abre(2, 3)
         self.gerente("inicia", "2")
         self.entrega(2, "## Pendências\n\n- [ ] conferência · agente · conferir a página no ar")
-        self.gerente("acompanha", "--fila", "1")
+        self.gerente("acompanha", "--queue", "1")
         self.espera_turnos()
-        self.gerente("acompanha", "--fila", "1")
+        self.gerente("acompanha", "--queue", "1")
         self.assertEqual(len(self.chamadas("fila-conf-*")), 1)
-        saida = self.gerente("acompanha", "--fila", "2")
+        saida = self.gerente("acompanha", "--queue", "2")
         self.assertEqual(len(self.pendencias(saida)), 1, saida)  # a pendência aparece, a conferência não repete
         self.assertEqual(self.estado_de("2")["pendencias"], {})
         # a anotação vale mesmo quando o estado da fila que conferiu já não existe
         dados = self.estado_de("1")
         dados["pendencias"] = {}
         (self.da_fila("1") / "gerente.json").write_text(json.dumps(dados), encoding="utf-8")
-        self.gerente("acompanha", "--fila", "2")
+        self.gerente("acompanha", "--queue", "2")
         self.espera_turnos()
         self.assertEqual(len(self.chamadas("fila-conf-*")), 1)
 
@@ -1864,7 +1864,7 @@ class Situacao(CasoGerente):
               "ultima_fala", "passos", "relato", "pr"}
 
     def da_fila(self, nome):
-        return self.raiz / ".git" / "gateflow" / "filas" / nome
+        return self.raiz / ".git" / "yuni" / "filas" / nome
 
     def situacao(self, *args):
         """A saída lida como JSON; a chamada não consulta o GitHub nem muda arquivo de fila nenhuma."""
@@ -1887,12 +1887,12 @@ class Situacao(CasoGerente):
     def test_todas_as_filas_com_limite_teto_acompanhamento_e_a_hora_da_leitura(self):
         self.epic(1, 2)
         self.epic(10, 11)
-        self.gerente("inicia", "1", "--limite", "2", "--teto", "9")
+        self.gerente("inicia", "1", "--limit", "2", "--budget", "9")
         self.espera_turnos()
         self.gerente()
         self.gerente("inicia", "10")
         self.espera_turnos()
-        self.gerente("acompanha", "--fila", "2")
+        self.gerente("acompanha", "--queue", "2")
         dados = self.situacao()
         self.assertEqual((dados["versao"], dados["ilegiveis"]), (1, []))
         um, dois = dados["filas"]
@@ -1905,14 +1905,14 @@ class Situacao(CasoGerente):
             "motivo": "implemento?", "gasto": 0.25, "teto": 9.0, "minutos": 0, "ultima_fala": None, "passos": {},
             "relato": None, "pr": None}])
         self.assertEqual([t["numero"] for t in dois["tarefas"]], [11])
-        self.assertEqual([f["nome"] for f in self.situacao("--fila", "2")["filas"]], ["2"])
+        self.assertEqual([f["nome"] for f in self.situacao("--queue", "2")["filas"]], ["2"])
 
     def test_sem_o_json_o_comando_e_recusado(self):
         self.gerente("situacao", codigo=2)
 
     def test_sem_fila_gravada_sai_vazio_e_nada_e_criado(self):
         self.assertEqual(json.loads(self.gerente("situacao", "--json")), {"versao": 1, "filas": [], "ilegiveis": []})
-        self.assertFalse((self.raiz / ".git" / "gateflow").exists())
+        self.assertFalse((self.raiz / ".git" / "yuni").exists())
 
     def test_tarefa_rodando_traz_a_etapa_do_plano_a_ultima_fala_e_o_acompanhamento(self):
         self.segura(2, ["🔵 Coding", "rodar os testes", "- Etapa: Testes\n- Etapas puladas: Código\n"])
@@ -2079,7 +2079,7 @@ class Conversa(CasoGerente):
 
     def conversa(self, n, *args):
         """A saída lida como JSON; a chamada não consulta o GitHub, não abre turno nem muda arquivo."""
-        filas = self.raiz / ".git" / "gateflow"
+        filas = self.raiz / ".git" / "yuni"
         antes = {a: a.read_bytes() for a in sorted(filas.rglob("*")) if a.is_file()}
         consultas, chamadas = len(self.chamadas_gh), len(self.chamadas())
         dados = json.loads(self.gerente("conversa", str(n), "--json", *args))
@@ -2142,7 +2142,7 @@ class Conversa(CasoGerente):
         self.assertIn("o teto de #2 acabou", self.mensagem(2, "nova", codigo=1))
         self.assertEqual([m["texto"] for m in self.estado()["tarefas"]["2"]["mensagens"]], ["antiga"])
         self.roteiro("fila-2", custo=16.0)
-        self.assertIn("espera as 1 enviada(s) antes dela", self.mensagem(2, "nova", "--teto", "20"))
+        self.assertIn("espera as 1 enviada(s) antes dela", self.mensagem(2, "nova", "--budget", "20"))
         self.espera_turnos()
         self.assertEqual(self.chamadas("fila-2")[1]["pedido"], "antiga")
         self.assertEqual([m["texto"] for m in self.estado()["tarefas"]["2"]["mensagens"]], ["nova"])
@@ -2182,7 +2182,7 @@ class Conversa(CasoGerente):
     def test_pode_abrir_por_mensagem_nao_libera_push_nem_pr(self):
         self.roteiro("fila-2", estado="🔵 Coding", parada="pode abrir")
         self.assertIn("abrir a PR: `abrir 2`", self.abre(2))
-        os.environ["GATEFLOW_PORTOES"] = "0"  # nem com o portão desligado
+        os.environ["YUNI_GATES"] = "0"  # nem com o portão desligado
         self.mensagem(2, "pode abrir")
         self.espera_turnos()
         chamada = self.chamadas("fila-2")[1]
@@ -2195,7 +2195,7 @@ class Conversa(CasoGerente):
         tarefa = self.estado()["tarefas"]["2"]
         self.assertNotIn("envio", tarefa)
         self.assertTrue(tarefa["parada"]["abrir"])  # continua esperando o `abrir`, com a pergunta do portão
-        del os.environ["GATEFLOW_PORTOES"]
+        del os.environ["YUNI_GATES"]
         self.assertIn("o portão não perguntou ao dev", self.gerente("abrir", "2", codigo=1))
 
     def test_com_a_pr_aberta_a_mensagem_mantem_a_liberacao_que_o_abrir_deu(self):
@@ -2230,14 +2230,14 @@ class Conversa(CasoGerente):
             ("tarefa", 1, "TEXTO-DA-TAREFA"), ("dev", 2, "um\r\ndois"), ("tarefa", 2, "RESPOSTA\nem duas linhas"),
             ("dev", 3, "pelo chat da fila")])
         self.assertEqual(vistas[0][:2], ("programa", 1))
-        self.assertIn("/gateflow:start 2", vistas[0][2])
+        self.assertIn("/yuni:task 2", vistas[0][2])
         for m in dados["mensagens"]:
             self.assertEqual(set(m), {"de", "texto", "quando", "turno"} | ({"erro"} if m["de"] == "tarefa" else set()))
             self.assertRegex(m["quando"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertEqual([m["erro"] for m in dados["mensagens"] if m["de"] == "tarefa"], [False, False])
         self.assertEqual([m["texto"] for m in dados["esperando"]], ["esta espera", "e esta também"])
         self.assertEqual(set(dados["esperando"][0]), {"texto", "quando"})
-        self.assertEqual(self.conversa(2, "--fila", "1"), dados)
+        self.assertEqual(self.conversa(2, "--queue", "1"), dados)
 
     def test_conversa_de_turno_sem_resultado_de_turno_antigo_e_de_resposta_longa(self):
         self.roteiro("fila-2", sem_resultado=True)
@@ -2258,11 +2258,11 @@ class Conversa(CasoGerente):
 
     def test_conversa_de_tarefa_que_o_programa_nao_abriu_ou_sem_o_json_e_recusada(self):
         self.assertIn("#2 não foi aberta pelo programa", self.gerente("conversa", "2", "--json", codigo=1))
-        self.assertFalse((self.raiz / ".git" / "gateflow").exists())
+        self.assertFalse((self.raiz / ".git" / "yuni").exists())
         self.abre(2)
         self.assertIn("#3 não foi aberta pelo programa", self.gerente("conversa", "3", "--json", codigo=1))
         self.assertIn("#2 não foi aberta pelo programa",
-                      self.gerente("conversa", "2", "--json", "--fila", "7", codigo=1))
+                      self.gerente("conversa", "2", "--json", "--queue", "7", codigo=1))
         self.gerente("conversa", "2", codigo=2)
 
     def test_sem_pr_aberta_a_mensagem_retira_a_liberacao_que_o_abrir_deu(self):

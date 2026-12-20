@@ -106,7 +106,7 @@ for p in sorted(RAIZ.glob("hooks/*.json")):
     le_json(p.read_text(encoding="utf-8"), p.relative_to(RAIZ).as_posix())
 
 for p in [*sorted(RAIZ.rglob("*.md")), *sorted(RAIZ.glob("hooks/*.json"))]:
-    if "node_modules" in p.parts or "temp" in p.parts:
+    if "node_modules" in p.parts or "temp" in p.parts or "evidencias" in p.parts:  # evidência é histórico
         continue
     for citado in re.findall(r"(?:\$\{CLAUDE_PLUGIN_ROOT\}|<plugin>|<RAIZ>)/([\w./-]*\w)", p.read_text(encoding="utf-8")):
         if not citado.startswith(GERADOS) and not (RAIZ / citado).exists():

@@ -1,7 +1,7 @@
 ---
 user-invocable: false
 name: review-pr
-description: "[Gateflow] Conduz o ciclo de revisão de uma PR já aberta — lê a revisão do CI e a humana, verifica cada achado, corrige o que é real e responde — carregando só o diff, o corpo da PR e os achados."
+description: "[Yuni] Conduz o ciclo de revisão de uma PR já aberta — lê a revisão do CI e a humana, verifica cada achado, corrige o que é real e responde — carregando só o diff, o corpo da PR e os achados."
 argument-hint: "<número da PR (ou vazio, para a PR da branch atual)>"
 context: fork
 background: false
@@ -9,7 +9,7 @@ background: false
 
 > **Antes de começar** leia `${CLAUDE_PLUGIN_ROOT}/references/rules.md`; onde divergir deste texto, valem as regras.
 
-> **Plugin gateflow.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `gateflow:` (ex.: `/gateflow:evidence`, agente `gateflow:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
+> **Plugin Yuni.** Raiz do plugin (`<RAIZ>` nos arquivos de apoio): `${CLAUDE_PLUGIN_ROOT}`. Skills e agentes citados aqui são os do plugin: use o prefixo `yuni:` (ex.: `/yuni:evidence`, agente `yuni:ui-tester`). `docs/`, `.github/` e `temp/` são do repositório em que você está. Correção de processo vai na pasta fonte do plugin, nunca na cópia instalada.
 
 
 Conduza o ciclo de revisão da PR $ARGUMENTS (sem número: a PR da branch atual, via
@@ -67,7 +67,7 @@ Não releia a implementação para "se situar" — o diff é a fonte de verdade 
 ## Onde você para
 
 Quando não houver achado pendente e o CI estiver verde, feche as pendências no corpo da PR
-(`rules.md`, "Fechamento", item 6; os links e o `evaluate` são de quem chamou), tire a PR do rascunho
+(`rules.md`, "Fechamento", item 6; os links e o `cost` são de quem chamou), tire a PR do rascunho
 se nenhuma resposta que a afete está em aberto e **pare e reporte** — resumo do que foi corrigido, do
 que foi mantido de propósito e com que justificativa, e o estado dos checks. O merge é decisão do
 dono do repositório; o fluxo do agente termina na PR pronta, nunca no merge.

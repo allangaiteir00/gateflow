@@ -33,15 +33,15 @@ CATALOGO = {
         "arquivo": "tools/portao.py",
         "regra": "push e PR de tarefa passam pelo `checks.py pr`; `tools/tests/test_portao.py`",
         "numeros": ("barrados",),
-        "validar": "veja na transcrição o comando recusado e o motivo: recusa que começa por `gateflow:` e lista "
+        "validar": "veja na transcrição o comando recusado e o motivo: recusa que começa por `yuni:` e lista "
                    "bloqueios é o portão funcionando, e aí veja se foi o roteiro que levou ao comando barrado; "
                    "recusa de outro hook, ou de comando que devia passar, é o que investigar",
     },
     "titulo-sem-estado": {
         "tipo": "etapa pulada",
-        "condicao": "conversa que carregou o `start`, tinha a ferramenta de título e não "
+        "condicao": "conversa que carregou o `task`, tinha a ferramenta de título e não "
                     "trocou o título nenhuma vez",
-        "arquivo": "commands/start.md",
+        "arquivo": "commands/task.md",
         "regra": "§3: o título muda a cada fase, com `set_session_title`",
         "numeros": ("conversas_de_tarefa", "sem_titulo"),
         "validar": "procure `set_session_title` na transcrição: sem chamada, veja se a ferramenta existia na "

@@ -36,7 +36,7 @@ class Estima(Caso):
         linha = {"formato": 1, "chave": f"{projeto}|{branch}", "projeto": projeto, "branch": branch, "tamanho": medido,
                  "usd": usd, "ativo_min": ativo, "corrido_min": corrido, "modelos": modelos,
                  "datas": {"merge": merge}, "nao_medido": [], **outros}
-        destino = self.casa / ".gateflow/historico.jsonl"
+        destino = self.casa / ".yuni/historico.jsonl"
         destino.parent.mkdir(exist_ok=True)
         with destino.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(linha, ensure_ascii=False) + "\n")
@@ -45,12 +45,12 @@ class Estima(Caso):
         divisao = {"nome": "Epic de exemplo", "modelo": "claude-fable-5-2",
                    "tarefas": tarefas or [{"titulo": "Busca", "tamanho": "M", "tipo": "feat", "linhas": 300}], **divisao}
         arquivo = self.escreve(self.tmp, "divisao.json", json.dumps(divisao, ensure_ascii=False))
-        r = self.roda("estima.py", arquivo, "--projeto", self.raiz, *args)
+        r = self.roda("estima.py", arquivo, "--project", self.raiz, *args)
         self.assertEqual(r.codigo, codigo, r.saida)
         return r
 
     def gravadas(self):
-        arquivo = self.casa / ".gateflow/estimativas.jsonl"
+        arquivo = self.casa / ".yuni/estimativas.jsonl"
         return [json.loads(x) for x in arquivo.read_text(encoding="utf-8").splitlines()] if arquivo.is_file() else []
 
 

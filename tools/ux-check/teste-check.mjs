@@ -78,15 +78,15 @@ await new Promise((resolve) => servidor.listen(0, '127.0.0.1', resolve));
 
 function rodar(args, env) {
   const base = Object.fromEntries(
-    Object.entries(process.env).filter(([chave]) => !chave.startsWith('GATEFLOW_')),
+    Object.entries(process.env).filter(([chave]) => !chave.startsWith('YUNI_')),
   );
   return new Promise((resolve) => {
     const filho = spawn(process.execPath, [check, ...args], {
       timeout: 60000, // um caso preso falha em vez de travar o teste
       env: {
         ...base,
-        GATEFLOW_UX_CHECK_BASE_URL: `http://127.0.0.1:${servidor.address().port}`,
-        GATEFLOW_UX_CHECK_SCREENSHOT_DIR: temp,
+        YUNI_UX_CHECK_BASE_URL: `http://127.0.0.1:${servidor.address().port}`,
+        YUNI_UX_CHECK_SCREENSHOT_DIR: temp,
         ...env,
       },
     });
@@ -106,9 +106,9 @@ function fluxo(conteudo) {
 
 const semRolagem = { action: 'expectNoHorizontalScroll' };
 const semErro = { action: 'expectNoConsoleErrors' };
-const semLogin = { GATEFLOW_UX_CHECK_NO_LOGIN: 'true' };
+const semLogin = { YUNI_UX_CHECK_NO_LOGIN: 'true' };
 const estreita = { width: 360, height: 800 };
-const limiteCurto = { ...semLogin, GATEFLOW_UX_CHECK_STEP_TIMEOUT: '500' };
+const limiteCurto = { ...semLogin, YUNI_UX_CHECK_STEP_TIMEOUT: '500' };
 const clicar = (nome) => ({ action: 'click', selector: `#muda-${nome}` });
 
 // Sem clique a tela não muda: a asserção tem de falhar quando o limite do passo acaba.
@@ -139,19 +139,19 @@ const casos = [
     clicar('url'), { action: 'expectURL', pattern: '/atrasado/feito' },
   ] }), semLogin, 0, ['12 passo(s) concluído(s)']],
   ['limite zero vira o padrão, e o estado que já vale passa', fluxo({ path: '/atrasado/', steps: [jaVale] }),
-    { ...semLogin, GATEFLOW_UX_CHECK_STEP_TIMEOUT: '0' }, 0, []],
+    { ...semLogin, YUNI_UX_CHECK_STEP_TIMEOUT: '0' }, 0, []],
   ['limite inválido vira o padrão, e a espera termina',
     fluxo({ path: '/atrasado/', steps: [{ action: 'expectVisible', selector: '#aparece' }] }),
-    { ...semLogin, GATEFLOW_UX_CHECK_STEP_TIMEOUT: '5s' }, 1, ['esperava "#aparece" visível']],
+    { ...semLogin, YUNI_UX_CHECK_STEP_TIMEOUT: '5s' }, 1, ['esperava "#aparece" visível']],
   ['pedir a janela aberta sem janela não prende o teste', ['/ok/'],
-    { ...semLogin, GATEFLOW_UX_CHECK_HEADLESS: 'true', GATEFLOW_UX_CHECK_KEEP_OPEN: 'true' }, 0,
+    { ...semLogin, YUNI_UX_CHECK_HEADLESS: 'true', YUNI_UX_CHECK_KEEP_OPEN: 'true' }, 0,
     ['navegador: sem janela']],
-  ['sem credenciais e sem a opção, continua exigindo', ['/ok/'], {}, 2, ['Faltam GATEFLOW_TEST_USER_EMAIL']],
+  ['sem credenciais e sem a opção, continua exigindo', ['/ok/'], {}, 2, ['Faltam YUNI_TEST_USER_EMAIL']],
   ['com credenciais, continua fazendo login', ['/painel/'],
-    { GATEFLOW_TEST_USER_EMAIL: 'teste@exemplo.test', GATEFLOW_TEST_USER_PASSWORD: 'valor-de-teste' }, 0, ['Login OK']],
+    { YUNI_TEST_USER_EMAIL: 'teste@exemplo.test', YUNI_TEST_USER_PASSWORD: 'valor-de-teste' }, 0, ['Login OK']],
   ['login recusado em outro caminho é erro', ['/painel/'],
-    { GATEFLOW_TEST_USER_EMAIL: 'teste@exemplo.test', GATEFLOW_TEST_USER_PASSWORD: 'valor-de-teste',
-      GATEFLOW_UX_CHECK_LOGIN_PATH: '/contas/entrar/' }, 1, ['continuou em /contas/entrar/']],
+    { YUNI_TEST_USER_EMAIL: 'teste@exemplo.test', YUNI_TEST_USER_PASSWORD: 'valor-de-teste',
+      YUNI_UX_CHECK_LOGIN_PATH: '/contas/entrar/' }, 1, ['continuou em /contas/entrar/']],
   ['sem login, por caminhos e sem abrir janela', ['/ok/'], semLogin, 0,
     ['navegador: sem janela', 'Sem login', 'janela: 1280x720', 'console: 0 erro(s)']],
   ['sem login, duas larguras com nomes', fluxo([
@@ -183,7 +183,7 @@ const casos = [
   ]), semLogin, 0, []],
   ['com login, o contexto segue o mesmo entre fluxos', fluxo([
     { path: '/grava/', steps: [] }, { path: '/le/', steps: [{ action: 'expectVisible', selector: '#herdado' }] },
-  ]), { GATEFLOW_TEST_USER_EMAIL: 'teste@exemplo.test', GATEFLOW_TEST_USER_PASSWORD: 'valor-de-teste' }, 0, ['Login OK']],
+  ]), { YUNI_TEST_USER_EMAIL: 'teste@exemplo.test', YUNI_TEST_USER_PASSWORD: 'valor-de-teste' }, 0, ['Login OK']],
   ['viewport inválido é erro de arquivo', fluxo({ path: '/ok/', viewport: { width: 360 }, steps: [] }),
     semLogin, 2, ['"viewport" precisa']],
 ];

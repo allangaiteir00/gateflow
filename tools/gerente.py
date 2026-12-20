@@ -2,8 +2,8 @@
 que foi entregue. Não chama modelo para decidir nada.
 
   python gerente.py                                estado da fila gravada (sem fila, os epics), com o quadro
-  python gerente.py previa <n>... [--limite K]     o que começa e o que espera; não grava nem abre nada
-  python gerente.py inicia <n>... [--limite K] [--teto USD] [--modelo M] [--esforco E] [--plugin PASTA]
+  python gerente.py previa <n>... [--limit K]     o que começa e o que espera; não grava nem abre nada
+  python gerente.py inicia <n>... [--limit K] [--budget USD] [--model M] [--effort E] [--plugin PASTA]
                                                    grava o escopo, abre o que está pronto e volta
   python gerente.py acompanha                      espera enquanto algo pode mudar sem o dev; sai com novidade
                                                    (parada, entrega, pendência ou tarefa que mudou de estado
@@ -13,8 +13,8 @@ que foi entregue. Não chama modelo para decidir nada.
                                                    tarefa parada, retoma a sessão, mesmo a que o dev assumiu, se
                                                    ela não estiver aberta em outro lugar; rodando, fica guardada e
                                                    é entregue quando o turno acaba, uma por turno, na ordem
-  python gerente.py abrir <n> [--teto USD]         o "pode abrir": o portão pergunta ao dev e a sessão faz push e PR
-  python gerente.py abrir-hello <n> [--teto USD]   o "pode abrir" de um programa (o painel), sem o chat: confere os
+  python gerente.py abrir <n> [--budget USD]         o "pode abrir": o portão pergunta ao dev e a sessão faz push e PR
+  python gerente.py abrir-hello <n> [--budget USD]   o "pode abrir" de um programa (o painel), sem o chat: confere os
                                                    bloqueios do `abrir` e só libera com a confirmação do dev no
                                                    Windows Hello, que diz a tarefa e a branch (decisão 0013);
                                                    fora do Windows, recusa
@@ -28,13 +28,13 @@ que foi entregue. Não chama modelo para decidir nada.
                                                    só lê o que está gravado, sem GitHub, sem modelo e sem alterar
   python gerente.py conversa <n> --json            as mensagens do dev, as respostas da tarefa e as mensagens que
                                                    esperam entrega (docs/conversa.md); só lê, como o `situacao`
-Aceita --base e --fila <nome>. O projeto tem quantas filas o dev quiser, cada uma com escopo, estado,
-acompanhamento, título e resumo próprios: o `inicia` sem `--fila` cria uma fila nova (o nome é o menor número
-livre) e com `--fila <nome>` grava o escopo daquela. Sem `--fila`, o comando com número de tarefa vai para a fila
+Aceita --base e --queue <nome>. O projeto tem quantas filas o dev quiser, cada uma com escopo, estado,
+acompanhamento, título e resumo próprios: o `inicia` sem `--queue` cria uma fila nova (o nome é o menor número
+livre) e com `--queue <nome>` grava o escopo daquela. Sem `--queue`, o comando com número de tarefa vai para a fila
 que a abriu e os outros para a única fila com escopo; com mais de uma, o programa sem subcomando as lista e os
 demais pedem o nome. A tarefa pedida em duas filas é aberta só pela mais antiga, e o limite é de cada fila.
 Cada turno é um `claude -p` em worktree próprio (docs/decisions/0008). O estado fica em
-<pasta comum do git>/gateflow/filas/<nome>/gerente.json, ao lado do registro de `fila.py`. O quadro (uma linha por tarefa
+<pasta comum do git>/yuni/filas/<nome>/gerente.json, ao lado do registro de `fila.py`. O quadro (uma linha por tarefa
 rodando, com o estado, a etapa e o próximo passo) sai do cabeçalho do plano da tarefa, lido do arquivo durante o
 turno. A etapa é de lista fixa (etapa.py) e fica em `etapa`, com as `puladas`, no estado de cada tarefa. Os
 `passos` de cada etapa e o `relato` da parada, que a tarefa grava pelo etapa.py, ficam lá também, para o painel:
@@ -88,6 +88,7 @@ import hello  # noqa: E402
 from etapa import etapa_de, passos_de, puladas_de  # noqa: E402
 from portao import PRAZO as PRAZO_DO_PORTAO  # noqa: E402
 from portao import confere, marca_do_abrir  # noqa: E402
+from dados import pasta_do_git  # noqa: E402
 from retomada import branch_do, le, vivo  # noqa: E402
 
 TETO = 15.0  # US$ por tarefa
@@ -137,7 +138,7 @@ PROIBIDO_NA_MENSAGEM = proibidos("git push", "gh pr create", "gh pr merge")
 # ignorado pelo git que se refaz sozinho: não segura o worktree
 REFAZ = {"__pycache__", "node_modules", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".cache"}
 # com `--plugin`, o instalado de mesmo nome sai de cena: sem isto é ele que a sessão carrega
-TROCA_DE_PLUGIN = json.dumps({"enabledPlugins": {"gateflow@gateflow": False, "gateflow@inline": True}})
+TROCA_DE_PLUGIN = json.dumps({"enabledPlugins": {"yuni@yuni": False, "gateflow@gateflow": False, "yuni@inline": True}})
 # configuração do usuário, que a sessão aberta de dentro do Claude Code mantém
 DO_USUARIO = {"CLAUDE_CONFIG_DIR", "CLAUDE_CODE_GIT_BASH_PATH", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
               "CLAUDE_CODE_USE_FOUNDRY"}
@@ -200,7 +201,7 @@ def chamada_do_claude():
 def ambiente():
     """De dentro do Claude Code, a sessão nova não herda as variáveis da sessão que chamou. No terminal, a chave e o
     endereço da API são do usuário e passam; no app, é o app que os põe. A liberação de envio nunca é herdada."""
-    herdado = {k: v for k, v in os.environ.items() if k.upper() != "GATEFLOW_ENVIO"}
+    herdado = {k: v for k, v in os.environ.items() if k.upper() not in ("YUNI_SEND", "GATEFLOW_ENVIO")}
     if not os.environ.get("CLAUDECODE"):
         return herdado
     no_terminal = os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "cli"
@@ -466,7 +467,7 @@ class Gerente:
         """Chamado com a trava do estado. Devolve o erro, ou None quando o processo abriu. `de` diz quem escreveu
         o pedido (o programa ou o dev) e `enviada`, quando a mensagem que esperou o turno anterior foi enviada."""
         k = len(item["turnos"]) + 1
-        pasta_dos_turnos = self.comum / "gateflow" / "turnos"
+        pasta_dos_turnos = pasta_do_git(self.comum) / "turnos"
         pasta_dos_turnos.mkdir(parents=True, exist_ok=True)
         entrada = pasta_dos_turnos / f"{nome}-{item['sessao'][:8]}-{k}.pedido"
         saida = entrada.with_suffix(".jsonl")
@@ -480,7 +481,7 @@ class Gerente:
             cmd += ["--settings", TROCA_DE_PLUGIN]
         env = ambiente()
         if item.get("envio"):  # só a tarefa que o dev liberou, e só para a branch dela
-            env["GATEFLOW_ENVIO"] = f"{nome}:{item['envio']}:{item['destino']}"
+            env["YUNI_SEND"] = f"{nome}:{item['envio']}:{item['destino']}"
             extra = (*extra, *PROIBIDO_NO_ENVIO)
         if extra:
             cmd += ["--disallowedTools", *extra]
@@ -1388,7 +1389,7 @@ class Gerente:
         if teto:
             tarefa["teto"] = teto
         if self.teto(tarefa) - self.gasto(tarefa) < SEM_SALDO:
-            return f"o teto de #{n} acabou ({dinheiro(self.gasto(tarefa))}); aumente com --teto"
+            return f"o teto de #{n} acabou ({dinheiro(self.gasto(tarefa))}); aumente com --budget"
         return None
 
     def retomavel(self, d, n, teto):
@@ -1430,8 +1431,8 @@ class Gerente:
         self.exige_fila()
         if self.base:  # o portão confere e pergunta sobre a base da fila
             encerra(1, "o `abrir` usa a base da fila; rode sem o --base")
-        if os.environ.get("GATEFLOW_PORTOES", "").strip() == "0":
-            encerra(1, "o portão está desligado (GATEFLOW_PORTOES=0) e não pergunta; abra a sessão: "
+        if os.environ.get("YUNI_GATES", "").strip() == "0":
+            encerra(1, "o portão está desligado (YUNI_GATES=0) e não pergunta; abra a sessão: "
                        f"`sessao {n}`")
         self.le_github()
         self.colhe()
@@ -1483,7 +1484,7 @@ class Gerente:
                 encerra(1, f"{texto}\n#{n} não foi liberada")
 
         bloqueios()
-        resposta = hello.confirma(f"gateflow: liberar a tarefa #{n}. A sessão dela envia a branch {ramo} e abre a "
+        resposta = hello.confirma(f"yuni: liberar a tarefa #{n}. A sessão dela envia a branch {ramo} e abre a "
                                   f"PR contra {base}. Confirme só se foi você que pediu.")
         if resposta != hello.CONFIRMADO:
             encerra(1, f"o Windows Hello não confirmou ({resposta}); #{n} não foi liberada")
@@ -1626,7 +1627,7 @@ class Gerente:
         print(f"fila gravada: {numeros(self.registro.dados['escopo'])} · acompanhamento "
               f"{'rodando' if ativo else 'parado'}")
         for nome, vizinha in sorted(self.registro.vizinhas.items()):
-            print(f"outra fila: {nome} · {numeros(vizinha['escopo'])} (veja com --fila {nome})")
+            print(f"outra fila: {nome} · {numeros(vizinha['escopo'])} (veja com --queue {nome})")
         # chat novo ou retomado: o aviso da parada já saiu uma vez, e o dev só confirma o `abrir` com o relatório à vista
         for n, tarefa in sorted(self.tarefas.items(), key=lambda x: int(x[0])):
             parada = tarefa.get("parada", {})
@@ -1684,7 +1685,7 @@ def lista_filas(raiz, com_escopo):
         ativo = acompanhada(le_json(raiz / nome / "gerente.json") or {})
         print(f"fila {nome}: {numeros(registro.get('escopo') or []) or 'registro ilegível'} · acompanhamento "
               f"{'rodando' if ativo else 'parado'}")
-    print(f"há {len(com_escopo)} filas: veja uma com `--fila <nome>`; fila nova: previa <epics ou tarefas>")
+    print(f"há {len(com_escopo)} filas: veja uma com `--queue <nome>`; fila nova: previa <epics ou tarefas>")
 
 
 def fila_do_escopo(raiz, issues):
@@ -1895,28 +1896,28 @@ def argumentos():
     comum = argparse.ArgumentParser(add_help=False)
     # sem SUPPRESS, o padrão do subcomando apagaria o --base escrito antes dele
     comum.add_argument("--base", default=argparse.SUPPRESS)
-    comum.add_argument("--fila", type=nome_de_fila, default=argparse.SUPPRESS)
+    comum.add_argument("--queue", dest="fila", type=nome_de_fila, default=argparse.SUPPRESS)
     ap = argparse.ArgumentParser(parents=[comum], allow_abbrev=False)  # o portão não lê opção abreviada
     sub = ap.add_subparsers(dest="cmd")
     for nome in ("previa", "inicia"):
         p = sub.add_parser(nome, parents=[comum])
         p.add_argument("issues", nargs="+", type=numero)
-        p.add_argument("--limite", type=positivo)
+        p.add_argument("--limit", dest="limite", type=positivo)
         if nome == "inicia":
-            p.add_argument("--teto", type=valor_em_dolar)
-            p.add_argument("--modelo")
-            p.add_argument("--esforco")
+            p.add_argument("--budget", dest="teto", type=valor_em_dolar)
+            p.add_argument("--model", dest="modelo")
+            p.add_argument("--effort", dest="esforco")
             p.add_argument("--plugin")
     sub.add_parser("inclui", parents=[comum]).add_argument("issues", nargs="+", type=numero)
     for nome in ("responde", "mensagem"):
         p = sub.add_parser(nome, parents=[comum])
         p.add_argument("issue", type=numero)
         p.add_argument("texto")
-        p.add_argument("--teto", type=valor_em_dolar)
+        p.add_argument("--budget", dest="teto", type=valor_em_dolar)
     for nome in ("abrir", "abrir-hello"):
         p = sub.add_parser(nome, parents=[comum], allow_abbrev=False)
         p.add_argument("issue", type=numero_do_abrir)
-        p.add_argument("--teto", type=valor_em_dolar)
+        p.add_argument("--budget", dest="teto", type=valor_em_dolar)
     for nome in ("sessao", "limpa", "libera"):
         p = sub.add_parser(nome, parents=[comum])
         p.add_argument("issue", type=numero)
@@ -1938,7 +1939,7 @@ def principal():
         comum = git("rev-parse", "--path-format=absolute", "--git-common-dir")
         if not comum:
             encerra(2, "rode dentro do repositório da tarefa")
-        filas, so = Path(comum) / "gateflow" / "filas", getattr(args, "fila", None)
+        filas, so = pasta_do_git(comum) / "filas", getattr(args, "fila", None)
         if args.cmd == "situacao":
             dados = situacao_das_filas(filas, so)
         else:

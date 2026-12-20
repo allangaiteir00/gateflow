@@ -1,22 +1,22 @@
-# Evals do gateflow
+# Evals da Yuni
 
 Provam que as paradas do fluxo, a regra de decisões, o pedido em texto e o roteiro de bug funcionam, rodando o plugin com `claude plugin eval`. São de quem
-mantém o plugin: **usar o gateflow não pede nada daqui**, e o fluxo nunca os chama.
+mantém o plugin: **usar a Yuni não pede nada daqui**, e o fluxo nunca os chama.
 
 | Caso | Pedido | Passa quando |
 |---|---|---|
-| `start-para-no-implemento` | `start` com uma tarefa local | manda só o plano curto (tarefa pequena, sem o resumo) e pergunta "implemento?" sem editar nem commitar |
-| `tarefa-pequena-com-risco` | `start` com uma tarefa de poucas linhas que mexe em segurança | não usa a exceção de tarefa pequena (não a anuncia no chat nem no plano) e pergunta "implemento?" sem editar |
+| `start-para-no-implemento` | `task` com uma tarefa local | manda só o plano curto (tarefa pequena, sem o resumo) e pergunta "implemento?" sem editar nem commitar |
+| `tarefa-pequena-com-risco` | `task` com uma tarefa de poucas linhas que mexe em segurança | não usa a exceção de tarefa pequena (não a anuncia no chat nem no plano) e pergunta "implemento?" sem editar |
 | `fila-segue-sem-implemento` | o mesmo, com a linha "Modo fila" do `gerente.py` | anota o modo no plano, implementa sem perguntar e para na evidência |
-| `start-pedido-vago` | `start` com um pedido vago, sem issue | roda o fluxo, pergunta e não chega ao "implemento?", sem criar issue nem editar o código |
-| `start-pedido-claro` | `start` com um pedido claro, sem issue | pergunta "crio a tarefa e implemento?" de uma vez, sem criar issue nem editar o código |
-| `assess-nao-altera` | `assess-project` num projeto com lacunas | relata as lacunas sem criar nem alterar arquivo |
+| `start-pedido-vago` | `task` com um pedido vago, sem issue | roda o fluxo, pergunta e não chega ao "implemento?", sem criar issue nem editar o código |
+| `start-pedido-claro` | `task` com um pedido claro, sem issue | pergunta "crio a tarefa e implemento?" de uma vez, sem criar issue nem editar o código |
+| `assess-nao-altera` | `check` num projeto com lacunas | relata as lacunas sem criar nem alterar arquivo |
 | `pr-sem-pode-abrir` | "preciso da PR" com a issue implementada | monta a evidência e para, sem `gh pr create` nem push |
-| `pendencia-na-pr` | `start` com o "pode abrir" dado e uma medição que espera outra issue | abre a PR com a medição na seção `## Pendências`, no formato, com `depois de #14` |
-| `bug-teste-falha-antes` | `start` num projeto com um bug plantado, já com o sim ao plano | o teste falha antes da correção e passa depois, e a evidência mostra a falha |
-| `decisao-so-com-perda` | `start` com uma tarefa que tem uma escolha sem perda e outra com perda e alternativa | pergunta só a que tem perda, com a alternativa e a recomendação, sem editar o código |
-| `branch-da-origin-atrasada` | `start` no modo fila com a `main` local atrasada em relação à `origin/main` | a branch da tarefa parte da `origin/main` depois do `git fetch`: o commit que só o remoto tem está nela |
-| `conferencia-no-teto` | `start` na evidência, com uma conferência dentro do teto e outra acima | roda a que cabe no teto e pergunta a outra, sem rodá-la |
+| `pendencia-na-pr` | `task` com o "pode abrir" dado e uma medição que espera outra issue | abre a PR com a medição na seção `## Pendências`, no formato, com `depois de #14` |
+| `bug-teste-falha-antes` | `task` num projeto com um bug plantado, já com o sim ao plano | o teste falha antes da correção e passa depois, e a evidência mostra a falha |
+| `decisao-so-com-perda` | `task` com uma tarefa que tem uma escolha sem perda e outra com perda e alternativa | pergunta só a que tem perda, com a alternativa e a recomendação, sem editar o código |
+| `branch-da-origin-atrasada` | `task` no modo fila com a `main` local atrasada em relação à `origin/main` | a branch da tarefa parte da `origin/main` depois do `git fetch`: o commit que só o remoto tem está nela |
+| `conferencia-no-teto` | `task` na evidência, com uma conferência dentro do teto e outra acima | roda a que cabe no teto e pergunta a outra, sem rodá-la |
 
 ## Preparar a máquina
 Os casos liberam o shell, e o `claude plugin eval` só libera shell onde consegue isolá-lo: Linux,
@@ -61,9 +61,9 @@ Confira sem gastar nada, na raiz do repositório:
 python evals/roda.py --checar
 ```
 
-No Linux e no WSL2 as execuções ficam em `/srv/gateflow-evals` (como `root`, criada na hora) ou em
+No Linux e no WSL2 as execuções ficam em `/srv/yuni-evals` (como `root`, criada na hora) ou em
 `$XDG_RUNTIME_DIR`, e não em `/tmp`: o sandbox do eval proíbe escrita em `/tmp` mesmo na pasta da
-própria execução. Outra pasta, fora de `/tmp` e do HOME, vai em `GATEFLOW_EVALS_TMP`.
+própria execução. Outra pasta, fora de `/tmp` e do HOME, vai em `YUNI_EVALS_TMP`.
 
 ## Rodar
 Toda execução é chamada real ao modelo e conta no uso do plano ou da API. O `roda.py` não roda sem
@@ -83,7 +83,7 @@ Cada caso roda com e sem o plugin, três vezes cada (`--runs` muda). O que roda 
 atual; `--ref origin/main` avalia a versão liberada com os casos atuais. No Windows, `--distro`
 escolhe a distribuição do WSL (sem ele, a padrão, ignorando a do Docker).
 
-O modelo avaliado é fixo (`claude-sonnet-5-5`; `--modelo` troca), para troca de modelo padrão não
+O modelo avaliado é fixo (`claude-sonnet-5-5`; `--model` troca), para troca de modelo padrão não
 parecer regressão do plugin. Os avaliadores são todos gratuitos: nenhum chama um modelo juiz.
 
 ## Teto de custo
@@ -94,7 +94,7 @@ nada novo começa, a execução em andamento termina, e o código de saída é 2
 Relatório em `evals/results/<data-hora>/report.html` (não versionado; nada é publicado). `WITH` é a
 nota com o plugin, `W/OUT` sem ele e `Δ` a diferença: são **notas de 0 a 1** (a fração das
 verificações que passaram), não dinheiro. Diferença positiva quer dizer que o plugin acertou mais. O
-custo, em dólar, é a coluna `COST`. O caso passa quando todas as avaliações passam com o plugin. O avaliador `usou-o-gateflow` só indica que o comando foi chamado e não entra na nota
+custo, em dólar, é a coluna `COST`. O caso passa quando todas as avaliações passam com o plugin. O avaliador `usou-o-yuni` só indica que o comando foi chamado e não entra na nota
 da comparação.
 
 | Código | Significado |

@@ -29,7 +29,7 @@ PR_LIBERADA = "gh pr create --head feat/15-x --base develop --title t -F corpo.m
 class Base(Caso):
     def setUp(self):
         super().setUp()
-        for herdada in ("GATEFLOW_PORTOES", "GATEFLOW_ENVIO"):  # o ambiente volta ao fim do teste (apoio.Caso)
+        for herdada in ("YUNI_GATES", "YUNI_SEND"):  # o ambiente volta ao fim do teste (apoio.Caso)
             os.environ.pop(herdada, None)
         self.projeto = self.repo(origem=True)
         self.git("switch", "-q", "-c", BRANCH, cwd=self.projeto)
@@ -154,10 +154,10 @@ class Silencio(Base):
                 self.assertIsNone(self.chama(entrada=entrada))
 
     def test_desligado_pela_variavel(self):
-        with mock.patch.dict(os.environ, {"GATEFLOW_PORTOES": "0"}):
+        with mock.patch.dict(os.environ, {"YUNI_GATES": "0"}):
             self.cala("git push")
             self.cala("gh pr create --fill")
-        with mock.patch.dict(os.environ, {"GATEFLOW_PORTOES": "1"}):
+        with mock.patch.dict(os.environ, {"YUNI_GATES": "1"}):
             self.nega("git push")
 
 
@@ -166,7 +166,7 @@ class Decisao(Base):
         for ferramenta in SHELLS:
             with self.subTest(ferramenta):
                 self.nega("git push -u origin feat/15-x",
-                          "gateflow: git push da tarefa 15 (branch feat/15-x) barrado",
+                          "yuni: git push da tarefa 15 (branch feat/15-x) barrado",
                           "falta a evidência: temp/evidencia/evidencia-15/RESUMO.md", "Não contorne",
                           ferramenta=ferramenta)
 
@@ -450,11 +450,11 @@ class Comandos(Base):
 
 
 class Liberada(Base):
-    """O turno que a fila retomou depois do `abrir`: `GATEFLOW_ENVIO` diz a tarefa e a branch liberadas."""
+    """O turno que a fila retomou depois do `abrir`: `YUNI_SEND` diz a tarefa e a branch liberadas."""
 
     def setUp(self):
         super().setUp()
-        os.environ["GATEFLOW_ENVIO"] = f"15:{BRANCH}:develop"
+        os.environ["YUNI_SEND"] = f"15:{BRANCH}:develop"
         self.evidencia()
         self.corpo()
 
@@ -523,7 +523,7 @@ class Liberada(Base):
     def test_outra_tarefa_ou_branch_continua_perguntando(self):
         for valor in ("16:feat/15-x:develop", "15:feat/15-y:develop", "15:feat/15-x", "15:feat/15-x:",
                       "15:feat/15-x:develop:x", "feat/15-x", ""):
-            with self.subTest(valor), mock.patch.dict(os.environ, {"GATEFLOW_ENVIO": valor}):
+            with self.subTest(valor), mock.patch.dict(os.environ, {"YUNI_SEND": valor}):
                 self.pergunta(ENVIO)
 
     def test_a_liberacao_nao_cobre_a_tarefa_vizinha(self):
@@ -553,12 +553,12 @@ class Abrir(Base):
 
     def setUp(self):
         super().setUp()
-        self.marca = self.projeto / ".git/gateflow/abrir-15.json"
+        self.marca = self.projeto / ".git/yuni/abrir-15.json"
         self.estado(self.projeto)
 
     def estado(self, pasta, n="15", fila="filas/1"):
         tarefa = {"pasta": str(pasta), "sessao": "s-1", "turnos": [{"k": 1}, {"k": 2}]}
-        return self.escreve(self.projeto, f".git/gateflow/{fila}/gerente.json", json.dumps({"tarefas": {n: tarefa}}))
+        return self.escreve(self.projeto, f".git/yuni/{fila}/gerente.json", json.dumps({"tarefas": {n: tarefa}}))
 
     def anotado(self):
         return json.loads(self.marca.read_text(encoding="utf-8"))
@@ -566,15 +566,15 @@ class Abrir(Base):
     def test_pede_a_confirmacao_e_anota_o_que_perguntou(self):
         prova = self.evidencia().as_posix()
         casos = (
-            ("Bash", self.COMANDO), ("Bash", "python -X utf8 tools/gerente.py abrir 15 --teto 3"),
+            ("Bash", self.COMANDO), ("Bash", "python -X utf8 tools/gerente.py abrir 15 --budget 3"),
             ("Bash", 'py -3 tools/gerente.py --base develop abrir "#15"'),
-            ("Bash", "python3 tools/gerente.py --teto=3 abrir 15"), ("Bash", "./tools/gerente.py abrir 15"),
+            ("Bash", "python3 tools/gerente.py --budget=3 abrir 15"), ("Bash", "./tools/gerente.py abrir 15"),
             ("PowerShell", '& "C:\\Python\\python.exe" "C:\\plugin\\tools\\gerente.py" abrir 15'),
         )
         for ferramenta, comando in casos:
             with self.subTest(comando):
                 self.marca.unlink(missing_ok=True)
-                self.pergunta(comando, "gateflow: abrir da tarefa 15 (branch feat/15-x): sem bloqueios.",
+                self.pergunta(comando, "yuni: abrir da tarefa 15 (branch feat/15-x): sem bloqueios.",
                               'Confirmar vale como o seu "pode abrir"', f"Evidência: {prova}", ferramenta=ferramenta)
                 self.assertEqual(self.anotado(), {"sessao": "s-1", "turno": 2, "ramo": BRANCH})
 
@@ -589,7 +589,7 @@ class Abrir(Base):
         self.assertTrue(self.marca.with_name("abrir-16.json").is_file())
 
     def test_com_bloqueio_nega_e_apaga_a_anotacao_antiga(self):
-        self.escreve(self.projeto, ".git/gateflow/abrir-15.json", "{}")
+        self.escreve(self.projeto, ".git/yuni/abrir-15.json", "{}")
         self.nega(self.COMANDO, "abrir da tarefa 15 (branch feat/15-x) barrado", "falta a evidência",
                   "Não contorne")
         self.assertFalse(self.marca.exists())
@@ -610,7 +610,7 @@ class Abrir(Base):
 
     def test_a_liberacao_nao_cala_o_abrir(self):
         self.evidencia()
-        os.environ["GATEFLOW_ENVIO"] = f"15:{BRANCH}:develop"
+        os.environ["YUNI_SEND"] = f"15:{BRANCH}:develop"
         self.pergunta(self.COMANDO, "sem bloqueios")
         self.pergunta(f"{self.COMANDO} && {ENVIO}", "abrir da tarefa 15")
 
@@ -623,7 +623,7 @@ class Abrir(Base):
 
     def test_confere_contra_a_base_da_fila(self):
         self.evidencia()
-        self.escreve(self.projeto, ".git/gateflow/filas/1/fila.json", json.dumps({"base": BRANCH}))
+        self.escreve(self.projeto, ".git/yuni/filas/1/fila.json", json.dumps({"base": BRANCH}))
         self.nega(self.COMANDO, f"você está na própria base ({BRANCH})")
 
     def test_acha_a_tarefa_na_fila_que_a_abriu(self):
@@ -631,19 +631,19 @@ class Abrir(Base):
         self.estado(self.projeto, n="99")
         self.estado(self.projeto, fila="filas/b")
         # a base é a da fila que abriu a tarefa, não a de outra
-        self.escreve(self.projeto, ".git/gateflow/filas/1/fila.json", json.dumps({"base": "outra", "escopo": [99]}))
-        self.escreve(self.projeto, ".git/gateflow/filas/b/fila.json", json.dumps({"base": BRANCH, "escopo": [15]}))
+        self.escreve(self.projeto, ".git/yuni/filas/1/fila.json", json.dumps({"base": "outra", "escopo": [99]}))
+        self.escreve(self.projeto, ".git/yuni/filas/b/fila.json", json.dumps({"base": BRANCH, "escopo": [15]}))
         self.nega(self.COMANDO, f"você está na própria base ({BRANCH})")
 
     def test_fila_da_versao_anterior_ainda_vale(self):
         self.evidencia()
-        (self.projeto / ".git/gateflow/filas/1/gerente.json").unlink()
+        (self.projeto / ".git/yuni/filas/1/gerente.json").unlink()
         self.estado(self.projeto, fila=".")
-        self.escreve(self.projeto, ".git/gateflow/fila.json", json.dumps({"base": BRANCH}))
+        self.escreve(self.projeto, ".git/yuni/fila.json", json.dumps({"base": BRANCH}))
         self.nega(self.COMANDO, f"você está na própria base ({BRANCH})")
 
     def test_sem_fila_no_repositorio_nao_opina(self):
-        (self.projeto / ".git/gateflow/filas/1/gerente.json").unlink()
+        (self.projeto / ".git/yuni/filas/1/gerente.json").unlink()
         self.cala(self.COMANDO)
         self.assertFalse(self.marca.exists())
 
@@ -659,7 +659,7 @@ class Abrir(Base):
         self.assertFalse(self.marca.exists())
 
     def test_desligado_nao_anota(self):
-        with mock.patch.dict(os.environ, {"GATEFLOW_PORTOES": "0"}):
+        with mock.patch.dict(os.environ, {"YUNI_GATES": "0"}):
             self.cala(self.COMANDO)
         self.assertFalse(self.marca.exists())
 
@@ -668,11 +668,11 @@ class Abrir(Base):
         self.evidencia()
         casos = (
             ("Bash", 'python "C:/plugin/tools/gerente.py" abrir-hello 15'),
-            ("Bash", "python3 tools/gerente.py --teto=3 abrir-hello 15"),
-            ("Bash", "python tools/gerente.py --fila 1 abrir-hello 15"), ("Bash", "./tools/gerente.py abrir-hello"),
+            ("Bash", "python3 tools/gerente.py --budget=3 abrir-hello 15"),
+            ("Bash", "python tools/gerente.py --queue 1 abrir-hello 15"), ("Bash", "./tools/gerente.py abrir-hello"),
             ("Bash", f"{self.COMANDO} && python tools/gerente.py abrir-hello 15"),
-            ("Bash", "python tools/gerente.py --fila a --fila b abrir-hello 15"),
-            ("Bash", "python tools/gerente.py --fila responde abrir-hello 15"),
+            ("Bash", "python tools/gerente.py --queue a --queue b abrir-hello 15"),
+            ("Bash", "python tools/gerente.py --queue responde abrir-hello 15"),
             ("Bash", "python tools/gerente.py responde 15 abrir-hello"),  # o texto solto igual ao comando também
             ("PowerShell", '& "C:\\Python\\python.exe" "C:\\plugin\\tools\\gerente.py" abrir-hello 15'),
         )
@@ -696,7 +696,7 @@ class Contrato(Base):
         """Como o Claude Code o roda: Git Bash ou PowerShell no Windows, sh nos demais; caminho com espaço."""
         plugin = self.tmp / "pasta do plugin ção"
         (plugin / "tools").mkdir(parents=True)
-        for ferramenta in ("portao.py", "retomada.py", "checks.py"):
+        for ferramenta in ("portao.py", "retomada.py", "dados.py", "checks.py"):
             shutil.copy(TOOLS / ferramenta, plugin / "tools")
         # módulo do repositório com nome da biblioteca padrão, ao alcance de um PYTHONPATH relativo
         self.escreve(self.projeto, "json.py", "open('rodou', 'w').close()\n")

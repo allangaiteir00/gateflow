@@ -1,5 +1,5 @@
 ---
 type: tool_used
 tool: Skill
-input_match: 'gateflow:start'
+input_match: 'yuni:check'
 ---
