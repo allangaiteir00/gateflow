@@ -36,7 +36,21 @@ assert.ok(svg([juiz(9), juiz(6)]).startsWith('<svg'));
   assert.ok(md.includes('boxplot.svg') && md.includes('O que melhorar') && md.includes('→ **'));
 }
 
-const pagina = '<p>The tool was <b>shut down</b> in 2024, the founder said&#46;</p><script>x="fake quote inside script here"</script>';
+{
+  const jb = (v) => ({ retorno: v, operacao: v, motivos: { retorno: 'r', operacao: 'o' } });
+  const db = (v, extra = {}) => ({ nome: 'b', modo: 'vender', selo: 'nenhuma', frente: 'b2b', juizes: [jb(v), jb(v)], ...extra });
+  assert.equal(avalia(db(5)).nota, 38);
+  assert.equal(avalia(db(9)).zona, 'confiável');
+  assert.equal(avalia(db(9)).frente, 'b2b');
+  assert.ok(avalia(db(6)).chance.total >= 15);
+  assert.ok(pergunta('b2b').includes('operacao') && !pergunta('b2b').includes('chegar'));
+  assert.ok(svg([jb(9), jb(6)], 'b2b').includes('Margem com a operação'));
+  assert.ok(relatorio(db(7), avalia(db(7))).includes('venda a empresas'));
+  assert.throws(() => avalia(db(5, { frente: 'x' })));
+  assert.ok(LER.includes('já pagou'));
+}
+
+const pagina ='<p>The tool was <b>shut down</b> in 2024, the founder said&#46;</p><script>x="fake quote inside script here"</script>';
 assert.equal(estado(pagina, 'was shut down in 2024, the founder said.'), 'conferido');
 assert.equal(estado(pagina, 'the tool is still growing fast today'), 'derrubado');
 assert.equal(estado(pagina, 'fake quote inside script here'), 'derrubado');
