@@ -1,4 +1,4 @@
-// node nota.mjs regua | node nota.mjs <nota.json> | node nota.mjs lista
+// node nota.mjs ler | fecha | regua | <nota.json> | lista
 // Os juízes só dão graus de 0 a 10; a conta é daqui.
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -17,7 +17,16 @@ const BASE = -2.027;
 const SELOS = { vender: ['nenhuma', 'interesse', 'compromisso', 'dinheiro'], mim: ['nenhuma', 'a_mao', 'testou', 'habito'] };
 const K = Object.keys(REGUA);
 
-export const pergunta = () => `Você é um analista cético. Não use ferramentas: julgue só o texto recebido.
+// leitura antes da nota: entender pelo lado do cliente, tirar dúvidas com o responsável e fechar o texto dos juízes.
+// Em 80 produtos, levou o acerto de 61 a 67 e o motivo certo de 6 a 11; chute de 15 a 8.
+export const LER = `Você vai entender uma ideia de produto antes que juízes deem nota a ela. Leia como o cliente leria: quem compra, o que ganha (em dinheiro, tempo ou risco evitado), o que usa hoje no lugar, o que este produto faz que o atual não faz, e por que pagaria por isso. Não julgue nem dê nota.
+Depois, liste as dúvidas que você teria de tirar com o responsável pela ideia para entender o produto de verdade: o que não ficou claro, o que pode ter sido lido raso, o que muda muito o valor para o cliente. Não use uma lista pronta: as dúvidas saem desta ideia. De 3 a 6, as que mais mudam o entendimento primeiro.
+Responda só com JSON: {"entendi":"um parágrafo","duvidas":["pergunta 1",...]}.`;
+export const FECHA = `Você escreve a leitura final de uma ideia de produto para juízes darem nota. Junte a ideia, o que você entendeu e as respostas do responsável. O que o responsável afirma (números, clientes, planos) entra como fato, marcado "o dono diz", sem desconfiar. O que ninguém sabe ainda entra como "em aberto".
+Escreva pelo lado do cliente, em até 10 frases: quem compra, o que ganha, o que usa hoje, o que este faz que o atual não faz, como vai chegar aos clientes, como a compra se decide, como entra o dinheiro. Não dê opinião nem nota.
+Responda só com JSON: {"leitura":"o texto"}.`;
+
+export const pergunta = () => `Você é um analista cético. Não use ferramentas: julgue só o texto recebido. O que vem marcado "o dono diz" vale como fato.
 Dê um grau de 0 a 10 em cada critério, seguindo a régua à risca. Julgue esta ideia e este comprador, não o mercado em geral: o fato de o público pagar por coisas parecidas não prova que pagará por esta.
 ${K.map((k) => { const [, nome, z, c, d] = REGUA[k]; return `- ${k} (${nome}): 0 = ${z}; 5 = ${c}; 10 = ${d}.`; }).join('\n')}
 
@@ -117,6 +126,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const arg = process.argv[2];
   if (arg === 'lista') console.log(lista(join(homedir(), 'ideias')));
   else if (arg === 'regua') console.log(pergunta());
+  else if (arg === 'ler') console.log(LER);
+  else if (arg === 'fecha') console.log(FECHA);
   else {
     const d = JSON.parse(readFileSync(arg, 'utf8'));
     const r = { nome: d.nome, ...avalia(d) };

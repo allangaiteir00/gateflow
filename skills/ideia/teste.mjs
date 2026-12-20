@@ -1,6 +1,6 @@
 // node teste.mjs
 import assert from 'node:assert/strict';
-import { avalia, pergunta, REGUA, grafico, svg, relatorio } from './nota.mjs';
+import { avalia, pergunta, REGUA, grafico, svg, relatorio, LER, FECHA } from './nota.mjs';
 import { estado } from './trecho.mjs';
 
 const juiz = (v) => Object.fromEntries(Object.keys(REGUA).map((k) => [k, v]));
@@ -24,6 +24,8 @@ assert.throws(() => avalia(d(8, { selo: 'a_mao' })));
 assert.throws(() => avalia(d(8, { juizes: [{}] })));
 assert.ok(pergunta().includes('chegar'));
 assert.ok(pergunta().includes('motivos'));
+assert.ok(pergunta().includes('o dono diz') && FECHA.includes('o dono diz'));
+assert.ok(LER.includes('"duvidas"') && FECHA.includes('"leitura"'));
 assert.equal(avalia(d(9)).zona, 'confiável');
 assert.equal(avalia(d(3)).zona, 'baixa');
 assert.ok(avalia(d(6.3)).chance.total >= 15);

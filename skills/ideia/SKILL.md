@@ -11,7 +11,7 @@ Responde: **vale a pena fazer isto?** Vender é opcional. Não escreva código d
 Argumento: `$ARGUMENTS`. `<skill>` é `${CLAUDE_PLUGIN_ROOT}/skills/ideia`. Fale em frase curta, com a conclusão primeiro.
 
 - `lista`: rode `node <skill>/nota.mjs lista` e mostre.
-- `retomar <nome>`: leia `~/ideias/<nome>/`, registre o resultado do teste em `resumo.md`, refaça o selo (etapa 5) e o destino (etapa 6).
+- `retomar <nome>`: leia `~/ideias/<nome>/`, registre o resultado do teste em `resumo.md`, refaça o selo (etapa 5b) e o destino (etapa 6).
 
 Regras que valem sempre:
 - Fato sobre o mercado só com link e trecho copiado da página. "Não achei" se escreve assim.
@@ -20,7 +20,7 @@ Regras que valem sempre:
 - Não mande a agente nem a site o nome, o e-mail ou a empresa do usuário.
 
 ## 1. Ideia — parada
-Pergunte só o que faltar, até 4 perguntas: quem sofre, com o quê, o que faz hoje e o modo (**para mim**, o padrão, ou **para vender**). Para vender, pergunte também o que a pessoa **já sabe de fato**: quem já pagaria e quanto, o que essa pessoa paga hoje, quantas existem, como chegar nelas e como entra o dinheiro: só quando um terceiro aprova? Alguém paga mais se o produto melhorar? Se o mercado cair, a receita cai junto? Para mim, se a meta é ganhar dinheiro (ex.: um robô de trade), pergunte só: se o mercado virar, ainda rende? "Não sei" é resposta; não preencha por ela. Essas respostas vão para as apostas e o teste da etapa 6, não para os juízes: nos testes, levá-las à nota piorou o acerto. Escreva a ideia em uma frase e pergunte **"é isso?"**. Crie `~/ideias/<nome>/`.
+Pergunte só o que faltar, até 4 perguntas: quem sofre, com o quê, o que faz hoje e o modo (**para mim**, o padrão, ou **para vender**). Para vender, pergunte também o que a pessoa **já sabe de fato**: quem já pagaria e quanto, o que essa pessoa paga hoje, quantas existem, como chegar nelas e como entra o dinheiro: só quando um terceiro aprova? Alguém paga mais se o produto melhorar? Se o mercado cair, a receita cai junto? Para mim, se a meta é ganhar dinheiro (ex.: um robô de trade), pergunte só: se o mercado virar, ainda rende? "Não sei" é resposta; não preencha por ela. Essas respostas vão para as apostas e o teste da etapa 6 e, pela leitura da etapa 5, para os juízes. Escreva a ideia em uma frase e pergunte **"é isso?"**. Crie `~/ideias/<nome>/`.
 
 ## 2. Mercado — um agente (sonnet)
 Peça a ele, com a frase da ideia:
@@ -43,8 +43,14 @@ Depois, uma réplica: passe a cada um o texto do outro (continue o mesmo agente)
 ## 4. Cliente
 Vem depois da nota na conversa, não entra nela. Você mesmo: até 5 objeções de quem usaria e 5 perguntas de entrevista sobre o que a pessoa **já fez**, não sobre o que faria. Sem nota.
 
-## 5. Nota — cinco juízes (sonnet), separados
-Rode `node <skill>/nota.mjs regua` e passe a saída a cada um, junto com o ano e a frase da ideia, **sem dizer de quem é**. Não passe `mercado.md`, `debate.md` nem as respostas da etapa 1: nos testes, tudo isso antes da nota piorou o acerto.
+## 5. Leitura — parada
+Antes da nota, entenda o produto pelo lado do cliente. Em 80 produtos reais, isso levou o acerto de 61 a 67 e o acerto pelo motivo certo de 6 a 11.
+1. Um agente (sonnet) recebe `node <skill>/nota.mjs ler`, o ano e a frase da ideia, e devolve o que entendeu e de 3 a 6 dúvidas que saem desta ideia.
+2. Faça ao usuário só as dúvidas que a etapa 1 e o `mercado.md` não respondem. "Não sei" fica em aberto.
+3. Um agente (sonnet) recebe `node <skill>/nota.mjs fecha`, a frase, o que entendeu e as perguntas com as respostas, e escreve a leitura em `leitura.md`. O que o usuário afirma entra como fato, marcado "o dono diz".
+
+## 5b. Nota — cinco juízes (sonnet), separados
+Rode `node <skill>/nota.mjs regua` e passe a saída a cada um, junto com o ano, a frase da ideia e `leitura.md`, **sem dizer de quem é**. Não passe `mercado.md` nem `debate.md`: nos testes, mais texto antes da nota piorou o acerto, e uma pesquisa do setor feita para o juiz também não ajudou.
 
 Grave `nota.json` com o JSON de cada juiz:
 
@@ -52,7 +58,7 @@ Grave `nota.json` com o JSON de cada juiz:
 {"nome":"...","modo":"mim","selo":"nenhuma","entendi":"...","juizes":[{"chegar":0,"venda":0,"margem":0,"plataforma":0,"motivos":{"chegar":"..."}}, "... os 5"]}
 ```
 
-`entendi`: o que você entendeu do produto, em 4 a 6 frases simples, sem jargão: o que é, para quem, como ganha dinheiro, por que alguém usaria e o que mais pesa contra. Escreva para quem nunca leu a pesquisa.
+`entendi`: a leitura, em 4 a 6 frases simples, sem jargão: o que é, para quem, como ganha dinheiro, por que alguém usaria e o que mais pesa contra. Escreva para quem nunca leu a pesquisa.
 
 Selo, do que o usuário fez de verdade: modo vender `nenhuma|interesse|compromisso|dinheiro`; modo mim `nenhuma|a_mao|testou|habito`.
 
@@ -63,8 +69,8 @@ O script grava `nota.md` e `boxplot.svg`. Ao mostrar a nota, diga sempre:
 - a chance real: "`chance.certos` de `chance.total` produtos reais com nota de `chance.de` a `chance.ate` deram certo". Não invente faixa multiplicando a nota;
 - ela mede a chance de o produto **vender** no começo, não se a empresa vai durar; no modo para mim, não decide o destino. Com `duvidosa`, é triagem, não veredito, e o caminho é testar.
 
-## 5b. O que melhorar
-Para cada critério em `melhorar` (abaixo do que tiveram os produtos reais que não deram certo), escreva uma mudança concreta no produto que o levaria ao grau 10 da régua (ex.: venda: a própria pessoa compra no cartão, sem comitê). Reescreva a frase da ideia com a mudança e rode de novo 5 juízes, como na etapa 5. Junte ao `nota.json` `"melhorias":[{"criterio":"venda","mudanca":"...","juizes":[...]}]` e rode o script de novo. É simulação: mostra qual mudança mais pesa, não prova nada.
+## 5c. O que melhorar
+Para cada critério em `melhorar` (abaixo do que tiveram os produtos reais que não deram certo), escreva uma mudança concreta no produto que o levaria ao grau 10 da régua (ex.: venda: a própria pessoa compra no cartão, sem comitê). Reescreva a frase da ideia com a mudança e rode de novo 5 juízes, como na etapa 5b. Junte ao `nota.json` `"melhorias":[{"criterio":"venda","mudanca":"...","juizes":[...]}]` e rode o script de novo. É simulação: mostra qual mudança mais pesa, não prova nada.
 
 ## 6. Destino — parada
 Escreva `resumo.md` para quem vai decidir, não para quem estuda a nota: comece pelo conteúdo de `nota.md` (o que entendi, em poucas palavras, os números, o box plot, o porquê de cada ponto, o que melhorar) e acrescente, em frases curtas, o que o mercado mostrou de mais importante, o selo, as respostas da etapa 1, as 3 apostas mais arriscadas (inclua a receita, se ela depende de aprovação de terceiro ou do mercado e não cresce com o produto), o teste barato com número e prazo, e a **condição para matar** (ex.: "menos de 5 inscritos em 100 visitas"). Mande `resumo.md` e `boxplot.svg` ao usuário. Depois pergunte **"testo, sigo, guardo ou mato?"**. A decisão é do usuário.
