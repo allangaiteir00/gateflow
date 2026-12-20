@@ -194,8 +194,8 @@ FUNCOES = {
     "processo": ["implementation-workflow"],
     "evidência": ["evidence", "evidencia"],
     "revisão de PR": ["review-pr", "revisar-pr", "ai-local-review"],
-    "retrospectiva e avaliação": ["retro-implementacao", "evaluate", "avaliar"],
-    "entrada do fluxo": ["start"],
+    "retrospectiva e avaliação": ["retro-implementacao", "evaluate", "cost", "avaliar"],
+    "entrada do fluxo": ["start", "task"],
     "auditoria de issue": ["issue-auditor", "auditor-issue"],
     "teste de tela": ["ui-tester", "qa"],
     "UX": ["ux-designer"],
@@ -217,7 +217,7 @@ for onde, base in LOCAIS:
                 toma = item.stem == "code-review" and tipo != "agents" and base.name == ".claude"
                 aviso = " — toma o lugar do /code-review do Claude Code" if toma else ""
                 print(f"- {funcao}: `{item.stem}` ({tipo}, {onde}: {pasta}){aviso}")
-# plugins sincronizados da conta (o própria Yuni fica de fora)
+# plugins sincronizados da conta (a própria Yuni fica de fora)
 for pasta in sorted((HOME / "plugins/synced").glob("*/*/")):
     if pasta.name in ("yuni", "gateflow"):
         continue

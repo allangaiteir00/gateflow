@@ -38,7 +38,7 @@ Sinais de problema: o catálogo e a conta estão no sinais.py; aqui só se junta
 dado, o sinal sai "não medido", nunca zero. Erro repetido é a mesma ferramenta com a mesma entrada devolvendo erro
 seguidas vezes, na conversa ou no mesmo subagente: o acerto dela zera a conta, recusa de permissão não é erro e
 resultado sem a chamada gravada não entra. Troca de título é toda chamada de set_session_title, no formato ou não. Conversa de tarefa é a que carregou o comando
-start (antes da 0.17, também a skill implement-issue).
+task (antes da 0.17, também a skill implement-issue).
 --salva grava o texto em ~/.yuni/evaluations.md e uma linha JSON em ~/.yuni/evaluations.jsonl;
 reavaliar o mesmo recorte do mesmo projeto substitui a linha. De branch, num projeto só e sem --until, grava também a
 linha da tarefa no histórico de tamanho, tempo e custo (historico.py). Com sinal disparado e o registro ligado
@@ -76,7 +76,7 @@ BASES = {"main", "master", "develop"} | SEM_BRANCH
 # texto que o próprio plugin carrega na conversa: o caminho da instalação traz a versão
 CARREGADO = re.compile(r"(?:^Base directory for this skill: |Pasta do plugin: `)[^`\n]*?"
                        r"plugins[\\/]cache[\\/][^\\/`\n]+[\\/](?:yuni|gateflow)[\\/](\d+\.\d+\.\d+)")
-# o que o comando start carrega (e a skill implement-issue carregava, nas conversas antigas): conduz uma tarefa
+# o que o comando task carrega (e a skill implement-issue carregava, nas conversas antigas): conduz uma tarefa
 DE_TAREFA = re.compile(r"Pasta do plugin: `|^Base directory for this skill: [^\n]*[\\/]skills[\\/]implement-issue\s*$",
                        re.M)
 WORKTREE = re.compile(r"/\.claude/worktrees/([^/]+)")

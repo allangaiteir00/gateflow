@@ -1,11 +1,12 @@
 """Quem usava o nome antigo (gateflow) não perde nada: copia os dados e aceita as variáveis antigas.
 
-Roda ao ser importado. A pasta antiga nunca é apagada nem escrita. Em ~/.yuni, copia o arquivo que falta ou que é
-mais novo na antiga (quem ainda usa o plugin velho segue chegando aqui); o que o yuni escreveu depois fica.
+Roda ao ser importado. Cada pasta é copiada uma única vez, inteira, quando a nova ainda não existe: o que a Yuni
+escrever ou apagar depois fica como ela deixou. A pasta antiga nunca é apagada nem escrita.
 """
 
 import os
 import shutil
+import sys
 from pathlib import Path
 
 ANTIGO = "gateflow"
@@ -21,29 +22,24 @@ def variaveis(ambiente):
 
 
 def copia(velha, nova):
-    """Falha de disco não derruba quem chamou: o que faltou é tentado na vez seguinte."""
-    if not velha.is_dir():
-        return
-    for origem in velha.rglob("*"):
-        if not origem.is_file() or origem.suffix in (".tmp", ".lock"):
-            continue
-        destino = nova / origem.relative_to(velha)
-        try:
-            if destino.exists() and destino.stat().st_mtime >= origem.stat().st_mtime:
-                continue
-            destino.parent.mkdir(parents=True, exist_ok=True)
-            provisorio = destino.with_name(f"{destino.name}.{os.getpid()}.tmp")
-            shutil.copy2(origem, provisorio)  # copy2 mantém a data, que decide a próxima cópia
-            os.replace(provisorio, destino)
-        except OSError:
-            continue
+    """Copia para uma pasta provisória e renomeia: nunca fica pela metade. Falha é avisada e tentada na vez seguinte."""
+    provisoria = nova.with_name(f"{nova.name}.{os.getpid()}.tmp")
+    try:
+        if nova.exists() or not velha.is_dir():
+            return
+        shutil.copytree(velha, provisoria, ignore=shutil.ignore_patterns("*.tmp", "*.lock"))
+        os.rename(provisoria, nova)  # outra sessão chegou antes: falha, e vale a dela
+    except OSError as erro:
+        if not nova.exists():
+            print(f"yuni: não copiei os dados de {velha} ({erro})", file=sys.stderr)
+    finally:
+        shutil.rmtree(provisoria, ignore_errors=True)
 
 
 def pasta_do_git(comum):
-    """<pasta comum do git>/yuni. A fila antiga é copiada só uma vez: depois, o que o yuni apagar não volta."""
+    """<pasta comum do git>/yuni, com a fila antiga copiada."""
     nova = Path(comum) / NOVO
-    if not nova.exists():
-        copia(Path(comum) / ANTIGO, nova)
+    copia(Path(comum) / ANTIGO, nova)
     return nova
 
 

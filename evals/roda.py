@@ -220,7 +220,7 @@ def pasta_de_trabalho():
     execução: ali o shell do agente fica só de leitura. As execuções precisam ficar fora delas e do HOME."""
     if sys.platform != "linux":
         return Path(tempfile.gettempdir())
-    for candidata in (os.environ.get("YUNI_EVALS_TMP"), "/srv/yuni-evals", os.environ.get("XDG_RUNTIME_DIR")):
+    for candidata in (os.environ.get("YUNI_EVALS_TMP") or os.environ.get("GATEFLOW_EVALS_TMP"), "/srv/yuni-evals", os.environ.get("XDG_RUNTIME_DIR")):
         if not candidata:
             continue
         pasta = Path(candidata).resolve()

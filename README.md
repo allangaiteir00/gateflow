@@ -47,7 +47,7 @@ claude plugin marketplace add allangaiteir00/gateflow
 claude plugin install yuni@yuni
 ```
 
-Histórico, registro e filas continuam: o que está em `~/.gateflow` e em `.git/gateflow` é copiado para `~/.yuni` e `.git/yuni`, e a pasta antiga fica como estava. As variáveis `GATEFLOW_*` ainda valem. Refaça o preparo do `ux-check` na pasta nova.
+Histórico, registro e filas continuam: o que está em `~/.gateflow` e em `.git/gateflow` é copiado uma vez para `~/.yuni` e `.git/yuni`, na primeira vez que a Yuni roda, e a pasta antiga fica como estava. As variáveis `GATEFLOW_*` ainda valem. Refaça o preparo do `ux-check` na pasta nova.
 
 | Antes | Agora |
 |---|---|

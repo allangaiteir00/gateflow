@@ -1,6 +1,6 @@
 ---
 name: implementation-workflow
-description: "[Yuni] Base de conhecimento acumulada de como implementar uma issue, do zero à PR, em qualquer projeto — alimentada pelo cost. Não é invocada diretamente; o start manda ler o arquivo e o cost escreve nele."
+description: "[Yuni] Base de conhecimento acumulada de como implementar uma issue, do zero à PR, em qualquer projeto — alimentada pelo cost. Não é invocada diretamente; o task manda ler o arquivo e o cost escreve nele."
 disable-model-invocation: true
 user-invocable: false
 ---

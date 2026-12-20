@@ -25,29 +25,31 @@ class Dados(unittest.TestCase):
         os.utime(arquivo, (quando, quando))
         return arquivo
 
-    def test_copia_e_nao_mexe_na_antiga(self):
+    def test_copia_uma_vez_e_nao_mexe_na_antiga(self):
         antigo = self.escreve("velha/sub/historico.jsonl", "a", 1000)
+        self.escreve("velha/x.lock", "", 1000)
         dados.copia(self.raiz / "velha", self.raiz / "nova")
-        self.assertEqual((self.raiz / "nova/sub/historico.jsonl").read_text(encoding="utf-8"), "a")
-        self.assertEqual(antigo.read_text(encoding="utf-8"), "a")
-
-    def test_antiga_mais_nova_passa_e_nova_mais_nova_fica(self):
-        self.escreve("velha/h", "veio depois", 2000)
-        self.escreve("nova/h", "antes", 1000)
-        self.escreve("velha/r", "velho", 1000)
-        self.escreve("nova/r", "do yuni", 2000)
+        copiado = self.raiz / "nova/sub/historico.jsonl"
+        self.assertEqual(copiado.read_text(encoding="utf-8"), "a")
+        self.assertFalse((self.raiz / "nova/x.lock").exists())
+        copiado.write_text("da Yuni", encoding="utf-8")
+        self.escreve("velha/sub/historico.jsonl", "veio depois", 9_999_999_999)
         dados.copia(self.raiz / "velha", self.raiz / "nova")
-        self.assertEqual((self.raiz / "nova/h").read_text(encoding="utf-8"), "veio depois")
-        self.assertEqual((self.raiz / "nova/r").read_text(encoding="utf-8"), "do yuni")
+        self.assertEqual(copiado.read_text(encoding="utf-8"), "da Yuni")
+        self.assertEqual(antigo.read_text(encoding="utf-8"), "veio depois")
 
-    def test_fila_do_git_so_na_primeira_vez(self):
+    def test_copia_que_falha_nao_deixa_metade_e_tenta_de_novo(self):
+        self.escreve("velha/h", "a", 1000)
+        with mock.patch.object(dados.shutil, "copytree", side_effect=OSError("travado")), \
+                mock.patch("sys.stderr"):
+            dados.copia(self.raiz / "velha", self.raiz / "nova")
+        self.assertFalse((self.raiz / "nova").exists())
+        dados.copia(self.raiz / "velha", self.raiz / "nova")
+        self.assertTrue((self.raiz / "nova/h").is_file())
+
+    def test_fila_do_git(self):
         self.escreve("gateflow/filas/a/gerente.json", "{}", 1000)
-        nova = dados.pasta_do_git(self.raiz)
-        arquivo = nova / "filas/a/gerente.json"
-        self.assertTrue(arquivo.is_file())
-        arquivo.unlink()
-        dados.pasta_do_git(self.raiz)
-        self.assertFalse(arquivo.exists())
+        self.assertTrue((dados.pasta_do_git(self.raiz) / "filas/a/gerente.json").is_file())
 
     def test_variaveis_antigas_valem_e_a_nova_ganha(self):
         ambiente = {"GATEFLOW_ENVIO": "a:1", "GATEFLOW_PORTOES": "x", "GATEFLOW_HELLO": "velha", "YUNI_HELLO": "nova"}

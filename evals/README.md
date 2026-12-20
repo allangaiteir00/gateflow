@@ -94,7 +94,7 @@ nada novo começa, a execução em andamento termina, e o código de saída é 2
 Relatório em `evals/results/<data-hora>/report.html` (não versionado; nada é publicado). `WITH` é a
 nota com o plugin, `W/OUT` sem ele e `Δ` a diferença: são **notas de 0 a 1** (a fração das
 verificações que passaram), não dinheiro. Diferença positiva quer dizer que o plugin acertou mais. O
-custo, em dólar, é a coluna `COST`. O caso passa quando todas as avaliações passam com o plugin. O avaliador `usou-o-yuni` só indica que o comando foi chamado e não entra na nota
+custo, em dólar, é a coluna `COST`. O caso passa quando todas as avaliações passam com o plugin. O avaliador `usou-a-yuni` só indica que o comando foi chamado e não entra na nota
 da comparação.
 
 | Código | Significado |

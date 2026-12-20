@@ -78,7 +78,7 @@ await new Promise((resolve) => servidor.listen(0, '127.0.0.1', resolve));
 
 function rodar(args, env) {
   const base = Object.fromEntries(
-    Object.entries(process.env).filter(([chave]) => !chave.startsWith('YUNI_')),
+    Object.entries(process.env).filter(([chave]) => !/^(YUNI|GATEFLOW)_/.test(chave)),
   );
   return new Promise((resolve) => {
     const filho = spawn(process.execPath, [check, ...args], {

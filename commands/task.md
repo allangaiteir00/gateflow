@@ -38,7 +38,7 @@ Use `set_session_title` (carregue com ToolSearch se precisar) a **cada mudança 
 Os estados são os de `${CLAUDE_PLUGIN_ROOT}/references/session-states.md` (no modo Local, os de `references/modes.md`); antes da PR são ⚪ Planning, 🔵 Coding e 🔴 Blocked; **aberta a PR**, leia-o antes de mudar o título: quem leva a cada estado, com e sem revisão por IA no CI.
 
 ## 4. Fluxo
-O dev só usa `task`, `fila`, `check`, `setup` e `cost`; as demais skills são internas e você as chama, menos `implementation-workflow`, que não se invoca: leia o arquivo `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md`. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `yuni:evidence` ou `yuni:review-pr`.
+O dev só usa `task`, `queue`, `check`, `setup` e `cost`; as demais skills são internas e você as chama, menos `implementation-workflow`, que não se invoca: leia o arquivo `${CLAUDE_PLUGIN_ROOT}/skills/implementation-workflow/SKILL.md`. Pedido de evidência ou de revisão de PR (ex.: `revisar PR 12`) vai para `yuni:evidence` ou `yuni:review-pr`.
 
 Siga esse arquivo como roteiro (já existindo o plano da tarefa, é retomada, seção 0 dele): onde ele citar arquivo ou comando que o projeto não tem, use o equivalente do projeto ou diga que a etapa não se aplica. No modo Local não há PR: a revisão é a local (`implementation-workflow` §6).
 
