@@ -1,0 +1,87 @@
+# 0014. Como a nota do /ideia foi provada
+
+Status: aceita · 2026-12-20
+
+## Conclusão
+- **Venda direta:** a nota acertou 84% dos produtos que o modelo não reconheceu (39 de 47).
+- **Venda a empresas:** a nota acertou 16 de 19 empresas novas, com os pesos travados antes de vê-las. A régua de venda direta, nas mesmas empresas, acertou 9.
+- **Pelo motivo certo:** um conferente que não sabia qual versão lia comparou o porquê dos juízes com a causa real. Na prova de venda a empresas, nenhum acerto foi por acaso.
+- **Ainda não é prova final.** O acerto foi medido por nós, em 88 casos limpos de produtos do passado. A margem é de uns 7 pontos para cada lado.
+
+## Contexto
+A régua da nota não foi escrita de cabeça. Cada critério, peso e etapa da leitura entrou ou saiu depois de testado em produtos
+reais com resultado conhecido. Foram cerca de 15 rodadas, em mais de 200 produtos, e custaram mais de US$ 100. Este registro
+guarda o método e os números. Os nomes ficam de fora: o repositório não guarda nome de empresa.
+
+## Como se mediu
+- **Casos:** produtos reais com resultado conhecido. Deu certo é quem vendeu e se manteve. Não deu é quem não vendeu, ou quem vendeu e quebrou.
+- **Sem o futuro:** cada produto foi descrito sem o nome, só com o que se sabia no ano em que nasceu.
+- **Vazamento:** um detector recebe só o texto e tenta dizer que empresa é. Juiz e responsável também marcam se reconheceram. Caso reconhecido é cancelado.
+  O corte vale só no teste: no uso real, a ideia é avaliada inteira.
+- **Juízes:** o Sonnet, sem ferramentas, dá um grau de 0 a 10 por critério seguindo uma régua escrita para 0, 5 e 10. A conta é feita por programa (`skills/ideia/nota.mjs`).
+- **Prova:** os pesos são ajustados num grupo, travados e testados em casos que não serviram para ajustar.
+- **Motivo:** o conferente classifica cada caso em acerto pelo motivo certo, acerto em parte, acerto por acaso, erro com motivo que fazia sentido ou erro pelo motivo errado.
+
+## O que entrou e o que saiu
+| Teste | Resultado | Decisão |
+|---|---|---|
+| Tabela de pontos com corte, 6 produtos | Pôs o sucesso na frente em 0 de 9 pares | Descartada |
+| Nota por sinais, 13 produtos às cegas | 11 de 13 | Seguiu |
+| Régua escrita com 11 critérios e pesos | 73% em 45 produtos; 60% em 20 novos | Os números de antes eram otimistas: só vale caso novo |
+| Pesquisa na web por critério | 85% para 70% nos 20 nunca vistos | Fora |
+| Base de 80 produtos novos | 87% a 89% nos extremos; 58% no meio | A faixa de 40 a 60 virou "risco" no relatório |
+| Mais juízes, perfis diferentes, mediana de 3 | Nada passou de 75% | Juízes repetidos medem a variação, não aumentam o acerto |
+| Cortar para 4 critérios | 70% para 76% em 80 | Entrou |
+| Modelos maiores como juiz | 70%, contra 78% do Sonnet, a 2,5 vezes o custo | Fica o Sonnet |
+| Ficha do cliente antes dos juízes | 76% para 70% | Fora |
+| Respostas do dono como critério | 76% para 71% | Vão para as apostas, não para a nota |
+| Leitura nova: entender, perguntar ao responsável e fechar | 61 para 67 de 80; acertos por acaso caíram de 10 para 3 | Entrou |
+| Fundador e pesquisa do setor como critério | Sem ganho | Fora |
+| Detector de vazamento | Venda direta: 83% nos não reconhecidos, igual ao total | O vazamento não inflou o acerto |
+| Régua de venda direta em venda a empresas | 0 de 11 sucessos | Pediu uma régua própria |
+| Régua de venda a empresas | 20 de 22 deixando um de fora; 17 de 19 em casos novos | Entrou, sem o peso da entrada no setor (16 de 19) |
+
+## Números de hoje
+| Modo | Casos limpos | Acerto | Pelo motivo | Por acaso |
+|---|---|---|---|---|
+| Venda direta | 47 | 39 (84%) | 38 certo ou em parte | 1 |
+| Venda a empresas, prova | 19 | 16 (17 com a entrada) | 6 certo e 11 em parte, com a entrada | 0 |
+| Venda a empresas, total | 41 | 35 (85%) | — | — |
+
+Por faixa, nos produtos de referência:
+
+| Faixa da nota | Venda direta | Venda a empresas |
+|---|---|---|
+| Acima de 60 | 88% | 19 de 22 |
+| De 40 a 60 | 60% | 1 de 3 |
+| Abaixo de 40 | 77% | 15 de 16 |
+
+## Comparação com outros avaliadores
+| Avaliador | Acerto | Quem mediu |
+|---|---|---|
+| Juízes de concurso de planos de negócio (McKenzie e Sansone, 2019) | Sem relação com o resultado | Terceiros |
+| Modelo de linguagem sozinho (SSFF, 2024) | 26%: diz que quase tudo dá certo | Terceiros |
+| Modelo de linguagem com vários agentes | 50% a 70% | Terceiros |
+| Plataforma comercial de dados de investimento | 68% a 79% | A própria empresa |
+| Regra simples com 37 critérios (Åstebro e Elhedhli, 2006) | 86% | Terceiros |
+| `/ideia` | 84% a 85% | Nós |
+
+As medidas não são iguais: a plataforma prevê venda da empresa ou entrada na bolsa, e a `/ideia` prevê se o produto vendeu.
+
+## O que ainda não está provado
+- **Medimos nós.** Ninguém de fora conferiu.
+- **Poucos casos.** Com 88, os 85% podem ser de uns 78% a 92%.
+- **Produtos do passado.** A descrição de um produto que existiu vem mais pronta que uma ideia crua.
+- **A venda direta é levemente otimista.** A leitura nova foi escolhida olhando os mesmos 80 produtos. Só os 19 da prova de venda a empresas tiveram tudo travado antes.
+- **Ponto cego na venda a empresas:** software barato de operar que ninguém comprou. Por isso a leitura pergunta quem já pagou.
+
+## Para fechar a prova
+- **200 casos novos limpos, uns 100 por modo,** com os pesos registrados antes. A margem cai para uns 5 pontos. Como metade costuma ser reconhecida e cancelada, são uns 400 casos. O custo estimado é de US$ 50 a 60.
+- **Registro antecipado:** cada `/ideia` guarda a nota com a data, e o resultado é conferido de 6 a 12 meses depois.
+- **Avaliador de fora:** alguém com casos e resultados que nós não vemos roda a nota e conta o acerto.
+
+## Onde estão os dados
+- `skills/ideia/referencia.json` e `skills/ideia/referencia-b2b.json`: nota, graus e resultado de cada caso, sem nome.
+- `skills/ideia/nota.mjs`: régua, pesos e conta.
+- `skills/ideia/teste.mjs`: testes da conta.
+- As bases com nome de empresa ficam fora do repositório.
