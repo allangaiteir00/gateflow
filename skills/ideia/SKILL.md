@@ -1,6 +1,6 @@
 ---
 name: ideia
-description: "[Yuni] Use quando o usuário quiser avaliar ou desenvolver uma ideia de produto, app ou ferramenta antes de codar ("tenho uma ideia", "vale a pena fazer", /ideia). Pesquisa vivos, mortos e reclamações, confronta a favor e contra, dá nota e destino, e se for seguir cria o repositório e abre o planejamento. Também lista e retoma ideias."
+description: "[Yuni] Use quando o usuário quiser avaliar ou desenvolver uma ideia de produto, app ou ferramenta antes de codar (tenho uma ideia, vale a pena fazer, /ideia). Pesquisa vivos, mortos e reclamações, confronta a favor e contra, dá nota e destino, e se for seguir cria o repositório e abre o planejamento. Também lista e retoma ideias."
 argument-hint: "<a ideia> | lista | retomar <nome> [resultado do teste]"
 ---
 
