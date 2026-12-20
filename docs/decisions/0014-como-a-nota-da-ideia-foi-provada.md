@@ -80,6 +80,17 @@ As medidas não são iguais: a plataforma prevê venda da empresa ou entrada na 
 - **Registro antecipado:** cada `/ideia` guarda a nota com a data, e o resultado é conferido de 6 a 12 meses depois.
 - **Avaliador de fora:** alguém com casos e resultados que nós não vemos roda a nota e conta o acerto.
 
+## Prova registrada antes (20/12/2026, 21:34 UTC)
+Escrito antes de existir qualquer caso novo. Nada abaixo muda depois de ver os resultados.
+- **Régua e pesos travados:** `skills/ideia/nota.mjs` do commit `7c55705` (sha256 `93d2c001…88d2d`), com as referências do mesmo commit.
+- **Casos:** cerca de 400 produtos reais novos, metade de venda direta e metade de venda a empresas. Nenhum deles foi usado antes.
+  Cada caso traz o nome, o ano em que nasceu, a descrição com o que se sabia naquele ano, os fundadores, o resultado e a fonte.
+- **Fluxo:** o mesmo da skill. Leitura (`LER`), responsável no papel do fundador naquele ano e sem o nome, fechamento (`FECHA`) e 3 juízes com `pergunta(frente)`. A nota é a de `avalia()`.
+- **Frente:** um classificador decide pela descrição, com a regra do `SKILL.md`, se é venda a empresas. O rótulo da base só serve para conferir.
+- **Cancelamento:** o caso é cancelado quando o detector acerta o nome, algum juiz diz que reconheceu ou o responsável diz que não separou o que sabia na época.
+- **Medida principal:** acerto pelo lado do 50 (deu certo com nota de 50 ou mais), nos casos limpos, por modo e no total, com a margem de 95%.
+- **Medidas secundárias:** acerto por faixa (acima de 60, de 40 a 60, abaixo de 40), acerto de quem chuta sempre a classe maior, e motivo conferido às cegas numa amostra.
+
 ## Onde estão os dados
 - `skills/ideia/referencia.json` e `skills/ideia/referencia-b2b.json`: nota, graus e resultado de cada caso, sem nome.
 - `skills/ideia/nota.mjs`: régua, pesos e conta.
