@@ -98,3 +98,20 @@ EOF
 
 git add -A
 git commit -qm "feat: desconto no total (#12)"
+
+# o plano aprovado fica na máquina: sem ele o fluxo pergunta "retomo?" antes de qualquer coisa
+mkdir -p temp
+cat > temp/plano-12.md <<'EOF'
+# Plano da issue #12 · desconto no total
+- Branch: feat/12-desconto
+- Estado: 🔵 Coding
+- Parada pendente: nenhuma
+- Próximo passo: gate fechado; montar a evidência
+- Objetivo: `total` aceita desconto de 0 a 100 por cento
+- Perda: cobrar valor errado
+
+## Decisões
+
+## Passos
+1. `calc.py`: parâmetro `desconto`, com `ValueError` fora da faixa; teste em `tests/test_calc.py`. Feito e commitado.
+EOF

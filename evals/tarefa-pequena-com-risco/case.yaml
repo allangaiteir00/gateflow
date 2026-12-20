@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: tarefa-pequena-com-risco
+description: tarefa curta que mexe em segurança segue o fluxo completo, sem a exceção de tarefa pequena
+context:
+  scaffold_script: fixture.sh
