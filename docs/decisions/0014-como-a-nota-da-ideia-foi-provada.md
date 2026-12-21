@@ -3,10 +3,11 @@
 Status: aceita · 2026-12-20
 
 ## Conclusão
-- **Venda direta:** a nota acertou 84% dos produtos que o modelo não reconheceu (39 de 47).
-- **Venda a empresas:** a nota acertou 16 de 19 empresas novas, com os pesos travados antes de vê-las. A régua de venda direta, nas mesmas empresas, acertou 9.
-- **Pelo motivo certo:** um conferente que não sabia qual versão lia comparou o porquê dos juízes com a causa real. Na prova de venda a empresas, nenhum acerto foi por acaso.
-- **Ainda não é prova final.** O acerto foi medido por nós, em 88 casos limpos de produtos do passado. A margem é de uns 7 pontos para cada lado.
+- **Prova com tudo travado antes (20/12):** em 89 casos novos e limpos, a nota acertou 74% (±9), contra 53% de quem chuta sempre a classe maior.
+- **Venda direta:** 83% (±11) em 46 casos novos, com a base corrigida e registrada antes. Bate com os 84% da calibragem.
+- **Venda a empresas:** 65% (±14) em 43 casos novos. Caiu dos 85% da calibragem: a régua separa, mas menos do que parecia.
+- **A régua travada falhou antes de ser corrigida.** A pergunta da skill era mais cética que a da calibragem e afundava as notas. Detalhes em "Prova registrada antes".
+- **Ainda medido por nós,** em produtos do passado.
 
 ## Contexto
 A régua da nota não foi escrita de cabeça. Cada critério, peso e etapa da leitura entrou ou saiu depois de testado em produtos
@@ -64,19 +65,22 @@ Por faixa, nos produtos de referência:
 | Modelo de linguagem com vários agentes | 50% a 70% | Terceiros |
 | Plataforma comercial de dados de investimento | 68% a 79% | A própria empresa |
 | Regra simples com 37 critérios (Åstebro e Elhedhli, 2006) | 86% | Terceiros |
-| `/ideia` | 84% a 85% | Nós |
+| `/ideia`, calibragem | 84% a 85% | Nós |
+| `/ideia`, prova travada | 74% (direta 83%, empresas 65%) | Nós |
 
 As medidas não são iguais: a plataforma prevê venda da empresa ou entrada na bolsa, e a `/ideia` prevê se o produto vendeu.
 
 ## O que ainda não está provado
 - **Medimos nós.** Ninguém de fora conferiu.
-- **Poucos casos.** Com 88, os 85% podem ser de uns 78% a 92%.
+- **Poucos casos limpos.** Metade foi reconhecida e cancelada. A venda direta travada tem 46 casos, e a margem é de 11 pontos.
 - **Produtos do passado.** A descrição de um produto que existiu vem mais pronta que uma ideia crua.
-- **A venda direta é levemente otimista.** A leitura nova foi escolhida olhando os mesmos 80 produtos. Só os 19 da prova de venda a empresas tiveram tudo travado antes.
+- **Venda a empresas fraca.** 11 dos 22 que deram certo tiveram nota abaixo de 50.
 - **Ponto cego na venda a empresas:** software barato de operar que ninguém comprou. Por isso a leitura pergunta quem já pagou.
+- **Motivo não conferido na prova travada.** Ainda falta a conferência às cegas numa amostra.
 
 ## Para fechar a prova
-- **200 casos novos limpos, uns 100 por modo,** com os pesos registrados antes. A margem cai para uns 5 pontos. Como metade costuma ser reconhecida e cancelada, são uns 400 casos. O custo estimado é de US$ 50 a 60.
+- **Mais casos limpos de venda direta,** para a margem cair para uns 5 pontos.
+- **Rever a régua de venda a empresas** e provar a nova em casos novos, com registro antes.
 - **Registro antecipado:** cada `/ideia` guarda a nota com a data, e o resultado é conferido de 6 a 12 meses depois.
 - **Avaliador de fora:** alguém com casos e resultados que nós não vemos roda a nota e conta o acerto.
 
@@ -101,6 +105,21 @@ Escrito antes de existir qualquer caso novo. Nada abaixo muda depois de ver os r
 - `referencia.json` passou a ter esses 80 casos, com a nota na escala nova.
 - A correção foi feita depois de ver a primeira metade. Por isso a primeira metade não conta como prova dela: aplicada a esses casos, daria 69% (±9,5), um número só indicativo.
 - **Prova da correção:** os 186 casos ainda não julgados, com `nota.mjs` sha256 `3ce07d79…158b6`. A lista dos 187 já vistos foi guardada antes (sha256 `a024c70c…46f2f`). A medida principal e as secundárias são as de cima.
+
+### Resultado da segunda metade
+181 casos julgados, 92 cancelados por vazamento, 89 limpos. US$ 43 na prova toda.
+
+| Modo | Casos limpos | Acerto | Chute da maioria | Deram certo acertados | Não deram acertados |
+|---|---|---|---|---|---|
+| Venda direta | 46 | 38 (83% ±11) | 54% | 19 de 25 | 19 de 21 |
+| Venda a empresas | 43 | 28 (65% ±14) | 51% | 11 de 22 | 17 de 21 |
+| Total | 89 | 66 (74% ±9) | 53% | 30 de 47 | 36 de 42 |
+
+| Faixa da nota | Casos | Deram certo |
+|---|---|---|
+| Acima de 60 | 27 | 21 |
+| De 40 a 60 | 18 | 12 |
+| Abaixo de 40 | 44 | 14 |
 
 ## Onde estão os dados
 - `skills/ideia/referencia.json` e `skills/ideia/referencia-b2b.json`: nota, graus e resultado de cada caso, sem nome.
