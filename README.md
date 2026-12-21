@@ -106,6 +106,7 @@ Depois, abra uma sessão nova. Para atualizar sozinho: `/plugin` > Marketplaces 
 | `/yuni:queue <epics ou tarefas>` | abre várias tarefas, cada uma quando libera ([Fila de tarefas](#fila-de-tarefas)) |
 | `/yuni:setup` | cria a documentação, em projeto novo ou existente |
 | `/yuni:check [mvp\|produto]` | avalia guias, ADRs, skills e CI; não cria arquivos |
+| `/yuni:ideia <ideia>` | avalia uma ideia antes de codar: mercado, a favor e contra, nota de 0 a 100 com a chance real e o que melhorar; se seguir, cria o repositório e planeja. Como a nota foi provada: [decisão 0014](docs/decisions/0014-como-a-nota-da-ideia-foi-provada.md) |
 | `/yuni:cost` | tokens, custo e tempo; a pedido, audita o processo; com `--estimate`, custo e tempo de um epic ou projeto antes de começar; com `--compare`, o previsto contra o realizado |
 
 ### Como iniciar
