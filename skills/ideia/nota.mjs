@@ -13,7 +13,9 @@ export const REGUA = {
   margem: [0.414, 'Lucro por venda', 'entregar custa quase o preço (gente, estoque, transporte), ou o preço é irrisório', 'sobra pouco, ou o preço é baixo e pago uma vez', 'quase tudo sobra e o preço é alto para o público'],
   plataforma: [0.195, 'Independência de plataforma', 'é um recurso que o dono da plataforma pode embutir', 'depende de uma API ou loja', 'independente'],
 };
-const BASE = -2.027;
+// base refeita em 20/12: a pergunta de hoje é mais cética que a da calibragem e afundava os graus (-2.027 reprovou
+// os 44 que deram certo nos casos novos). Ajustada só nos 80 antigos julgados com esta pergunta; pesos iguais.
+const BASE = -0.18;
 // venda a empresas (B2B): a régua de cima reprovou todos os que deram certo. Esta foi ajustada em 22 empresas e provada
 // em 19 novas, com os pesos travados antes de vê-las: 16 de 19 (a de cima, 9). Verba e entrada no setor não separaram.
 export const REGUA_B2B = {

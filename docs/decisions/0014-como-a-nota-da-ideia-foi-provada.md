@@ -91,6 +91,17 @@ Escrito antes de existir qualquer caso novo. Nada abaixo muda depois de ver os r
 - **Medida principal:** acerto pelo lado do 50 (deu certo com nota de 50 ou mais), nos casos limpos, por modo e no total, com a margem de 95%.
 - **Medidas secundárias:** acerto por faixa (acima de 60, de 40 a 60, abaixo de 40), acerto de quem chuta sempre a classe maior, e motivo conferido às cegas numa amostra.
 
+### Primeira metade: a régua travada reprovou
+- Em 187 casos julgados, 91 de venda direta ficaram limpos. A régua acertou 52% (±10), o mesmo que chutar sempre "não deu". Deu nota abaixo de 50 a todos os 44 que deram certo.
+- A ordem continuou boa: num par com um que deu certo e um que não deu, a nota maior foi a do que deu certo em 74% dos pares.
+- **Causa:** a pergunta que a skill manda é mais cética que a da calibragem. Os 80 casos antigos, julgados de novo com ela, mantiveram a ordem (0,88 contra 0,89), mas a nota do meio dos que deram certo caiu de 76 para 38.
+
+### Correção registrada antes da segunda metade (20/12/2026)
+- Só a base da venda direta mudou, de -2.027 para -0.18. Ela foi ajustada nos 80 casos antigos julgados com a pergunta de hoje. Os pesos e a venda a empresas ficaram iguais.
+- `referencia.json` passou a ter esses 80 casos, com a nota na escala nova.
+- A correção foi feita depois de ver a primeira metade. Por isso a primeira metade não conta como prova dela: aplicada a esses casos, daria 69% (±9,5), um número só indicativo.
+- **Prova da correção:** os 186 casos ainda não julgados, com `nota.mjs` sha256 `3ce07d79…158b6`. A lista dos 187 já vistos foi guardada antes (sha256 `a024c70c…46f2f`). A medida principal e as secundárias são as de cima.
+
 ## Onde estão os dados
 - `skills/ideia/referencia.json` e `skills/ideia/referencia-b2b.json`: nota, graus e resultado de cada caso, sem nome.
 - `skills/ideia/nota.mjs`: régua, pesos e conta.

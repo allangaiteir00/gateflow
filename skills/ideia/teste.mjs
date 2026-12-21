@@ -8,15 +8,15 @@ const d = (v, extra = {}) => ({ nome: 't', modo: 'vender', selo: 'nenhuma', juiz
 
 assert.equal(avalia(d(10)).nota, 100);
 assert.equal(avalia(d(0)).nota, 0);
-assert.equal(avalia(d(5)).nota, 12);
+assert.equal(avalia(d(5)).nota, 46);
 assert.equal(avalia(d(3)).destino, 'guardar');
 assert.equal(avalia(d(8)).destino, 'testar primeiro');
 assert.equal(avalia(d(8, { selo: 'compromisso' })).destino, 'seguir');
 assert.equal(avalia(d(3, { modo: 'mim' })).destino, 'testar primeiro');
 assert.equal(avalia(d(3, { modo: 'mim', selo: 'a_mao' })).destino, 'seguir');
-assert.ok(avalia(d(6.3)).duvidosa);
+assert.ok(avalia(d(5)).duvidosa);
 assert.ok(!avalia(d(9)).duvidosa);
-assert.ok(avalia(d(8, { juizes: [juiz(9), juiz(6), juiz(6), juiz(5), juiz(9)] })).duvidosa);
+assert.ok(avalia(d(8, { juizes: [juiz(9), juiz(4), juiz(4), juiz(3), juiz(9)] })).duvidosa);
 assert.equal(avalia(d(8, { juizes: [juiz(9), juiz(6), juiz(7), juiz(8), juiz(9)] })).graus.chegar, 8);
 assert.ok(grafico('t', [juiz(9), juiz(6), juiz(7), juiz(8), juiz(9)]).includes('<svg'));
 assert.ok(avalia(d(3)).fracos.includes('Chegar ao cliente'));
