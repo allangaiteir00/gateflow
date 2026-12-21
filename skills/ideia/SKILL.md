@@ -50,13 +50,15 @@ Antes da nota, entenda o produto pelo lado do cliente. Em 80 produtos reais, iss
 3. Um agente (sonnet) recebe `node <skill>/nota.mjs fecha`, a frase, o que entendeu e as perguntas com as respostas, e escreve a leitura em `leitura.md`. O que o usuário afirma entra como fato, marcado "o dono diz".
 
 ## 5b. Nota — cinco juízes (sonnet), separados
-Rode `node <skill>/nota.mjs regua` e passe a saída a cada um, junto com o ano, a frase da ideia e `leitura.md`, **sem dizer de quem é**. Não passe `mercado.md` nem `debate.md`: nos testes, mais texto antes da nota piorou o acerto, e uma pesquisa do setor feita para o juiz também não ajudou.
+Se o produto é vendido a empresas, com contrato ou gestor decidindo a compra, use `regua b2b` e grave `"frente":"b2b"` no `nota.json`: a régua de venda direta reprovou todos os que deram certo, e esta acertou 16 de 19 empresas novas. Rode `node <skill>/nota.mjs regua` (ou `regua b2b`) e passe a saída a cada um, junto com o ano, a frase da ideia e `leitura.md`, **sem dizer de quem é**. Não passe `mercado.md` nem `debate.md`: nos testes, mais texto antes da nota piorou o acerto, e uma pesquisa do setor feita para o juiz também não ajudou.
 
 Grave `nota.json` com o JSON de cada juiz:
 
 ```json
 {"nome":"...","modo":"mim","selo":"nenhuma","entendi":"...","juizes":[{"chegar":0,"venda":0,"margem":0,"plataforma":0,"motivos":{"chegar":"..."}}, "... os 5"]}
 ```
+
+Na venda a empresas, cada juiz traz `retorno` e `operacao` no lugar dos quatro critérios.
 
 `entendi`: a leitura, em 4 a 6 frases simples, sem jargão: o que é, para quem, como ganha dinheiro, por que alguém usaria e o que mais pesa contra. Escreva para quem nunca leu a pesquisa.
 

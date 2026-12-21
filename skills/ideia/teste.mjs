@@ -8,15 +8,15 @@ const d = (v, extra = {}) => ({ nome: 't', modo: 'vender', selo: 'nenhuma', juiz
 
 assert.equal(avalia(d(10)).nota, 100);
 assert.equal(avalia(d(0)).nota, 0);
-assert.equal(avalia(d(5)).nota, 12);
+assert.equal(avalia(d(5)).nota, 46);
 assert.equal(avalia(d(3)).destino, 'guardar');
 assert.equal(avalia(d(8)).destino, 'testar primeiro');
 assert.equal(avalia(d(8, { selo: 'compromisso' })).destino, 'seguir');
 assert.equal(avalia(d(3, { modo: 'mim' })).destino, 'testar primeiro');
 assert.equal(avalia(d(3, { modo: 'mim', selo: 'a_mao' })).destino, 'seguir');
-assert.ok(avalia(d(6.3)).duvidosa);
+assert.ok(avalia(d(5)).duvidosa);
 assert.ok(!avalia(d(9)).duvidosa);
-assert.ok(avalia(d(8, { juizes: [juiz(9), juiz(6), juiz(6), juiz(5), juiz(9)] })).duvidosa);
+assert.ok(avalia(d(8, { juizes: [juiz(9), juiz(4), juiz(4), juiz(3), juiz(9)] })).duvidosa);
 assert.equal(avalia(d(8, { juizes: [juiz(9), juiz(6), juiz(7), juiz(8), juiz(9)] })).graus.chegar, 8);
 assert.ok(grafico('t', [juiz(9), juiz(6), juiz(7), juiz(8), juiz(9)]).includes('<svg'));
 assert.ok(avalia(d(3)).fracos.includes('Chegar ao cliente'));
@@ -36,7 +36,21 @@ assert.ok(svg([juiz(9), juiz(6)]).startsWith('<svg'));
   assert.ok(md.includes('boxplot.svg') && md.includes('O que melhorar') && md.includes('→ **'));
 }
 
-const pagina = '<p>The tool was <b>shut down</b> in 2024, the founder said&#46;</p><script>x="fake quote inside script here"</script>';
+{
+  const jb = (v) => ({ retorno: v, operacao: v, motivos: { retorno: 'r', operacao: 'o' } });
+  const db = (v, extra = {}) => ({ nome: 'b', modo: 'vender', selo: 'nenhuma', frente: 'b2b', juizes: [jb(v), jb(v)], ...extra });
+  assert.equal(avalia(db(5)).nota, 38);
+  assert.equal(avalia(db(9)).zona, 'confiável');
+  assert.equal(avalia(db(9)).frente, 'b2b');
+  assert.ok(avalia(db(6)).chance.total >= 15);
+  assert.ok(pergunta('b2b').includes('operacao') && !pergunta('b2b').includes('chegar'));
+  assert.ok(svg([jb(9), jb(6)], 'b2b').includes('Margem com a operação'));
+  assert.ok(relatorio(db(7), avalia(db(7))).includes('venda a empresas'));
+  assert.throws(() => avalia(db(5, { frente: 'x' })));
+  assert.ok(LER.includes('já pagou'));
+}
+
+const pagina ='<p>The tool was <b>shut down</b> in 2024, the founder said&#46;</p><script>x="fake quote inside script here"</script>';
 assert.equal(estado(pagina, 'was shut down in 2024, the founder said.'), 'conferido');
 assert.equal(estado(pagina, 'the tool is still growing fast today'), 'derrubado');
 assert.equal(estado(pagina, 'fake quote inside script here'), 'derrubado');
