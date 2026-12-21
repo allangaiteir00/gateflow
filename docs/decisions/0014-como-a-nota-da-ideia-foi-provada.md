@@ -41,6 +41,9 @@ guarda o método e os números. Os nomes ficam de fora: o repositório não guar
 | Detector de vazamento | Venda direta: 83% nos não reconhecidos, igual ao total | O vazamento não inflou o acerto |
 | Régua de venda direta em venda a empresas | 0 de 11 sucessos | Pediu uma régua própria |
 | Régua de venda a empresas | 20 de 22 deixando um de fora; 17 de 19 em casos novos | Entrou, sem o peso da entrada no setor (16 de 19) |
+| Um juiz no lugar de três, na prova travada | Venda direta: 97 a 101 de 137, contra 101. Venda a empresas: 37 a 38 de 56, contra 38 | Mesmo acerto. Os três ficam pelo gráfico da dúvida, que custa centavos |
+| Sucesso por venda a um comprador fora da conta | Venda a empresas: 7 de 15 nas vendidas, 7 de 13 nas outras | A venda da empresa não explica a queda |
+| "Canal" no lugar de "chegar" e "demanda provada" como critério | Venda direta: 36 de 46 com a régua de hoje, 30 a 36 com as novas. Venda a empresas: 36 a 40 de 56, igual à variação entre juízes | Fora |
 
 ## Números de hoje
 | Modo | Casos limpos | Acerto | Pelo motivo | Por acaso |
