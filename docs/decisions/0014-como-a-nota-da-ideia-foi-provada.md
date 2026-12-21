@@ -76,7 +76,7 @@ As medidas não são iguais: a plataforma prevê venda da empresa ou entrada na 
 - **Produtos do passado.** A descrição de um produto que existiu vem mais pronta que uma ideia crua.
 - **Venda a empresas fraca.** 11 dos 22 que deram certo tiveram nota abaixo de 50.
 - **Ponto cego na venda a empresas:** software barato de operar que ninguém comprou. Por isso a leitura pergunta quem já pagou.
-- **Motivo não conferido na prova travada.** Ainda falta a conferência às cegas numa amostra.
+- **Motivo certo só em parte.** Na prova travada, a maioria dos acertos pegou uma parte da causa real, não ela inteira.
 
 ## Para fechar a prova
 - **Mais casos limpos de venda direta,** para a margem cair para uns 5 pontos.
@@ -120,6 +120,13 @@ Escrito antes de existir qualquer caso novo. Nada abaixo muda depois de ver os r
 | Acima de 60 | 27 | 21 |
 | De 40 a 60 | 18 | 12 |
 | Abaixo de 40 | 44 | 14 |
+
+Motivo, conferido às cegas nos 89 casos limpos: um conferente recebeu o caso real e o porquê dos juízes, sem saber que régua era.
+
+| Modo | Acerto pelo motivo certo | Acerto, motivo em parte | Acerto por acaso | Erro com motivo que fazia sentido | Erro pelo motivo errado |
+|---|---|---|---|---|---|
+| Venda direta | 6 | 31 | 1 | 6 | 2 |
+| Venda a empresas | 6 | 21 | 1 | 10 | 5 |
 
 ## Onde estão os dados
 - `skills/ideia/referencia.json` e `skills/ideia/referencia-b2b.json`: nota, graus e resultado de cada caso, sem nome.
